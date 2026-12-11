@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import { createCapability, authorizeCapability, cancelCapability } from "../src/capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "../src/auditLedger.js";
 import { createLocalOnlyFetch, createAllowlistedArtifactFetch, installLocalXhrGuard, blockNetworkChannels } from "../src/localNetworkGuard.js";
-import { buildUserPrompt, collectSensitiveTokens, deterministicPlan, parseAgentResponse } from "../src/agentLoop.js";
+import { buildUserPrompt, collectSensitiveTokens, deterministicPlan, parseAgentResponse, validateAgentProposal } from "../src/agentLoop.js";
 
 const root = new URL("../", import.meta.url);
 const source = path => readFile(new URL(path, root), "utf8");
@@ -37,6 +37,14 @@ describe("Phase 4 governance boundary", () => {
     expect(payload).not.toContain("person@example.test");
     expect(payload).toContain("[GOAL_EMAIL_1]");
     expect(tokens).toEqual([{token:"[GOAL_EMAIL_1]",original:"person@example.test"}]);
+  });
+
+  it("sends only redacted goal and the requested rid/role/name/tag candidate fields",()=>{
+    const payload=JSON.parse(buildUserPrompt({goal:"play the song for alice@example.test",snapshot:{elements:[{rid:"r1",role:"button",tag:"button",accessibleName:"Play",label:"Play",disabled:false,value:"private"}]}}));
+    expect(payload.goal).toContain("[GOAL_EMAIL_1]");
+    expect(payload.candidates).toEqual([{rid:"r1",role:"button",accessibleName:"Play",tag:"button"}]);
+    expect(JSON.stringify(payload)).not.toContain("alice@example.test");
+    expect(JSON.stringify(payload)).not.toContain("private");
   });
 
   it("reports only entity counts and removes selected exposed local/session storage keys", async () => {
@@ -74,6 +82,8 @@ describe("Phase 4 governance boundary", () => {
     const background=await source("src/background.js");
     expect(background).not.toMatch(/\bfetch\s*\(/);
     expect(background).toContain("deterministicPlan(goal,response.snapshot)");
+    expect(background).toContain("validateAgentProposal(result.content,response.snapshot)");
+    expect(background).toContain('if(local.ready)');
     expect(background).toContain("authorizeCapability");
     expect(background).toContain("END_SESSION");
     const network=vi.fn(async()=>({ok:true}));
@@ -127,7 +137,16 @@ describe("Phase 4 governance boundary", () => {
   it("proposes a strict rid-only deterministic click for an exact accessible-name token match", () => {
     const proposal=deterministicPlan("click Liked Songs",{elements:[{rid:"r7",tag:"div",role:"button",tabIndex:0,accessibleName:"Liked Songs",label:"Liked Songs",text:"",disabled:false}]});
     expect(proposal).toMatchObject({action:"click",rid:"r7"});
-    expect(parseAgentResponse(JSON.stringify(proposal))).toEqual(proposal);
+    const modelProposal=JSON.stringify({action:{type:"click",rid:"r7"},reason:"Primary player button"});
+    expect(parseAgentResponse(modelProposal)).toMatchObject({action:"click",rid:"r7"});
+    expect(validateAgentProposal(modelProposal,{elements:[{rid:"r7",tag:"div",role:"button",tabIndex:0,accessibleName:"Liked Songs",label:"Liked Songs",disabled:false}]})).toMatchObject({action:"click",rid:"r7"});
+  });
+
+  it("rejects model action null and hallucinated/stale rids against the current snapshot",()=>{
+    const snapshot={elements:[{rid:"r1",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false}]};
+    expect(validateAgentProposal(JSON.stringify({action:{type:"click",rid:"r99"},reason:"Hallucinated"}),snapshot).action).toBe("unclear");
+    expect(validateAgentProposal(JSON.stringify({action:{type:"click",rid:"r1"},reason:"Stale candidate"}),{elements:[]}).action).toBe("unclear");
+    expect(validateAgentProposal(JSON.stringify({action:null,reason:"Ambiguous"}),snapshot).action).toBe("unclear");
   });
 
   it("fails closed when no target meets deterministic planner confidence", () => {

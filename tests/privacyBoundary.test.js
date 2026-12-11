@@ -82,8 +82,9 @@ describe("local privacy boundary",()=>{
   });
 
   it("rejects malformed JSON, unknown actions, invalid targets and oversized fills",()=>{
-    for(const text of ["not-json",JSON.stringify({action:"delete",rid:"r1"}),JSON.stringify({action:"click",rid:"bad"}),JSON.stringify({action:"fill",rid:"r2",value:"x".repeat(501)})]) expect(()=>parseAgentResponse(text)).toThrow("INVALID_AGENT_RESPONSE");
-    expect(parseAgentResponse(JSON.stringify({action:"click",rid:"r4"})).rid).toBe("r4");
+    for(const text of ["not-json",JSON.stringify({action:{type:"delete",rid:"r1"},reason:"bad"}),JSON.stringify({action:{type:"click",rid:"bad"},reason:"bad"}),JSON.stringify({action:{type:"fill",rid:"r2",value:"x".repeat(501)},reason:"bad"}),JSON.stringify({action:{type:"click",rid:"r4"},reason:"ok",extra:true})]) expect(()=>parseAgentResponse(text)).toThrow("INVALID_AGENT_RESPONSE");
+    expect(parseAgentResponse(JSON.stringify({action:{type:"click",rid:"r4"},reason:"Open target"}))).toMatchObject({action:"click",rid:"r4"});
+    expect(parseAgentResponse(JSON.stringify({action:null,reason:"No unique target"})).action).toBe("unclear");
   });
 
   it("has strict target resolution and no fuzzy fallback",async()=>{

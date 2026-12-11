@@ -1,4 +1,4 @@
-import { SYSTEM_PROMPT, buildUserPrompt, parseAgentResponse, collectSensitiveTokens, deterministicPlan } from "./agentLoop.js";
+import { buildUserPrompt, validateAgentProposal, collectSensitiveTokens, deterministicPlan } from "./agentLoop.js";
 import { createCapability, authorizeCapability, cancelCapability } from "./capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "./auditLedger.js";
 
@@ -58,7 +58,7 @@ async function runModelDownloadWorkflow(sendResponse){
 
 async function startAgent(goal,tabId){await migration;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");return;}const tab=await activeTab(tabId);if(!tab?.id||!tab.url){log("error","PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{log("error","PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}const sessionId=crypto.randomUUID();const capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0};await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal)});
   while(agentState.running&&agentState.stepCount<MAX_STEPS){try{const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}const response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});const local=await requestLlm("STATUS");let action;
-      if(local.ready){const prompt=JSON.stringify({system:SYSTEM_PROMPT,user:buildUserPrompt({goal,snapshot:response.snapshot,history:agentState.history})});const result=await requestLlm("INFER",prompt);if(result.ready)action=parseAgentResponse(result.content);else action=deterministicPlan(goal,response.snapshot);}
+      if(local.ready){const prompt=buildUserPrompt({goal,snapshot:response.snapshot,history:agentState.history});const result=await requestLlm("INFER",prompt);if(result.ready)action=validateAgentProposal(result.content,response.snapshot);else action=deterministicPlan(goal,response.snapshot);}
       else{log("warn","LOCAL_LLM_UNAVAILABLE");action=deterministicPlan(goal,response.snapshot);}
       if(["done","unclear"].includes(action.action)){log("info",action.action==="done"?"TASK_COMPLETE":"NO_SAFE_ACTION");break;}
       if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:action.action})){log("error","CAPABILITY_REJECTED");break;}
