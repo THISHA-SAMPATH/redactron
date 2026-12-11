@@ -1,101 +1,34 @@
-/**
- * Redactron — Page State Extractor
- *
- * Walks the live DOM and produces a compact, structured snapshot of
- * interactive elements (accessibility-tree style), NOT a screenshot
- * and NOT raw HTML. This snapshot is what gets redacted and sent to
- * the LLM — the actual pixels/markup never leave the device.
- */
-
 (function () {
-  const INTERACTIVE_SELECTOR = [
-    "a[href]", "button", "input", "select", "textarea",
-    "[role='button']", "[role='link']", "[role='checkbox']",
-    "[role='radio']", "[role='tab']", "[role='menuitem']",
-    "[role='switch']", "[role='combobox']", "[onclick]",
-    "[contenteditable='true']", "summary",
-  ].join(",");
-
-  let idCounter = 0;
-  const registry = new Map(); // rid -> live DOM node (local only, never serialized)
-
+  const INTERACTIVE_SELECTOR = ["a[href]", "button", "input", "select", "textarea", "[role='button']", "[role='link']", "[role='checkbox']", "[role='radio']", "[role='tab']", "[role='menuitem']", "[role='switch']", "[role='combobox']", "[onclick]", "[contenteditable='true']", "summary"].join(",");
+  const SECRET_ATTRS = /(?:otp|totp|one.?time|verification.?code|pin|cvv|cvc|cc-csc|security.?code|card.?code|cc-number|credit.?card|secret|token|password|passwd|auth.?code)/i;
+  let idCounter=0;
+  const registry=new Map();
+  function isSensitive(el) {
+    if(el.tagName.toLowerCase()==="input" && ["password","hidden"].includes((el.type||"").toLowerCase())) return true;
+    return ["name","id","autocomplete","aria-label"].some(a=>SECRET_ATTRS.test(el.getAttribute(a)||""));
+  }
   function isVisible(el) {
-    const rect = el.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return false;
-    const style = window.getComputedStyle(el);
-    if (style.visibility === "hidden" || style.display === "none" || style.opacity === "0") return false;
+    const rect=el.getBoundingClientRect();
+    if(rect.width<=0||rect.height<=0||rect.bottom<=0||rect.right<=0||rect.top>=window.innerHeight||rect.left>=window.innerWidth) return false;
+    for(let node=el;node&&node.nodeType===1;node=node.parentElement){
+      const s=window.getComputedStyle(node);
+      if(s.display==="none"||s.visibility==="hidden"||Number.parseFloat(s.opacity)<0.1) return false;
+    }
     return true;
   }
-
-  function accessibleName(el) {
-    return (
-      el.getAttribute("aria-label") ||
-      el.getAttribute("alt") ||
-      el.getAttribute("title") ||
-      el.getAttribute("placeholder") ||
-      (el.innerText ? el.innerText.trim().slice(0, 120) : "") ||
-      el.getAttribute("name") ||
-      ""
-    );
+  function accessibleName(el){return el.getAttribute("aria-label")||el.getAttribute("alt")||el.getAttribute("title")||el.getAttribute("placeholder")||(el.innerText?el.innerText.trim().slice(0,120):"")||el.getAttribute("name")||"";}
+  function describeElement(el){
+    const rid=`r${idCounter++}`;registry.set(rid,el);const rect=el.getBoundingClientRect();
+    const safeValue=isSensitive(el)?"":("value" in el?String(el.value||""):"");
+    return {rid,tag:el.tagName.toLowerCase(),role:el.getAttribute("role")||implicitRole(el),label:accessibleName(el),text:(el.innerText||"").trim().slice(0,200),value:safeValue,placeholder:el.getAttribute("placeholder")||"",testId:el.getAttribute("data-testid")||el.getAttribute("data-test")||"",type:el.getAttribute("type")||"",disabled:!!el.disabled,position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
   }
-
-  function describeElement(el) {
-    const rid = `r${idCounter++}`;
-    registry.set(rid, el);
-
-    const rect = el.getBoundingClientRect();
-    return {
-      rid,
-      tag: el.tagName.toLowerCase(),
-      role: el.getAttribute("role") || implicitRole(el),
-      label: accessibleName(el),
-      text: (el.innerText || "").trim().slice(0, 200),
-      value: "value" in el ? String(el.value || "") : "",
-      placeholder: el.getAttribute("placeholder") || "",
-      testId: el.getAttribute("data-testid") || el.getAttribute("data-test") || "",
-      type: el.getAttribute("type") || "",
-      disabled: !!el.disabled,
-      position: { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) },
-    };
+  function implicitRole(el){const t=el.tagName.toLowerCase();if(t==="a")return "link";if(t==="button")return "button";if(t==="input")return ["checkbox","radio"].includes(el.type)?el.type:"textbox";if(t==="select")return "combobox";if(t==="textarea")return "textbox";return "generic";}
+  function extractSnapshot(opts={}){
+    idCounter=0;registry.clear();
+    const nodes=Array.from(document.querySelectorAll(INTERACTIVE_SELECTOR));
+    const elements=nodes.filter(el=>!isSensitive(el)&&isVisible(el)).slice(0,opts.maxElements||250).map(describeElement);
+    return {url:opts.includeUrl===false?undefined:location.origin+location.pathname,title:document.title,elements,capturedAt:Date.now()};
   }
-
-  function implicitRole(el) {
-    const tag = el.tagName.toLowerCase();
-    if (tag === "a") return "link";
-    if (tag === "button") return "button";
-    if (tag === "input") return el.type === "checkbox" ? "checkbox" : el.type === "radio" ? "radio" : "textbox";
-    if (tag === "select") return "combobox";
-    if (tag === "textarea") return "textbox";
-    return "generic";
-  }
-
-  /**
-   * Build a fresh snapshot of the current page's interactive surface.
-   */
-  function extractSnapshot(opts = {}) {
-    idCounter = 0;
-    registry.clear();
-
-    const nodes = Array.from(document.querySelectorAll(INTERACTIVE_SELECTOR));
-    const elements = nodes
-      .filter(isVisible)
-      .slice(0, opts.maxElements || 250)
-      .map(describeElement);
-
-    return {
-      url: opts.includeUrl === false ? undefined : location.hostname + location.pathname,
-      title: document.title,
-      elements,
-      capturedAt: Date.now(),
-    };
-  }
-
-  /** Resolve an rid back to its live DOM node. Local-only lookup. */
-  function resolveElement(rid) {
-    return registry.get(rid) || null;
-  }
-
-  window.Redactron = window.Redactron || {};
-  window.Redactron.extractSnapshot = extractSnapshot;
-  window.Redactron.resolveElement = resolveElement;
+  function resolveElement(rid){return registry.get(rid)||null;}
+  window.Redactron=window.Redactron||{};window.Redactron.extractSnapshot=extractSnapshot;window.Redactron.resolveElement=resolveElement;
 })();

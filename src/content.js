@@ -8,6 +8,8 @@
  */
 
 (function () {
+  if (window.__redactronContentLoaded) return;
+  window.__redactronContentLoaded = true;
   let lastRedactedElements = [];
 
   function buildRedactedSnapshot() {

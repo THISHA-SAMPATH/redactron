@@ -1,40 +1,20 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import Header from "./components/Header.jsx";
 import SettingsPanel from "./components/SettingsPanel.jsx";
 import GoalPanel from "./components/GoalPanel.jsx";
 import ActivityLog from "./components/ActivityLog.jsx";
-import { DEFAULT_PROVIDER } from "./providers.js";
 
 let idSeq = 0;
 const nextId = () => `e${idSeq++}`;
 
 export default function App() {
-  const [provider, setProvider] = useState(DEFAULT_PROVIDER);
-  const [apiKeys, setApiKeys] = useState({});
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [savedFlash, setSavedFlash] = useState(false);
   const [goal, setGoal] = useState("");
   const [running, setRunning] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [entries, setEntries] = useState([]);
   const [redactedCount, setRedactedCount] = useState(0);
-  const flashTimer = useRef(null);
-
-  // Load persisted config on mount
-  useEffect(() => {
-    chrome.storage.local.get(["llmProvider", "geminiApiKey", "groqApiKey", "anthropicApiKey"]).then((cfg) => {
-      const p = cfg.llmProvider || DEFAULT_PROVIDER;
-      const keys = {
-        gemini: cfg.geminiApiKey || "",
-        groq: cfg.groqApiKey || "",
-        anthropic: cfg.anthropicApiKey || "",
-      };
-      setProvider(p);
-      setApiKeys(keys);
-      if (!keys[p]) setSettingsOpen(true);
-    });
-  }, []);
 
   // Live log stream from background.js
   useEffect(() => {
@@ -45,8 +25,19 @@ export default function App() {
         const count = Object.values(entry.detail).reduce((a, b) => a + b, 0);
         setRedactedCount((c) => c + count);
       }
-      setEntries((prev) => [{ ...entry, id: nextId() }, ...prev]);
-      if (["success", "warn", "error"].includes(entry.type)) setRunning(false);
+      const messages = {
+        LOCAL_MODEL_NOT_READY: "Local model is not ready. No data was sent.",
+        LOCAL_INFERENCE_FAILED: "Local inference failed safely.",
+        PAGE_UNAVAILABLE: "This tab is unavailable for scanning.",
+        TARGET_REJECTED: "The proposed target was rejected.",
+        STOPPED_BY_USER: "Stopped by user.",
+        TASK_COMPLETE: "Task complete.",
+        NO_SAFE_ACTION: "No safe action is available.",
+        REDACTION_COMPLETE: `Redacted ${Number(entry.count) || 0} sensitive value(s).`,
+      };
+      const safeEntry = { type: entry.type, code: entry.code, detail: entry.detail, text: messages[entry.code] || "Local event.", id: nextId() };
+      setEntries((prev) => [safeEntry, ...prev]);
+      if (["success", "warn", "error", "info"].includes(entry.type)) setRunning(false);
     };
     chrome.runtime.onMessage.addListener(listener);
     return () => chrome.runtime.onMessage.removeListener(listener);
@@ -55,21 +46,6 @@ export default function App() {
   const addLocalEntry = useCallback((entry) => {
     setEntries((prev) => [{ ...entry, id: nextId() }, ...prev]);
   }, []);
-
-  const setApiKeyDraft = (id, value) => setApiKeys((prev) => ({ ...prev, [id]: value }));
-
-  const saveKey = async () => {
-    await chrome.storage.local.set({
-      llmProvider: provider,
-      geminiApiKey: apiKeys.gemini || "",
-      groqApiKey: apiKeys.groq || "",
-      anthropicApiKey: apiKeys.anthropic || "",
-    });
-    setSavedFlash(true);
-    clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setSavedFlash(false), 1400);
-    addLocalEntry({ type: "info", text: "API key saved." });
-  };
 
   const startAgent = async () => {
     if (!goal.trim()) return;
@@ -90,7 +66,7 @@ export default function App() {
     const result = await chrome.runtime.sendMessage({ type: "SCAN_PAGE" });
     setScanning(false);
     if (!result?.ok) {
-      addLocalEntry({ type: "error", text: "Could not scan this page (try refreshing it)." });
+      addLocalEntry({ type: "error", code: result?.code || "PAGE_UNAVAILABLE", text: "Could not scan this page." });
       return;
     }
     if (result.hitCount) {
@@ -107,15 +83,7 @@ export default function App() {
   return (
     <motion.div className="app" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
       <Header settingsOpen={settingsOpen} onToggleSettings={() => setSettingsOpen((o) => !o)} running={running} />
-      <SettingsPanel
-        open={settingsOpen}
-        provider={provider}
-        setProvider={setProvider}
-        apiKeys={apiKeys}
-        setApiKeyDraft={setApiKeyDraft}
-        onSave={saveKey}
-        savedFlash={savedFlash}
-      />
+      <SettingsPanel open={settingsOpen} />
       <GoalPanel
         goal={goal}
         setGoal={setGoal}
