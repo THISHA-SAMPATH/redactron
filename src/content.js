@@ -21,7 +21,7 @@
     if (raw.title) texts.push({ key: "title", text: raw.title.slice(0, 2000) });
     if (raw.url) texts.push({ key: "url", text: raw.url.slice(0, 2000) });
     raw.elements.forEach((element, index) => {
-      for (const field of ["text", "label", "value", "placeholder", "testId"]) {
+      for (const field of ["text", "accessibleName", "label", "value", "placeholder", "testId"]) {
         if (typeof element[field] === "string" && element[field]) texts.push({ key: `${index}:${field}`, text: element[field].slice(0, 2000) });
       }
     });

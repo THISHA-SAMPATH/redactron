@@ -2,7 +2,7 @@ import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
 
-export default function SettingsPanel({ open, detectionStatus, governance={llmReady:false,audit:{valid:false,count:0}}, onRefreshGovernance }) {
+export default function SettingsPanel({ open, detectionStatus, governance={llmReady:false,audit:{valid:false,count:0}}, modelProgress, modelSetupBusy=false, onDownloadLocalModel, onRefreshGovernance }) {
   const engineStatus = detectionStatus === "ready" ? "Hybrid: Rules + Local ONNX NER" : "Rules Only — ONNX Model Pending";
   return (
     <AnimatePresence initial={false}>
@@ -11,7 +11,16 @@ export default function SettingsPanel({ open, detectionStatus, governance={llmRe
           <span className="field-label">detection engine</span>
           <p className="hint" aria-live="polite">{engineStatus}</p>
           <p className="hint"><ShieldCheck size={14} /> Page scans stay on this device. No cloud providers or API keys are configured.</p>
-          <p className="hint">{governance.llmReady ? "Local WebGPU agent ready" : "Local WebGPU model unavailable; deterministic safe planner active."}</p>
+          <p className="hint" aria-live="polite">{governance.llmReady ? "Local WebGPU LLM Ready" : "Deterministic Safe Planner"}</p>
+          {!governance.llmReady && <button className="btn btn-ghost" onClick={onDownloadLocalModel} disabled={modelSetupBusy}>
+            {modelSetupBusy ? "Downloading local model…" : "Download & Initialize Local WebGPU Model"}
+          </button>}
+          {!governance.llmReady && <p className="hint">Model files are downloaded from Hugging Face and MLC only after your browser permission, then cached in local IndexedDB. Page data is not part of the download.</p>}
+          {modelProgress && <div className="hint" aria-live="polite">
+            <span>{modelProgress.text}</span>
+            {modelProgress.code && <code className="model-diagnostic">{modelProgress.code}</code>}
+            <progress aria-label="Local model download progress" max="1" value={modelProgress.progress||0} />
+          </div>}
           <p className="hint" aria-live="polite">Audit receipts: {governance.audit?.count || 0} · chain {governance.audit?.valid ? "intact" : "invalid"}</p>
           <button className="btn btn-ghost" onClick={onRefreshGovernance}>verify local audit chain</button>
         </div>

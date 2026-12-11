@@ -1,5 +1,5 @@
 (function () {
-  const INTERACTIVE_SELECTOR = ["a[href]", "button", "input", "select", "textarea", "[role='button']", "[role='link']", "[role='checkbox']", "[role='radio']", "[role='tab']", "[role='menuitem']", "[role='switch']", "[role='combobox']", "[onclick]", "[contenteditable='true']", "summary"].join(",");
+  const INTERACTIVE_SELECTOR = ["a[href]", "button", "input", "select", "textarea", "[role='button']", "[role='link']", "[role='checkbox']", "[role='radio']", "[role='tab']", "[role='menuitem']", "[role='switch']", "[role='combobox']", "[tabindex]:not([tabindex='-1'])", "[onclick]", "[contenteditable='true']", "summary"].join(",");
   const SECRET_ATTRS = /(?:otp|totp|one.?time|verification.?code|pin|cvv|cvc|cc-csc|security.?code|card.?code|cc-number|credit.?card|secret|token|password|passwd|auth.?code)/i;
   let idCounter=0;
   const registry=new Map();
@@ -16,11 +16,15 @@
     }
     return true;
   }
-  function accessibleName(el){return el.getAttribute("aria-label")||el.getAttribute("alt")||el.getAttribute("title")||el.getAttribute("placeholder")||(el.innerText?el.innerText.trim().slice(0,120):"")||el.getAttribute("name")||"";}
+  function accessibleName(el){
+    const labelled=(el.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean).map(id=>document.getElementById(id)?.innerText||document.getElementById(id)?.textContent||"");
+    const parts=[el.getAttribute("aria-label"),...labelled,el.getAttribute("title"),el.getAttribute("placeholder"),el.getAttribute("alt"),el.innerText];
+    return [...new Set(parts.map(value=>String(value||"").replace(/\s+/g," ").trim()).filter(Boolean))].join(" ").slice(0,120);
+  }
   function describeElement(el){
     const rid=`r${idCounter++}`;registry.set(rid,el);const rect=el.getBoundingClientRect();
     const safeValue=isSensitive(el)?"":("value" in el?String(el.value||""):"");
-    return {rid,tag:el.tagName.toLowerCase(),role:el.getAttribute("role")||implicitRole(el),label:accessibleName(el),text:(el.innerText||"").trim().slice(0,200),value:safeValue,placeholder:el.getAttribute("placeholder")||"",testId:el.getAttribute("data-testid")||el.getAttribute("data-test")||"",type:el.getAttribute("type")||"",disabled:!!el.disabled,position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
+    return {rid,tag:el.tagName.toLowerCase(),role:el.getAttribute("role")||implicitRole(el),accessibleName:accessibleName(el),label:accessibleName(el),text:(el.innerText||"").replace(/\s+/g," ").trim().slice(0,200),value:safeValue,placeholder:el.getAttribute("placeholder")||"",testId:el.getAttribute("data-testid")||el.getAttribute("data-test")||"",type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled,position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
   }
   function implicitRole(el){const t=el.tagName.toLowerCase();if(t==="a")return "link";if(t==="button")return "button";if(t==="input")return ["checkbox","radio"].includes(el.type)?el.type:"textbox";if(t==="select")return "combobox";if(t==="textarea")return "textbox";return "generic";}
   function extractSnapshot(opts={}){

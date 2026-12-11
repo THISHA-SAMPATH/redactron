@@ -12,6 +12,21 @@ export function createLocalOnlyFetch(fetchImplementation, allowedOrigin) {
   };
 }
 
+export function createAllowlistedArtifactFetch(fetchImplementation, allowedPaths) {
+  return (input, init) => {
+    let url;
+    try {
+      const value = typeof input === "string" || input instanceof URL ? input.toString() : input.url;
+      url = new URL(value);
+    } catch { return Promise.reject(new Error("NETWORK_BLOCKED")); }
+    const allowed = url.protocol === "https:" && allowedPaths.some(rule => rule.hostnameSuffix
+      ? (url.hostname === rule.hostnameSuffix || url.hostname.endsWith(`.${rule.hostnameSuffix}`))
+      : url.origin === rule.origin && url.pathname.startsWith(rule.pathPrefix));
+    if (!allowed) return Promise.reject(new Error(`BLOCKED_DOWNLOAD_URL: ${url.host}`));
+    return fetchImplementation(input, init);
+  };
+}
+
 export function installLocalXhrGuard(xhrConstructor, allowedOrigin) {
   const prototype = xhrConstructor?.prototype;
   if (!prototype?.open || prototype.open.__redactronGuarded) return;

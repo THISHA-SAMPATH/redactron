@@ -1,0 +1,17 @@
+{
+  "runtime": "webllm",
+  "modelId": "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+  "modelVersion": "web-llm-0.2.89 / model-lib v0_2_87/base",
+  "modelRevision": "32ff081",
+  "status": "uninstalled",
+  "requiresUserDownload": true,
+  "modelUrl": "https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC/resolve/32ff081/",
+  "modelLibUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen2-0.5B-Instruct-q4f16_1_cs1k-webgpu.wasm",
+  "modelOrigin": "https://huggingface.co",
+  "modelPathPrefix": "/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC/resolve/32ff081/",
+  "libraryOrigin": "https://raw.githubusercontent.com",
+  "libraryPathPrefix": "/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/",
+  "cacheBackend": "indexeddb",
+  "requiresWebGPU": true,
+  "allowedActions": ["click", "fill", "focus", "done", "unclear"]
+}

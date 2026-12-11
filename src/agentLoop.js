@@ -26,9 +26,33 @@ function redactText(value){return redactTextWithTokens(value).text;}
 function collectSensitiveTokens(value){return redactTextWithTokens(value).tokens;}
 
 function buildUserPrompt({goal,snapshot,history=[]}) {
-  const elements=(snapshot.elements||[]).map(el=>({rid:el.rid,tag:el.tag,role:el.role,label:redactText(el.label||""),text:redactText((el.text||"").slice(0,80)),placeholder:redactText(el.placeholder||""),disabled:!!el.disabled}));
+  const elements=(snapshot.elements||[]).map(el=>({rid:el.rid,tag:el.tag,role:el.role,accessibleName:redactText(el.accessibleName||""),label:redactText(el.label||""),text:redactText((el.text||"").slice(0,80)),placeholder:redactText(el.placeholder||""),disabled:!!el.disabled}));
   return JSON.stringify({goal:redactText(goal||""),page:{url:redactText(snapshot.url||""),title:redactText(snapshot.title||"")},elements,history:history.slice(-6).map(h=>({action:h.action,rid:h.rid}))});
 }
+
+function deterministicPlan(goal,snapshot) {
+  const safeGoal=redactText(typeof goal==="string"?goal.slice(0,2000):"").toLowerCase();
+  const search=safeGoal.match(/^\s*(?:search|find)\s+(.+?)\s*$/i);
+  const focus=/\bfocus\b/i.test(safeGoal)&&!/^\s*(?:click|open|play|go to)\b/i.test(safeGoal);
+  const action=search?"fill":focus?"focus":/\b(click|open|play|press|select|go to|navigate to)\b/i.test(safeGoal)?"click":null;
+  if(!action)return{action:"unclear",reason:"No safe action is available."};
+  const ignored=new Set(["click","open","play","press","go","to","navigate","the","a","an","on","in","please","focus","select","search","find"]);
+  const targetText=search?"search":safeGoal.replace(/^\s*(?:click|open|play|press|go\s+to|navigate\s+to|focus|select)\b/i,"");
+  const keywords=search?["search"]:[...new Set((targetText.match(/[a-z0-9]{2,}/g)||[]).filter(token=>!ignored.has(token)))];
+  if(!keywords.length)return{action:"unclear",reason:"No safe action is available."};
+  const candidates=(snapshot?.elements||[]).filter(element=>!element.disabled&&element.rid&&/^r\d{1,8}$/.test(element.rid)&&isCandidateType(element,action)).map(element=>{
+    const haystack=`${element.accessibleName||""} ${element.label||""} ${element.text||""} ${element.placeholder||""}`.toLowerCase();
+    const matched=keywords.filter(token=>new RegExp(`(?:^|[^a-z0-9])${escapeRegex(token)}(?:$|[^a-z0-9])`).test(haystack)).length;
+    const searchField=action==="fill"&&(element.role==="searchbox"||element.type==="search"||/\bsearch\b|what do you want to play/i.test(`${element.accessibleName||""} ${element.label||""} ${element.placeholder||""}`));
+    return{element,score:searchField?1:matched/keywords.length,matched:searchField?Math.max(1,matched):matched};
+  }).filter(candidate=>candidate.score>=0.75).sort((a,b)=>b.score-a.score||b.matched-a.matched);
+  if(!candidates.length||(candidates.length>1&&candidates[0].score===candidates[1].score&&candidates[0].matched===candidates[1].matched))return{action:"unclear",reason:"No safe action is available."};
+  const proposal={action,rid:candidates[0].element.rid,reason:"Deterministic local target match"};
+  if(search)proposal.value=search[1].trim().slice(0,500);
+  return parseAgentResponse(JSON.stringify(proposal));
+}
+function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),role=String(element.role||"").toLowerCase();if(action==="fill")return tag==="input"||tag==="textarea"||element.contentEditable===true;if(action==="focus")return true;return["a","button","summary"].includes(tag)||["button","link"].includes(role)||Number(element.tabIndex)>=0;}
+function escapeRegex(value){return value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}
 
 function parseAgentResponse(text) {
   let parsed;
@@ -47,4 +71,4 @@ function parseAgentResponse(text) {
   return parsed;
 }
 
-export {SYSTEM_PROMPT,buildUserPrompt,parseAgentResponse,redactText,collectSensitiveTokens};
+export {SYSTEM_PROMPT,buildUserPrompt,parseAgentResponse,redactText,collectSensitiveTokens,deterministicPlan};

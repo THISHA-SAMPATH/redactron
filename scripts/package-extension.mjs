@@ -18,7 +18,7 @@ const files = [
   "popup/popup.bundle.js",
   "models/model-manifest.json",
   // The WebLLM worker reads this packaged status manifest; it ships no weights.
-  "models/local-llm-manifest.json",
+  "models/llm-manifest.json",
   // These are the built worker entry points and local ONNX runtime dependencies.
   "dist/nerWorker.bundle.js",
   "dist/llmWorker.bundle.js",

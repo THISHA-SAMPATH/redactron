@@ -2,6 +2,7 @@
   let worker = null;
   let llmWorker = null;
   const pending = new Set();
+  const llmOperations = new Map();
   function postResult(message) {
     chrome.runtime.sendMessage({ type: message.worker === "llm" ? "LLM_RESULT" : "NER_RESULT", target: "background", ...message }).catch(() => {});
   }
@@ -23,8 +24,14 @@
     if (llmWorker) return llmWorker;
     try {
       llmWorker = new Worker(chrome.runtime.getURL("dist/llmWorker.bundle.js"), { type: "module" });
-      llmWorker.onmessage = event => { pending.delete(event.data?.id); postResult({ ...event.data, worker: "llm" }); };
-      llmWorker.onerror = () => { for (const id of pending) postResult({ id, ready: false, code: "LOCAL_LLM_UNAVAILABLE", worker: "llm" }); pending.clear(); llmWorker?.terminate(); llmWorker = null; };
+      llmWorker.onmessage = event => {
+        if (event.data?.type === "PROGRESS") { chrome.runtime.sendMessage({ type: "LOCAL_MODEL_PROGRESS", progress: event.data.progress }).catch(() => {}); return; }
+        pending.delete(event.data?.id);
+        const operation=llmOperations.get(event.data?.id);llmOperations.delete(event.data?.id);
+        if(operation==="DOWNLOAD")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:!!event.data?.ready,code:event.data?.code||"WEBLLM_INIT_ERROR"}).catch(()=>{});
+        postResult({ ...event.data, worker: "llm" });
+      };
+      llmWorker.onerror = () => { for (const id of pending) {if(llmOperations.get(id)==="DOWNLOAD")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:false,code:"WEBLLM_INIT_ERROR"}).catch(()=>{});llmOperations.delete(id);postResult({ id, ready: false, code: "WEBLLM_INIT_ERROR", worker: "llm" });} pending.clear(); llmWorker?.terminate(); llmWorker = null; };
       return llmWorker;
     } catch { return null; }
   }
@@ -34,6 +41,7 @@
       const current = ensureLlmWorker();
       if (!current) { postResult({ id: message.id, ready: false, code: "LOCAL_LLM_UNAVAILABLE", worker: "llm" }); sendResponse({ accepted: false }); return false; }
       pending.add(message.id);
+      llmOperations.set(message.id,message.operation);
       current.postMessage({ id: message.id, type: message.operation, prompt: message.prompt, extensionRoot: chrome.runtime.getURL("/") });
       sendResponse({ accepted: true }); return false;
     }

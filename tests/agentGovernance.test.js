@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { createCapability, authorizeCapability, cancelCapability } from "../src/capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "../src/auditLedger.js";
-import { createLocalOnlyFetch, installLocalXhrGuard, blockNetworkChannels } from "../src/localNetworkGuard.js";
-import { buildUserPrompt, collectSensitiveTokens } from "../src/agentLoop.js";
+import { createLocalOnlyFetch, createAllowlistedArtifactFetch, installLocalXhrGuard, blockNetworkChannels } from "../src/localNetworkGuard.js";
+import { buildUserPrompt, collectSensitiveTokens, deterministicPlan, parseAgentResponse } from "../src/agentLoop.js";
 
 const root = new URL("../", import.meta.url);
 const source = path => readFile(new URL(path, root), "utf8");
@@ -68,7 +68,9 @@ describe("Phase 4 governance boundary", () => {
     expect(worker).toContain("createLocalOnlyFetch");
     expect(await source("src/localNetworkGuard.js")).toContain("url.origin !== allowedOrigin");
     expect(worker).toContain("LOCAL_LLM_UNAVAILABLE");
-    expect(worker).toContain('config.status !== "ready"');
+    expect(worker).toContain('type === "DOWNLOAD"');
+    expect(worker).toContain("createModelDownloadFetch");
+    expect(await source("models/llm-manifest.json")).toContain('"requiresUserDownload": true');
     const background=await source("src/background.js");
     expect(background).not.toMatch(/\bfetch\s*\(/);
     expect(background).toContain("deterministicPlan(goal,response.snapshot)");
@@ -79,6 +81,20 @@ describe("Phase 4 governance boundary", () => {
     await expect(localFetch("https://example.com/model.bin")).rejects.toThrow("NETWORK_BLOCKED");
     await expect(localFetch("models/weights.bin")).resolves.toEqual({ok:true});
     expect(network).toHaveBeenCalledTimes(1);
+    const artifactFetch=createAllowlistedArtifactFetch(network,[{origin:"https://huggingface.co",pathPrefix:"/mlc-ai/model/resolve/abc/"},{origin:"https://cdn-lfs.huggingface.co",pathPrefix:"/"},{hostnameSuffix:"hf.co"},{origin:"https://raw.githubusercontent.com",pathPrefix:"/mlc-ai/binary-mlc-llm-libs/"}]);
+    await artifactFetch("https://huggingface.co/mlc-ai/model/resolve/abc/tokenizer.json");
+    await artifactFetch("https://cdn-lfs.huggingface.co/repository-shard/weights.bin");
+    await artifactFetch("https://cas-bridge.xethub.hf.co/repository-shard/weights.bin");
+    await artifactFetch("https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/v0_2_87/model.wasm");
+    await expect(artifactFetch("https://huggingface.co/other/model/file.bin")).rejects.toThrow("BLOCKED_DOWNLOAD_URL: huggingface.co");
+    await expect(artifactFetch("https://example.com/mlc-ai/model/resolve/abc/weights.bin")).rejects.toThrow("BLOCKED_DOWNLOAD_URL: example.com");
+    expect(network).toHaveBeenCalledTimes(5);
+    const manifest=JSON.parse(await source("manifest.json"));
+    expect(manifest.optional_host_permissions).toContain("https://cas-bridge.xethub.hf.co/*");
+    expect(manifest.optional_host_permissions).toContain("https://*.hf.co/*");
+    expect(worker).toContain("INDEXEDDB_QUOTA_EXCEEDED");
+    expect(worker).toContain("WEBLLM_INIT_ERROR");
+    expect(background).toContain("HOST_PERMISSION_DENIED");
     class MockXhr { open(method,url){this.url=url;} }
     installLocalXhrGuard(MockXhr,"https://extension.test");
     expect(()=>new MockXhr().open("GET","https://example.com/collect")).toThrow("NETWORK_BLOCKED");
@@ -94,5 +110,33 @@ describe("Phase 4 governance boundary", () => {
     expect(grounder).toContain("formMethod");
     expect(grounder).toContain("visibleConnected(node)");
     expect(grounder).not.toContain("fuzzyResolve");
+  });
+
+  it("extracts an accessible React ARIA card label without relaxing visibility filtering", async () => {
+    const attributes={role:"button","aria-label":"Liked Songs",tabindex:"0"};
+    const node={tagName:"DIV",innerText:"",textContent:"",tabIndex:0,isContentEditable:false,disabled:false,type:"",parentElement:null,nodeType:1,isConnected:true,getAttribute:key=>attributes[key]??null,getBoundingClientRect:()=>({x:20,y:30,width:160,height:80,right:180,bottom:110,top:30,left:20})};
+    const window={innerHeight:800,innerWidth:1200,Redactron:{},getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
+    const document={querySelectorAll:()=>[node],getElementById:()=>null};
+    runInNewContext(await source("src/pageStateExtractor.js"),{window,document,location:{origin:"https://example.test",pathname:"/"},Map,Array,Number,Math,Date});
+    const snapshot=window.Redactron.extractSnapshot();
+    expect(snapshot.elements).toHaveLength(1);
+    expect(snapshot.elements[0].accessibleName).toBe("Liked Songs");
+    expect(snapshot.elements[0].rid).toBe("r0");
+  });
+
+  it("proposes a strict rid-only deterministic click for an exact accessible-name token match", () => {
+    const proposal=deterministicPlan("click Liked Songs",{elements:[{rid:"r7",tag:"div",role:"button",tabIndex:0,accessibleName:"Liked Songs",label:"Liked Songs",text:"",disabled:false}]});
+    expect(proposal).toMatchObject({action:"click",rid:"r7"});
+    expect(parseAgentResponse(JSON.stringify(proposal))).toEqual(proposal);
+  });
+
+  it("fails closed when no target meets deterministic planner confidence", () => {
+    const proposal=deterministicPlan("click payroll admin",{elements:[{rid:"r2",tag:"button",role:"button",accessibleName:"Play",label:"Play",text:"",disabled:false}]});
+    expect(proposal).toEqual({action:"unclear",reason:"No safe action is available."});
+  });
+
+  it("turns a search goal into a fill proposal for an accessible search field", () => {
+    const proposal=deterministicPlan("search ambient jazz",{elements:[{rid:"r3",tag:"input",type:"text",role:"searchbox",tabIndex:0,accessibleName:"What do you want to play?",label:"What do you want to play?",placeholder:"What do you want to play?",disabled:false}]});
+    expect(proposal).toMatchObject({action:"fill",rid:"r3",value:"ambient jazz"});
   });
 });
