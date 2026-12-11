@@ -23,16 +23,15 @@
   function ensureLlmWorker() {
     if (llmWorker) return llmWorker;
     try {
-      llmWorker = new Worker(chrome.runtime.getURL("dist/llmWorker.bundle.js"), { type: "module" });
+      llmWorker = new Worker(chrome.runtime.getURL("dist/semantic/llmWorker.bundle.js"), { type: "module" });
       llmWorker.onmessage = event => {
         if (event.data?.type === "PROGRESS") { chrome.runtime.sendMessage({ type: "LOCAL_MODEL_PROGRESS", progress: event.data.progress }).catch(() => {}); return; }
         pending.delete(event.data?.id);
         const operation=llmOperations.get(event.data?.id);llmOperations.delete(event.data?.id);
-        if(operation==="DOWNLOAD")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:!!event.data?.ready,code:event.data?.code||"WEBLLM_INIT_ERROR"}).catch(()=>{});
-        if(event.data?.code==="WEBGPU_DEVICE_LOST")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:false,code:"WEBGPU_DEVICE_LOST"}).catch(()=>{});
+        if(operation==="DOWNLOAD")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:!!event.data?.ready,code:event.data?.code||"LOCAL_SEMANTIC_MODEL_ERROR"}).catch(()=>{});
         postResult({ ...event.data, worker: "llm" });
       };
-      llmWorker.onerror = () => { for (const id of pending) {if(llmOperations.get(id)==="DOWNLOAD")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:false,code:"WEBLLM_INIT_ERROR"}).catch(()=>{});llmOperations.delete(id);postResult({ id, ready: false, code: "WEBLLM_INIT_ERROR", worker: "llm" });} pending.clear(); llmWorker?.terminate(); llmWorker = null; };
+      llmWorker.onerror = () => { for (const id of pending) {if(llmOperations.get(id)==="DOWNLOAD")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:false,code:"LOCAL_SEMANTIC_MODEL_ERROR"}).catch(()=>{});llmOperations.delete(id);postResult({ id, ready: false, code: "LOCAL_SEMANTIC_MODEL_ERROR", worker: "llm" });} pending.clear(); llmWorker?.terminate(); llmWorker = null; };
       return llmWorker;
     } catch { return null; }
   }
@@ -43,7 +42,7 @@
       if (!current) { postResult({ id: message.id, ready: false, code: "LOCAL_LLM_UNAVAILABLE", worker: "llm" }); sendResponse({ accepted: false }); return false; }
       pending.add(message.id);
       llmOperations.set(message.id,message.operation);
-      current.postMessage({ id: message.id, type: message.operation, prompt: message.prompt, extensionRoot: chrome.runtime.getURL("/") });
+      current.postMessage({ id: message.id, type: message.operation, payload: message.payload, extensionRoot: chrome.runtime.getURL("/") });
       sendResponse({ accepted: true }); return false;
     }
     const current = ensureWorker();

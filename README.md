@@ -5,7 +5,7 @@ Redactron is a Manifest V3 browser extension for local PII scanning and confirma
 ## Current state and limits
 
 - Page scans use deterministic structured recognizers and optional local ONNX NER. The checked-in ONNX manifest is `fallback_rules_only`; no ONNX weights are included.
-- The WebLLM worker is bundled, but `models/llm-manifest.json` requires an explicit user-initiated download and no LLM weights are included. Until the model is downloaded and cached, the extension uses a constrained deterministic planner; ambiguous goals stop without an action.
+- The semantic worker uses a pinned MiniLM sentence-embedding model on CPU WASM after explicit user download. Until it is downloaded and cached, the extension uses domain-agnostic TF-IDF + character-trigram ranking; ambiguous goals stop without an action.
 - The hybrid redactor checks Aadhaar Verhoeff and payment-card Luhn checksums. These and other rules do not guarantee complete PII detection. Obfuscations, unsupported languages, inaccessible DOM, shadow-root coverage, and free text can be missed.
 - The checked-in benchmark is synthetic-only. Its Presidio arm is measured in pattern-only mode (no local spaCy NLP model); Redactron NER arms use the explicitly labeled synthetic lexicon fallback because ONNX weights are absent. Do not cite fallback scores as model-quality results.
 - Browser E2E tests require Playwright's bundled Chromium. They exercise an unpacked extension against a local fixture, not real sites or all browser/driver combinations.
@@ -14,7 +14,7 @@ Redactron is a Manifest V3 browser extension for local PII scanning and confirma
 
 1. Install Node.js/npm and run `npm ci`.
 2. Run `npm test` for fast Vitest privacy and governance tests.
-3. Run `npm run build` to bundle the popup and local NER/WebLLM workers.
+3. Run `npm run build` to bundle the popup and local NER/semantic workers, including matching ONNX WASM assets.
 4. Open `chrome://extensions`, enable Developer mode, and select **Load unpacked** for this repository.
 5. Open the extension popup on a page to grant temporary `activeTab` access before scanning.
 

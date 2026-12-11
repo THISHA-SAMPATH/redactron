@@ -3,15 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "npm run build:popup && npm run build:workers && node scripts/copy-ort-assets.js && node scripts/verify-runtime-build.mjs",
+    "build": "npm run build:popup && node scripts/copy-ort-assets.js && npm run build:workers && node scripts/copy-ort-assets.js && node scripts/verify-runtime-build.mjs",
     "build:popup": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic",
-    "build:workers": "esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js && esbuild src/workers/llmWorker.js --bundle --format=esm --platform=browser --outfile=dist/llmWorker.bundle.js",
+    "build:workers": "esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js && esbuild src/workers/llmWorker.js --bundle --format=esm --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/semantic/llmWorker.bundle.js",
     "test": "vitest run --exclude tests/e2e/**",
     "test:e2e": "npm run build && playwright test --config tests/e2e/playwright.config.js",
     "package": "npm run build && node scripts/package-extension.mjs"
   },
   "dependencies": {
-    "@mlc-ai/web-llm": "0.2.89",
+    "@huggingface/transformers": "3.8.1",
     "clsx": "^2.1.1",
     "esbuild": "^0.28.2",
     "framer-motion": "^13.1.0",

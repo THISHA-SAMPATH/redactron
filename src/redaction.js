@@ -76,7 +76,7 @@
     const counters={},allHits=[];
     const elements=snapshot.elements.map((element,index)=>{
       const copy={...element};
-      for(const field of ["text","label","accessibleName","value","placeholder","testId"]){
+      for(const field of ["text","label","accessibleName","semanticDescriptor","value","placeholder","destination","testId"]){
         if(field==="accessibleName"&&element.accessibleName&&element.accessibleName===element.label){copy.accessibleName=copy.label;continue;}
         if(copy[field]){const result=redactText(copy[field],counters,nerByField[`${index}:${field}`]||[]);copy[field]=result.redacted;allHits.push(...result.hits);}
       }
@@ -85,7 +85,7 @@
     let title=snapshot.title,url=snapshot.url;
     if(title){const result=redactText(title,counters,nerByField.title||[]);title=result.redacted;allHits.push(...result.hits);}
     if(url){const result=redactText(url,counters,nerByField.url||[]);url=result.redacted;allHits.push(...result.hits);}
-    const textFields=elements.flatMap(el=>[el.text,el.label,el.accessibleName,el.value,el.placeholder,el.testId]).filter(Boolean);
+    const textFields=elements.flatMap(el=>[el.text,el.label,el.accessibleName,el.semanticDescriptor,el.value,el.placeholder,el.destination,el.testId]).filter(Boolean);
     if(title)textFields.push(title);if(url)textFields.push(url);
     return {snapshot:{...snapshot,title,url,elements},hits:allHits,verified:textFields.every(value=>verifyRedaction(value).ok)};
   }

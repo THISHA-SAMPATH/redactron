@@ -17,13 +17,15 @@ const files = [
   "popup/popup.css",
   "popup/popup.bundle.js",
   "models/model-manifest.json",
-  // The WebLLM worker reads this packaged status manifest; it ships no weights.
+  // The local semantic worker reads this pinned model manifest; model weights are consent-downloaded.
   "models/llm-manifest.json",
-  // These are the built worker entry points and local ONNX runtime dependencies.
+  // Each worker ships the matching ONNX Runtime WASM assets for its resolved runtime version.
   "dist/nerWorker.bundle.js",
-  "dist/llmWorker.bundle.js",
+  "dist/semantic/llmWorker.bundle.js",
   "dist/ort-wasm-simd-threaded.wasm",
   "dist/ort-wasm-simd-threaded.mjs",
+  "dist/semantic/ort-wasm-simd-threaded.wasm",
+  "dist/semantic/ort-wasm-simd-threaded.mjs",
 ];
 files.push(...await walk("icons"), ...await walk("popup/fonts"), ...await walk("src"));
 const entries = [...new Set(files)].sort().map(path => ({

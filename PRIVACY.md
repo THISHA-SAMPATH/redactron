@@ -4,9 +4,9 @@ Last reviewed: 2026-12-11
 
 ## Data handling
 
-Redactron scans visible page text and controls only after a person opens the extension and grants the current tab access. Extraction filters hidden and sensitive controls, then deterministic recognizers and optional locally installed ONNX NER produce redacted snapshots. The local WebLLM agent is unavailable unless a compatible local model is installed and marked ready. Page content and goals are not sent to a Redactron-operated server or cloud model.
+Redactron scans visible page text and controls only after a person opens the extension and grants the current tab access. Extraction filters hidden and sensitive controls, then deterministic recognizers and optional locally installed ONNX NER produce redacted snapshots. The local semantic planner uses cached CPU WASM embeddings when installed, otherwise a deterministic local scorer. Page content and goals are not sent to a Redactron-operated server or cloud model.
 
-The extension has no telemetry, analytics, advertising, account, or remote inference endpoint. A separate optional Chrome host permission is requested only when the user presses the local model download button. That action downloads the configured public model artifacts from Hugging Face and the MLC WebLLM artifact repository into IndexedDB; it does not upload page content, goals, prompts, or identifiers. Scanning and inference do not use those external hosts. This describes the code paths in this repository; it is not a claim that the browser, operating system, host page, or future dependencies make no network requests.
+The extension has no telemetry, analytics, advertising, account, or remote inference endpoint. Optional Chrome host permission is requested only when the user presses the local model download button. That action downloads the pinned quantized sentence-embedding model and tokenizer artifacts from Hugging Face into IndexedDB; it does not upload page content, goals, prompts, or identifiers. Scanning and inference do not use external hosts. This describes the code paths in this repository; it is not a claim that the browser, operating system, host page, or future dependencies make no network requests.
 
 Original values needed to fill a confirmed action are held in a short-lived JavaScript `Map` in the content-script isolated world (`src/tokenVault.js`). The map is not written to extension storage and is wiped when its session ends. The page itself may retain values entered into its DOM, and browser/OS memory behavior is outside this extension's control.
 
@@ -21,7 +21,7 @@ The extension stores a sanitized hash-chained audit ledger in `chrome.storage.lo
 | `storage` | Persists sanitized audit receipts in `chrome.storage.local` and supports removal of legacy provider-key entries during startup migration. It is not used to store page values or API keys. |
 | `offscreen` | Creates a packaged extension offscreen document to host local inference Web Workers where MV3 service workers cannot own those workers. |
 
-The extension requests no mandatory `host_permissions` and declares no automatic content-script match patterns. Optional hosts for `huggingface.co`, `hf.co` model CDN redirects, and `raw.githubusercontent.com` are requested from the popup only after the user clicks the download button. The worker allows configured model/library paths and known CDN redirect hosts during that download, then returns to extension-origin-only fetch. The user action grants temporary tab access. The extension CSP permits only packaged scripts and WebAssembly execution; it does not authorize remote scripts.
+The extension requests no mandatory `host_permissions` and declares no automatic content-script match patterns. Optional hosts for `huggingface.co` and `hf.co` redirects are requested from the popup only after the user clicks the download button. The worker allows only the pinned model repository and Hugging Face redirect hosts during that download, then returns to extension-origin-only fetch. The extension CSP permits only packaged scripts and WebAssembly execution; it does not authorize remote scripts.
 
 ## Chrome Web Store data-use disclosure
 

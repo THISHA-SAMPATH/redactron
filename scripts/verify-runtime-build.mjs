@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const required = new Set(["dist/ort-wasm-simd-threaded.wasm", "dist/ort-wasm-simd-threaded.mjs"]);
+required.add("dist/semantic/ort-wasm-simd-threaded.wasm");
+required.add("dist/semantic/ort-wasm-simd-threaded.mjs");
 const manifest = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
 required.add(manifest.background.service_worker);
 required.add(manifest.action.default_popup);

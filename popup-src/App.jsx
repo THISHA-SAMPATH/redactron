@@ -29,7 +29,7 @@ export default function App() {
 
   const toggleSettings = () => {
     if (!settingsOpen) {
-      setModelProgress(current => current?.code === "WEBLLM_INIT_ERROR" ? null : current);
+      setModelProgress(current => current?.code === "LOCAL_SEMANTIC_MODEL_ERROR" ? null : current);
       refreshGovernance();
     }
     setSettingsOpen(value => !value);
@@ -50,28 +50,27 @@ export default function App() {
       if(message?.type==="LOCAL_MODEL_SETUP_RESULT"){
         setModelSetupBusy(false);
         if(message.ready){setModelProgress({text:"Local model is ready and cached in browser storage.",progress:1});refreshGovernance();}
-        else {setGovernance(current=>({...current,llmReady:false,llmCode:message.code||"WEBLLM_INIT_ERROR"}));setModelProgress({text:"Local model unavailable; deterministic safe planner active.",code:message.code||"WEBLLM_INIT_ERROR",progress:0});}
+        else {setGovernance(current=>({...current,llmReady:false,llmCode:message.code||"LOCAL_SEMANTIC_MODEL_ERROR"}));setModelProgress({text:"Local model unavailable; semantic fallback planner active.",code:message.code||"LOCAL_SEMANTIC_MODEL_ERROR",progress:0});}
       }
     };
     chrome.runtime.onMessage.addListener(listener);
     return () => chrome.runtime.onMessage.removeListener(listener);
   }, [refreshGovernance]);
   const downloadLocalModel = useCallback(async () => {
-    if(!navigator.gpu){setModelProgress({text:"Model setup failed safely.",code:"WEBGPU_UNAVAILABLE",progress:0});return;}
     setModelSetupBusy(true);setModelProgress({text:"Requesting model download permission…",progress:0});
     let stage="permission";
     try {
       // Queue the operation before Chrome displays its permission UI. The
       // background starts/retains the offscreen worker and waits for the grant.
       const queued=chrome.runtime.sendMessage({type:"PREPARE_LOCAL_MODEL_DOWNLOAD"});
-      const granted=await chrome.permissions.request({origins:["https://huggingface.co/*","https://*.huggingface.co/*","https://cdn-lfs.huggingface.co/*","https://cdn-lfs-us-1.huggingface.co/*","https://hf.co/*","https://*.hf.co/*","https://cas-bridge.xethub.hf.co/*","https://raw.githubusercontent.com/*"]});
+      const granted=await chrome.permissions.request({origins:["https://huggingface.co/*","https://*.huggingface.co/*","https://hf.co/*","https://*.hf.co/*"]});
       if(!granted){chrome.runtime.sendMessage({type:"CANCEL_LOCAL_MODEL_DOWNLOAD"}).catch(()=>{});setModelProgress({text:"Model setup failed safely.",code:"HOST_PERMISSION_DENIED",progress:0});return;}
       stage="worker";
       setModelProgress({text:"Starting local model download…",progress:0});
       const acknowledgement=await queued;
-      if(!acknowledgement?.ok){setModelProgress({text:"Model setup failed safely.",code:acknowledgement?.code||"WEBLLM_INIT_ERROR",progress:0});return;}
+      if(!acknowledgement?.ok){setModelProgress({text:"Model setup failed safely.",code:acknowledgement?.code||"LOCAL_SEMANTIC_MODEL_ERROR",progress:0});return;}
     } catch(error) {
-      const code=stage==="permission"?"HOST_PERMISSION_DENIED":String(error?.message||"").startsWith("BLOCKED_DOWNLOAD_URL:")?error.message:"WEBLLM_INIT_ERROR";
+      const code=stage==="permission"?"HOST_PERMISSION_DENIED":String(error?.message||"").startsWith("BLOCKED_DOWNLOAD_URL:")?error.message:"LOCAL_SEMANTIC_MODEL_ERROR";
       setModelProgress({text:"Model setup failed safely.",code,progress:0});
     }
     finally { setModelSetupBusy(false); }

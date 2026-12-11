@@ -24,7 +24,7 @@ export default function Header({ settingsOpen, onToggleSettings, running, detect
           </div>
           <span className="brand-sub">on-device redaction · any website</span>
           <span className="brand-sub" aria-live="polite">{engineStatus}</span>
-          <span className="brand-sub" aria-live="polite">{llmReady ? "Local WebGPU planner ready" : "Fast Local Planner ready"}</span>
+          <span className="brand-sub" aria-live="polite">{llmReady ? "Local CPU WASM semantic model ready" : "Fast Local Semantic Planner ready"}</span>
         </div>
       </div>
 

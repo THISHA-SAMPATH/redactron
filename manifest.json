@@ -7,15 +7,11 @@
   "optional_host_permissions": [
     "https://huggingface.co/*",
     "https://*.huggingface.co/*",
-    "https://cdn-lfs.huggingface.co/*",
-    "https://cdn-lfs-us-1.huggingface.co/*",
     "https://hf.co/*",
-    "https://*.hf.co/*",
-    "https://cas-bridge.xethub.hf.co/*",
-    "https://raw.githubusercontent.com/*"
+    "https://*.hf.co/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://cdn-lfs.huggingface.co https://cdn-lfs-us-1.huggingface.co https://hf.co https://*.hf.co https://cas-bridge.xethub.hf.co https://raw.githubusercontent.com;"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co;"
   },
   "background": {
     "service_worker": "src/background.js",

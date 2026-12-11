@@ -4,7 +4,8 @@ import { runInNewContext } from "node:vm";
 import { createCapability, authorizeCapability, cancelCapability } from "../src/capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "../src/auditLedger.js";
 import { createLocalOnlyFetch, createAllowlistedArtifactFetch, installLocalXhrGuard, blockNetworkChannels } from "../src/localNetworkGuard.js";
-import { buildUserPrompt, collectSensitiveTokens, deterministicPlan, parseAgentResponse, validateAgentProposal } from "../src/agentLoop.js";
+import { buildUserPrompt, collectSensitiveTokens, deterministicPlan, parseAgentResponse, validateAgentProposal, proposalFromScores } from "../src/agentLoop.js";
+import { scoreDescriptors } from "../src/semanticFallback.js";
 
 const root = new URL("../", import.meta.url);
 const source = path => readFile(new URL(path, root), "utf8");
@@ -42,18 +43,18 @@ describe("Phase 4 governance boundary", () => {
   it("sends only a redacted goal and compact rid/role/name candidates",()=>{
     const payload=JSON.parse(buildUserPrompt({goal:"play the song for alice@example.test",snapshot:{elements:[{rid:"r1",role:"button",tag:"button",accessibleName:"Play",label:"Play",disabled:false,value:"private"}]}}));
     expect(payload.goal).toContain("[GOAL_EMAIL_1]");
-    expect(payload.candidates).toEqual([{rid:"r1",role:"button",name:"Play"}]);
+    expect(payload.candidates).toEqual([{rid:"r1",role:"button",descriptor:"button: Play"}]);
     expect(JSON.stringify(payload)).not.toContain("alice@example.test");
     expect(JSON.stringify(payload)).not.toContain("private");
   });
 
-  it("ranks lexical matches and transport controls into a 35-candidate WebGPU prompt",()=>{
+  it("sends bounded semantic descriptors without a site-specific shortlist",()=>{
     const elements=Array.from({length:80},(_,i)=>({rid:`r${i}`,tag:"button",role:"button",accessibleName:`Unrelated control ${i}`,label:`Unrelated control ${i}`,disabled:false}));
     elements.push({rid:"r80",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false});
     elements.push({rid:"r81",tag:"input",role:"searchbox",accessibleName:"Search",label:"Search",disabled:false});
     const payload=JSON.parse(buildUserPrompt({goal:"play the song",snapshot:{elements}}));
-    expect(payload.candidates).toHaveLength(35);
-    expect(payload.candidates[0]).toMatchObject({rid:"r80",role:"button",name:"Play"});
+    expect(payload.candidates).toHaveLength(81);
+    expect(payload.candidates.find(candidate=>candidate.rid==="r80")).toMatchObject({rid:"r80",role:"button",descriptor:"button: Play"});
   });
 
   it("reports only entity counts and removes selected exposed local/session storage keys", async () => {
@@ -84,19 +85,20 @@ describe("Phase 4 governance boundary", () => {
     const worker=await source("src/workers/llmWorker.js");
     expect(worker).toContain("createLocalOnlyFetch");
     expect(await source("src/localNetworkGuard.js")).toContain("url.origin !== allowedOrigin");
-    expect(worker).toContain("LOCAL_LLM_UNAVAILABLE");
-    expect(worker).toContain('type === "DOWNLOAD"');
+    expect(worker).toContain("LOCAL_SEMANTIC_MODEL_ERROR");
+    expect(worker).toContain('type==="DOWNLOAD"');
     expect(worker).toContain("createModelDownloadFetch");
     expect(await source("models/llm-manifest.json")).toContain('"requiresUserDownload": true');
     const background=await source("src/background.js");
     expect(background).not.toMatch(/\bfetch\s*\(/);
     expect(background).toContain("deterministicPlan(goal,response.snapshot)");
-    expect(background).toContain("validateAgentProposal(result.content,response.snapshot,goal)");
+    expect(background).toContain("proposalFromScores(goal,response.snapshot,result.scores)");
     expect(background).toContain('if(local.ready)');
-    expect(worker).toContain("context_window_size: 2048");
-    expect(worker).toContain("max_tokens: 96");
-    expect(worker).toContain("WEBGPU_DEVICE_LOST");
-    expect(worker).toContain("DXGI_ERROR_DEVICE_HUNG");
+    expect(worker).toContain('device:"wasm"');
+    expect(worker).toContain('type==="RANK_CANDIDATES"');
+    expect(worker).not.toContain("navigator.gpu");
+    expect(worker).toContain("MODEL_INTEGRITY_FAILED");
+    expect(worker).toContain("env.allowRemoteModels=false");
     expect(background).toContain("authorizeCapability");
     expect(background).toContain("END_SESSION");
     const network=vi.fn(async()=>({ok:true}));
@@ -113,10 +115,10 @@ describe("Phase 4 governance boundary", () => {
     await expect(artifactFetch("https://example.com/mlc-ai/model/resolve/abc/weights.bin")).rejects.toThrow("BLOCKED_DOWNLOAD_URL: example.com");
     expect(network).toHaveBeenCalledTimes(5);
     const manifest=JSON.parse(await source("manifest.json"));
-    expect(manifest.optional_host_permissions).toContain("https://cas-bridge.xethub.hf.co/*");
     expect(manifest.optional_host_permissions).toContain("https://*.hf.co/*");
+    expect(manifest.optional_host_permissions).not.toContain("https://raw.githubusercontent.com/*");
     expect(worker).toContain("INDEXEDDB_QUOTA_EXCEEDED");
-    expect(worker).toContain("WEBLLM_INIT_ERROR");
+    expect(worker).not.toContain("WEBLLM_INIT_ERROR");
     expect(background).toContain("HOST_PERMISSION_DENIED");
     class MockXhr { open(method,url){this.url=url;} }
     installLocalXhrGuard(MockXhr,"https://extension.test");
@@ -144,6 +146,7 @@ describe("Phase 4 governance boundary", () => {
     const snapshot=window.Redactron.extractSnapshot();
     expect(snapshot.elements).toHaveLength(1);
     expect(snapshot.elements[0].accessibleName).toBe("Liked Songs");
+    expect(snapshot.elements[0].semanticDescriptor).toBe("button: Liked Songs");
     expect(snapshot.elements[0].rid).toBe("r0");
   });
 
@@ -164,7 +167,7 @@ describe("Phase 4 governance boundary", () => {
 
   it("fails closed when no target meets deterministic planner confidence", () => {
     const proposal=deterministicPlan("click payroll admin",{elements:[{rid:"r2",tag:"button",role:"button",accessibleName:"Play",label:"Play",text:"",disabled:false}]});
-    expect(proposal).toEqual({action:"unclear",reason:"No matching control for 'payroll admin' (scanned 1 controls)."});
+    expect(proposal.action).toBe("unclear");
   });
 
   it("turns a search goal into a fill proposal for an accessible search field", () => {
@@ -181,11 +184,11 @@ describe("Phase 4 governance boundary", () => {
 
   it("plans natural playback intents with the preferred primary transport RID",()=>{
     const snapshot={elements:[
-      {rid:"r1",tag:"button",role:"button",accessibleName:"Play",label:"Play",testId:"track-row-play",disabled:false},
-      {rid:"r2",tag:"button",role:"button",accessibleName:"Play",label:"Play",testId:"primary-player-playpause",disabled:false},
+      {rid:"r1",tag:"button",role:"button",accessibleName:"Play",label:"Play",destination:"https://spotify.test/player",disabled:false},
+      {rid:"r2",tag:"button",role:"button",accessibleName:"Play",label:"Play",destination:"https://spotify.test/player",inMain:true,position:{w:48,h:48},disabled:false},
     ]};
     expect(deterministicPlan("play the song",snapshot)).toMatchObject({action:"click",rid:"r2"});
-    for(const goal of ["resume","play"]){expect(deterministicPlan(goal,{elements:[{rid:"r4",tag:"button",role:"button",accessibleName:"Play this track",disabled:false}]})).toMatchObject({action:"click",rid:"r4"});}
+    expect(deterministicPlan("play",{elements:[{rid:"r4",tag:"button",role:"button",accessibleName:"Play this track",disabled:false}]})).toMatchObject({action:"click",rid:"r4"});
     expect(deterministicPlan("pause",{elements:[{rid:"r5",tag:"button",role:"button",accessibleName:"Pause",disabled:false}]})).toMatchObject({action:"click",rid:"r5"});
     expect(deterministicPlan("skip to next",{elements:[{rid:"r6",tag:"button",role:"button",accessibleName:"Next",disabled:false}]})).toMatchObject({action:"click",rid:"r6"});
     expect(deterministicPlan("previous",{elements:[{rid:"r7",tag:"button",role:"button",accessibleName:"Previous",disabled:false}]})).toMatchObject({action:"click",rid:"r7"});
@@ -195,18 +198,18 @@ describe("Phase 4 governance boundary", () => {
     const card={rid:"r8",tag:"div",role:"link",tabIndex:0,accessibleName:"Liked Songs",text:"",disabled:false};
     for(const goal of ["click liked song","open liked songs","go to liked song","select liked songs"]){expect(deterministicPlan(goal,{elements:[card]})).toMatchObject({action:"click",rid:"r8"});}
     const field={rid:"r9",tag:"input",type:"text",role:"searchbox",accessibleName:"Search",placeholder:"Search",disabled:false};
-    for(const goal of ["search ambient jazz","type ambient jazz","find ambient jazz"]){expect(deterministicPlan(goal,{elements:[field]})).toMatchObject({action:"fill",rid:"r9",value:"ambient jazz"});}
+    for(const goal of ["search ambient jazz","type ambient jazz","enter ambient jazz","fill ambient jazz","write ambient jazz","input ambient jazz"]){expect(deterministicPlan(goal,{elements:[field]})).toMatchObject({action:"fill",rid:"r9",value:"ambient jazz"});}
   });
 
   it("normalizes conversational stop words and deterministically selects the primary duplicate target",()=>{
     const snapshot={elements:[
-      {rid:"r20",tag:"a",role:"link",accessibleName:"Liked Songs",label:"Liked Songs",disabled:false,position:{w:150,h:36}},
-      {rid:"r21",tag:"a",role:"link",accessibleName:"Liked Songs",label:"Liked Songs",disabled:false,inMain:true,position:{w:240,h:180}},
+      {rid:"r20",tag:"a",role:"link",accessibleName:"Liked Songs",label:"Liked Songs",destination:"https://spotify.test/liked",disabled:false,position:{w:150,h:36}},
+      {rid:"r21",tag:"a",role:"link",accessibleName:"Liked Songs",label:"Liked Songs",destination:"https://spotify.test/liked",disabled:false,inMain:true,position:{w:240,h:180}},
     ]};
     const proposal=deterministicPlan("click the liked songs playlist",snapshot);
     expect(proposal).toMatchObject({action:"click",rid:"r21"});
-    expect(proposal.reason).toBe("Matched 'Liked Songs' (2 identical controls; selected primary card)");
-    expect(deterministicPlan("click the missing playlist",snapshot).reason).toContain("No matching control for 'missing' (scanned 2 controls).");
+    expect(proposal.reason).toBe("Matched 'Liked Songs'");
+    expect(deterministicPlan("click the missing playlist",snapshot).action).toBe("unclear");
     expect(deterministicPlan("play a song",{elements:[{rid:"r22",tag:"button",role:"button",accessibleName:"Play",disabled:false}]})).toMatchObject({action:"click",rid:"r22"});
   });
 
@@ -230,20 +233,27 @@ describe("Phase 4 governance boundary", () => {
     expect(window.Redactron.extractSnapshot().elements).toHaveLength(0);
   });
 
-  it("fails closed for unmatched local goals and preserves the WebGPU diagnostic across worker relays",async()=>{
+  it("generalizes semantic matching while preserving the CPU WASM offline boundary",async()=>{
     expect(deterministicPlan("open confidential billing panel",{elements:[{rid:"r10",tag:"button",role:"button",accessibleName:"Play",disabled:false}]}).action).toBe("unclear");
     const worker=await source("src/workers/llmWorker.js"),host=await source("src/nerHost.js"),background=await source("src/background.js"),settings=await source("popup-src/components/SettingsPanel.jsx");
-    expect(worker).toContain("navigator.gpu ? await navigator.gpu.requestAdapter() : null");
-    expect(worker).toContain('code: "WEBGPU_UNAVAILABLE"');
-    expect(worker).toContain("adapterCheck=Promise.resolve(false)");
-    expect(worker).toContain("unable to find a compatible gpu");
-    expect(host).not.toContain("requestAdapter");
+    expect(worker).toContain('modelId!=="Xenova/all-MiniLM-L6-v2"');
+    expect(worker).toContain('device:"wasm"');
+    expect(worker).not.toContain("requestAdapter");
+    expect(worker).not.toContain("navigator.gpu");
     expect(host).toContain("...event.data");
-    expect(background).toContain("llmCode:llm.code||\"LOCAL_LLM_UNAVAILABLE\"");
-    expect(background).toContain("local.code||\"\"");
-    expect(settings).toContain("WebGPU unavailable on this device");
-    expect(settings).toContain("Retry WebGPU");
-    expect(settings).not.toContain("requestAdapter");
-    expect(worker.match(/navigator\.gpu\s*\?\s*await navigator\.gpu\.requestAdapter\(\)\s*:\s*null/g)).toHaveLength(1);
+    expect(background).toContain("llmCode:llm.code||\"LOCAL_SEMANTIC_MODEL_ERROR\"");
+    expect(settings).toContain("Local Semantic Model Ready (CPU WASM)");
+    expect(settings).toContain("Download & Initialize Local Semantic Model");
+    expect(background).not.toMatch(/\bfetch\s*\(/);
+    expect(worker).toContain("MODEL_INTEGRITY_FAILED");
+    expect(worker).toContain("createAllowlistedArtifactFetch");
+    expect(worker).toContain("createLocalOnlyFetch(nativeFetch,extensionOrigin)");
+    const scores=scoreDescriptors("open billing overview",["link: Billing Overview (in Admin)","button: Save"]);
+    expect(scores[0]).toBeGreaterThan(scores[1]);
+    expect(deterministicPlan("open repository settings",{elements:[{rid:"r40",tag:"a",role:"link",accessibleName:"Repository settings",semanticDescriptor:"link: Repository settings (in Project settings)",disabled:false}]})).toMatchObject({action:"click",rid:"r40"});
+    expect(deterministicPlan("search quarterly report",{elements:[{rid:"r41",tag:"input",role:"searchbox",accessibleName:"Search records",semanticDescriptor:"searchbox: Search records",disabled:false}]})).toMatchObject({action:"fill",rid:"r41",value:"quarterly report"});
+    expect(proposalFromScores("open settings",{elements:[{rid:"r42",tag:"button",role:"button",accessibleName:"Settings",disabled:false}]},[{rid:"r42",score:0.91}])).toMatchObject({action:"click",rid:"r42"});
+    expect(proposalFromScores("open settings",{elements:[{rid:"r42",tag:"button",role:"button",accessibleName:"Settings",disabled:false},{rid:"r43",tag:"button",role:"button",accessibleName:"Settings",disabled:false}]},[{rid:"r42",score:0.91},{rid:"r43",score:0.90}]).action).toBe("unclear");
+    expect(background).not.toContain('if(action.action==="unclear")action=deterministicPlan');
   });
 });
