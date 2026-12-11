@@ -3,13 +3,25 @@ import { SYSTEM_PROMPT, buildUserPrompt, parseAgentResponse } from "./agentLoop.
 const MAX_STEPS=15;
 let agentState={running:false,goal:null,tabId:null,history:[],stepCount:0};
 const migration=chrome.storage.local.remove(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey"]);
+const pendingNer=new Map();
+let offscreenCreation;
+let nerRequestSequence=0;
 
 chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
   if(!msg||typeof msg.type!=="string")return false;
+  if(msg.type==="NER_RESULT"&&msg.target==="background"){
+    if(sender.url!==chrome.runtime.getURL("src/nerHost.html"))return false;
+    const pending=pendingNer.get(msg.id);if(!pending)return false;
+    clearTimeout(pending.timer);pendingNer.delete(msg.id);pending(msg.result);return false;
+  }
   switch(msg.type){
     case"START_AGENT": startAgent(msg.goal).catch(()=>log("error","LOCAL_MODEL_NOT_READY"));sendResponse({ok:true});return false;
     case"STOP_AGENT":agentState.running=false;log("info","STOPPED_BY_USER");sendResponse({ok:true});return false;
     case"SCAN_PAGE":relayScan().then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
+    case"GET_DETECTION_STATUS":requestNer("STATUS").then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED"}));return true;
+    case"NER_DETECT":
+      if(!Array.isArray(msg.texts)||msg.texts.length>1200||msg.texts.some(x=>!x||typeof x.key!=="string"||typeof x.text!=="string"||x.text.length>2000)){sendResponse({status:"fallback_rules_only",code:"INVALID_WORKER_REQUEST",spans:{}});return false;}
+      requestNer("DETECT",msg.texts).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}}));return true;
     default:return false;
   }
 });
@@ -21,8 +33,27 @@ async function inject(tabId){
 }
 async function relayScan(){
   await migration;const tab=await activeTab();if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};
-  try{await inject(tab.id);const result=await chrome.tabs.sendMessage(tab.id,{type:"SCAN_PAGE"});return{ok:true,...result};}
+  try{await inject(tab.id);const result=await chrome.tabs.sendMessage(tab.id,{type:"SCAN_PAGE"});if(!result?.snapshot)return{ok:false,code:result?.code||"PAGE_UNAVAILABLE"};return{ok:true,...result};}
   catch{return{ok:false,code:"PAGE_UNAVAILABLE"};}
+}
+async function ensureNerHost(){
+  const path="src/nerHost.html",url=chrome.runtime.getURL(path);
+  const exists=async()=>{
+    if(chrome.runtime.getContexts){const contexts=await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]});return contexts.length>0;}
+    const clients=await self.clients.matchAll();return clients.some(client=>client.url===url);
+  };
+  if(await exists())return;
+  if(!offscreenCreation){offscreenCreation=chrome.offscreen.createDocument({url:path,reasons:["WORKERS"],justification:"Run packaged ONNX token classification in a local Web Worker without blocking page scanning."}).finally(()=>{offscreenCreation=null;});}
+  await offscreenCreation;
+}
+async function requestNer(operation,payload){
+  try{await ensureNerHost();}catch{return{status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}};}
+  const id=`ner-${Date.now()}-${++nerRequestSequence}`;
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>{pendingNer.delete(id);resolve({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}});},30000);
+    pendingNer.set(id,result=>resolve(result||{status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}}));
+    chrome.runtime.sendMessage({type:"NER_HOST_JOB",target:"ner-host",id,operation,payload}).catch(()=>{clearTimeout(timer);pendingNer.delete(id);resolve({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}});});
+  });
 }
 async function localModelReady(){return false;}
 async function startAgent(goal){

@@ -2,7 +2,8 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Settings } from "lucide-react";
 
-export default function Header({ settingsOpen, onToggleSettings, running }) {
+export default function Header({ settingsOpen, onToggleSettings, running, detectionStatus }) {
+  const engineStatus = detectionStatus === "ready" ? "Hybrid: Rules + Local ONNX NER" : "Rules Only — ONNX Model Pending";
   return (
     <header className="app-header">
       <div className="brand">
@@ -22,6 +23,7 @@ export default function Header({ settingsOpen, onToggleSettings, running }) {
             <span className="brand-cursor" />
           </div>
           <span className="brand-sub">on-device redaction · any website</span>
+          <span className="brand-sub" aria-live="polite">{engineStatus}</span>
         </div>
       </div>
 

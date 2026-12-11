@@ -2,8 +2,11 @@
   "manifest_version": 3,
   "name": "Redactron — Privacy-First Web Copilot",
   "version": "0.2.0",
-  "description": "An AI copilot that guides you through any website's UI, redacting sensitive data on-device before anything reaches an LLM. Works with Gemini, Groq, or Claude.",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "description": "A local browser assistant that scans visible page controls and redacts sensitive data on-device.",
+  "permissions": ["activeTab", "scripting", "storage", "offscreen"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
   "background": {
     "service_worker": "src/background.js",
     "type": "module"

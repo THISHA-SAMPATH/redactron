@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic",
+    "build": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic && esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js && node scripts/copy-ort-assets.js",
     "test": "vitest run"
   },
   "dependencies": {
@@ -11,6 +11,7 @@
     "esbuild": "^0.28.2",
     "framer-motion": "^13.1.0",
     "lucide-react": "^1.31.0",
+    "onnxruntime-web": "1.31.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

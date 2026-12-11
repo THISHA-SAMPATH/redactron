@@ -1,5 +1,5 @@
-/* Local structured-data redaction. Candidate spans are selected on the original
- * string, then replaced from right to left so offsets never drift. */
+/* Hybrid redaction: deterministic structured recognizers always run locally;
+ * optional NER spans are accepted only from the verified local ONNX worker. */
 (function () {
   const PATTERNS = [
     { type: "PRIVATE_KEY", regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g },
@@ -18,33 +18,81 @@
     { type: "AZURE_ID", regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
     { type: "EMAIL", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
     { type: "IPV4", regex: /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g },
-    { type: "PHONE", regex: /(?:\+\d{1,3}[ .()-]?)?(?:\d[ .()-]?){9,13}\d/g, validate: (v) => v.replace(/\D/g, "").length >= 10 && v.replace(/\D/g, "").length <= 15 },
+    { type: "PHONE", regex: /(?:\+\d{1,3}[ .()-]?)?(?:\d[ .()-]?){9,13}\d/g, validate: value => value.replace(/\D/g, "").length >= 10 && value.replace(/\D/g, "").length <= 15 },
     { type: "UUID", regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
   ];
+  const NER_TYPES = new Set(["PERSON", "ORG", "LOC", "ADDRESS", "ID_NUM", "EMAIL", "PHONE", "SECRET"]);
   const D = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
   const P = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
-  function verhoeffCheck(raw) { const a=raw.replace(/\D/g, "").split("").reverse().map(Number); if(a.length!==12)return false; let c=0; for(let i=0;i<a.length;i++) c=D[c][P[i%8][a[i]]]; return c===0; }
-  function luhnCheck(raw) { const d=raw.replace(/\D/g, ""); if(d.length<13||d.length>19)return false; let s=0,alt=false; for(let i=d.length-1;i>=0;i--){let n=+d[i];if(alt){n*=2;if(n>9)n-=9;}s+=n;alt=!alt;}return s%10===0; }
-  function redactText(text, counters = {}) {
-    if(typeof text!=="string"||!text)return {redacted:text,hits:[]};
-    const candidates=[];
-    PATTERNS.forEach((p, priority)=>{
-      p.regex.lastIndex=0;
-      for(const m of text.matchAll(p.regex)) if(!p.validate||p.validate(m[0])) candidates.push({start:m.index,end:m.index+m[0].length,original:m[0],type:p.type,priority});
+  function verhoeffCheck(raw) { const digits=raw.replace(/\D/g, "").split("").reverse().map(Number); if(digits.length!==12)return false; let c=0;for(let i=0;i<digits.length;i++)c=D[c][P[i%8][digits[i]]];return c===0; }
+  function luhnCheck(raw) { const digits=raw.replace(/\D/g, "");if(digits.length<13||digits.length>19)return false;let sum=0,alt=false;for(let i=digits.length-1;i>=0;i--){let n=+digits[i];if(alt){n*=2;if(n>9)n-=9;}sum+=n;alt=!alt;}return sum%10===0; }
+
+  function collectRuleSpans(text) {
+    const spans=[];
+    for(const pattern of PATTERNS){pattern.regex.lastIndex=0;for(const match of text.matchAll(pattern.regex)){if(pattern.validate&&!pattern.validate(match[0]))continue;spans.push({start:match.index,end:match.index+match[0].length,type:pattern.type,source:"rule",priority:1,score:1,original:match[0]});}}
+    return spans;
+  }
+
+  function mergeSpans(ruleSpans, nerSpans=[], textLength=Infinity) {
+    const candidates=[...(ruleSpans||[]),...(nerSpans||[]).map(span=>{
+      const [start,end,type,score]=Array.isArray(span)?span:[span.start,span.end,span.type,span.score];
+      return {start,end,type,score,source:"ner",priority:2};
+    })].filter(span=>Number.isInteger(span.start)&&Number.isInteger(span.end)&&span.start>=0&&span.end>span.start&&span.end<=textLength&&typeof span.type==="string"&&(span.source==="rule"||NER_TYPES.has(span.type)));
+    candidates.sort((a,b)=>a.start-b.start||a.priority-b.priority||(b.end-b.start)-(a.end-a.start)||(b.score||0)-(a.score||0)||a.type.localeCompare(b.type));
+    const groups=[];
+    for(const span of candidates){
+      const group=groups[groups.length-1];
+      if(group&&span.start<group.end){group.end=Math.max(group.end,span.end);group.members.push(span);}
+      else groups.push({start:span.start,end:span.end,members:[span]});
+    }
+    return groups.map(group=>{
+      group.members.sort((a,b)=>a.priority-b.priority||(b.score||0)-(a.score||0)||(b.end-b.start)-(a.end-a.start)||a.type.localeCompare(b.type));
+      const winner=group.members[0];
+      return {start:group.start,end:group.end,type:winner.type,source:winner.source,priority:winner.priority,score:winner.score||1,original:undefined};
     });
-    candidates.sort((a,b)=>a.start-b.start||(b.end-b.start)-(a.end-a.start)||a.priority-b.priority);
-    const chosen=[]; let end=-1;
-    for(const c of candidates) if(c.start>=end){chosen.push(c);end=c.end;}
-    const hits=chosen.map(c=>{counters[c.type]=(counters[c.type]||0)+1;return {...c,token:`[${c.type}_${counters[c.type]}]`};});
+  }
+
+  function verifyRedaction(text) {
+    const residual=collectRuleSpans(text);
+    return {ok:residual.length===0,residualCount:residual.length};
+  }
+
+  function redactText(text,counters={},nerSpans=[]) {
+    if(typeof text!=="string"||!text)return {redacted:text,hits:[],verified:true};
+    const rules=collectRuleSpans(text);
+    const spans=mergeSpans(rules,nerSpans,text.length);
+    const hits=spans.map(span=>{
+      counters[span.type]=(counters[span.type]||0)+1;
+      return {...span,token:`[${span.type}_${counters[span.type]}]`,original:text.slice(span.start,span.end)};
+    });
     let redacted=text;
-    for(let i=hits.length-1;i>=0;i--){const h=hits[i];redacted=redacted.slice(0,h.start)+h.token+redacted.slice(h.end);}
-    return {redacted,hits};
+    for(let i=hits.length-1;i>=0;i--){const hit=hits[i];redacted=redacted.slice(0,hit.start)+hit.token+redacted.slice(hit.end);}
+    let verified=verifyRedaction(redacted).ok;
+    if(!verified){redacted="[REDACTED_UNVERIFIED]";verified=verifyRedaction(redacted).ok;}
+    return {redacted,hits,verified};
   }
-  function redactSnapshot(snapshot) {
-    const counters={}, allHits=[];
-    const elements=snapshot.elements.map(el=>{const copy={...el};for(const field of ["text","label","value","placeholder"]){if(copy[field]){const r=redactText(copy[field],counters);copy[field]=r.redacted;allHits.push(...r.hits);}}return copy;});
-    const title=snapshot.title?redactText(snapshot.title,counters):{redacted:snapshot.title,hits:[]};allHits.push(...title.hits);
-    return {snapshot:{...snapshot,title:title.redacted,elements},hits:allHits};
+
+  function redactSnapshot(snapshot,nerByField={}) {
+    const counters={},allHits=[];
+    const elements=snapshot.elements.map((element,index)=>{
+      const copy={...element};
+      for(const field of ["text","label","value","placeholder","testId"]){
+        if(copy[field]){const result=redactText(copy[field],counters,nerByField[`${index}:${field}`]||[]);copy[field]=result.redacted;allHits.push(...result.hits);}
+      }
+      return copy;
+    });
+    let title=snapshot.title,url=snapshot.url;
+    if(title){const result=redactText(title,counters,nerByField.title||[]);title=result.redacted;allHits.push(...result.hits);}
+    if(url){const result=redactText(url,counters,nerByField.url||[]);url=result.redacted;allHits.push(...result.hits);}
+    const textFields=elements.flatMap(el=>[el.text,el.label,el.value,el.placeholder,el.testId]).filter(Boolean);
+    if(title)textFields.push(title);if(url)textFields.push(url);
+    return {snapshot:{...snapshot,title,url,elements},hits:allHits,verified:textFields.every(value=>verifyRedaction(value).ok)};
   }
-  window.Redactron=window.Redactron||{};window.Redactron.redactText=redactText;window.Redactron.redactSnapshot=redactSnapshot;
+
+  window.Redactron=window.Redactron||{};
+  window.Redactron.collectRuleSpans=collectRuleSpans;
+  window.Redactron.mergeSpans=mergeSpans;
+  window.Redactron.verifyRedaction=verifyRedaction;
+  window.Redactron.redactText=redactText;
+  window.Redactron.redactSnapshot=redactSnapshot;
 })();

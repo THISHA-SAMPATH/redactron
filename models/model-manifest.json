@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "model_id": "redactron-local-pii-ner",
+  "version": "0.1.0",
+  "task": "token-classification",
+  "entity_labels": ["PERSON", "ORG", "LOC", "ADDRESS", "ID_NUM", "EMAIL", "PHONE", "SECRET"],
+  "id2label": [
+    "O",
+    "B-PERSON", "I-PERSON",
+    "B-ORG", "I-ORG",
+    "B-LOC", "I-LOC",
+    "B-ADDRESS", "I-ADDRESS",
+    "B-ID_NUM", "I-ID_NUM",
+    "B-EMAIL", "I-EMAIL",
+    "B-PHONE", "I-PHONE",
+    "B-SECRET", "I-SECRET"
+  ],
+  "artifact": null,
+  "tokenizer_vocab": null,
+  "sha256": null,
+  "license": "Apache-2.0",
+  "runtime_status": "fallback_rules_only",
+  "max_sequence_length": 256,
+  "special_tokens": { "pad": 0, "unk": 100, "cls": 101, "sep": 102 },
+  "confidence_threshold": 0.72,
+  "notes": "No weights are bundled. Export a locally fine-tuned model to models/ner/ before changing runtime_status to ready."
+}

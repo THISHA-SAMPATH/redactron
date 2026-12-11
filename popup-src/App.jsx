@@ -15,6 +15,13 @@ export default function App() {
   const [scanning, setScanning] = useState(false);
   const [entries, setEntries] = useState([]);
   const [redactedCount, setRedactedCount] = useState(0);
+  const [detectionStatus, setDetectionStatus] = useState("fallback_rules_only");
+
+  useEffect(() => {
+    chrome.runtime.sendMessage({ type: "GET_DETECTION_STATUS" })
+      .then((result) => setDetectionStatus(result?.status === "ready" ? "ready" : "fallback_rules_only"))
+      .catch(() => setDetectionStatus("fallback_rules_only"));
+  }, []);
 
   // Live log stream from background.js
   useEffect(() => {
@@ -69,6 +76,7 @@ export default function App() {
       addLocalEntry({ type: "error", code: result?.code || "PAGE_UNAVAILABLE", text: "Could not scan this page." });
       return;
     }
+    setDetectionStatus(result.nerStatus === "ready" ? "ready" : "fallback_rules_only");
     if (result.hitCount) {
       setRedactedCount((c) => c + result.hitCount);
       const summary = Object.entries(result.hitsByType || {})
@@ -82,8 +90,8 @@ export default function App() {
 
   return (
     <motion.div className="app" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
-      <Header settingsOpen={settingsOpen} onToggleSettings={() => setSettingsOpen((o) => !o)} running={running} />
-      <SettingsPanel open={settingsOpen} />
+      <Header settingsOpen={settingsOpen} onToggleSettings={() => setSettingsOpen((o) => !o)} running={running} detectionStatus={detectionStatus} />
+      <SettingsPanel open={settingsOpen} detectionStatus={detectionStatus} />
       <GoalPanel
         goal={goal}
         setGoal={setGoal}
