@@ -7,6 +7,12 @@ import ActivityLog from "./components/ActivityLog.jsx";
 
 let idSeq = 0;
 const nextId = () => `e${idSeq++}`;
+async function targetTabId() {
+  const explicit = new URLSearchParams(window.location.search).get("tabId");
+  if (explicit && /^\d+$/.test(explicit)) return Number(explicit);
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab?.id;
+}
 
 export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -65,7 +71,7 @@ export default function App() {
     setEntries([]);
     setRedactedCount(0);
     setRunning(true);
-    await chrome.runtime.sendMessage({ type: "START_AGENT", goal: goal.trim() });
+    await chrome.runtime.sendMessage({ type: "START_AGENT", goal: goal.trim(), tabId: await targetTabId() });
   };
 
   const stopAgent = async () => {
@@ -76,7 +82,7 @@ export default function App() {
   const scanPage = async () => {
     setScanning(true);
     addLocalEntry({ type: "info", text: "Scanning current page…" });
-    const result = await chrome.runtime.sendMessage({ type: "SCAN_PAGE" });
+    const result = await chrome.runtime.sendMessage({ type: "SCAN_PAGE", tabId: await targetTabId() });
     setScanning(false);
     if (!result?.ok) {
       addLocalEntry({ type: "error", code: result?.code || "PAGE_UNAVAILABLE", text: "Could not scan this page." });
@@ -94,12 +100,12 @@ export default function App() {
     }
   };
   const scanExposure = async () => {
-    const result = await chrome.runtime.sendMessage({type:"SCAN_EXPOSURE"});
+    const result = await chrome.runtime.sendMessage({type:"SCAN_EXPOSURE",tabId:await targetTabId()});
     if (result?.ok) { setExposureFindings(result.findings || []); addLocalEntry({type:"info",text:`Found ${result.count} storage entries containing sensitive data.`}); }
     else addLocalEntry({type:"error",text:"Could not scan page storage."});
   };
   const scrubExposure = async () => {
-    const result = await chrome.runtime.sendMessage({type:"SCRUB_EXPOSURE",ids:exposureFindings.map(x=>x.id)});
+    const result = await chrome.runtime.sendMessage({type:"SCRUB_EXPOSURE",ids:exposureFindings.map(x=>x.id),tabId:await targetTabId()});
     if (result?.ok) { setExposureFindings([]); addLocalEntry({type:"success",text:`Removed ${result.removed} exposed storage entries.`}); }
   };
 

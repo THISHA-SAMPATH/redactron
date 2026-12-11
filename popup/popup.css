@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-
 @font-face {
   font-family: "Shadows Into Light";
   src: url("fonts/ShadowsIntoLight-Regular.ttf") format("truetype");
@@ -31,7 +29,7 @@
   --err-soft: rgba(168, 62, 44, 0.12);
   --hairline: rgba(34, 28, 20, 0.13);
   --hairline-strong: rgba(34, 28, 20, 0.26);
-  --mono: "JetBrains Mono", "SFMono-Regular", Menlo, monospace;
+  --mono: "SFMono-Regular", "Cascadia Code", Consolas, Menlo, monospace;
   --hand: "Shadows Into Light", cursive;
 }
 

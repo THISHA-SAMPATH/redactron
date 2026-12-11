@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "build": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic && esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js && esbuild src/workers/llmWorker.js --bundle --format=esm --platform=browser --outfile=dist/llmWorker.bundle.js && node scripts/copy-ort-assets.js",
-    "test": "vitest run"
+    "test": "vitest run --exclude tests/e2e/**",
+    "test:e2e": "npm run build && playwright test --config tests/e2e/playwright.config.js"
   },
   "dependencies": {
     "@mlc-ai/web-llm": "0.2.89",
@@ -17,6 +18,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "vitest": "^3.2.4"
   }
 }

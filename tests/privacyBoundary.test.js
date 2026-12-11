@@ -20,12 +20,12 @@ describe("local privacy boundary",()=>{
   it("injects no provider egress and agent execution fails closed",async()=>{
     const logMessages=[];let listener;
     const remove=vi.fn(()=>Promise.resolve());
-    const chromeMock={runtime:{onMessage:{addListener:fn=>{listener=fn;}},sendMessage:msg=>{logMessages.push(msg);return Promise.resolve();}},storage:{local:{remove}},tabs:{query:async()=>[{id:4}],sendMessage:async()=>({hitCount:0,hitsByType:{}})},scripting:{executeScript:async()=>{},insertCSS:async()=>{}}};
+    const chromeMock={runtime:{id:"unit-extension",getURL:path=>`chrome-extension://unit-extension/${path}`,onMessage:{addListener:fn=>{listener=fn;}},sendMessage:msg=>{logMessages.push(msg);return Promise.resolve();}},storage:{local:{remove}},tabs:{query:async()=>[{id:4}],get:async id=>({id,url:""}),sendMessage:async()=>({hitCount:0,hitsByType:{}})},scripting:{executeScript:async()=>{},insertCSS:async()=>{}}};
     const fetchMock=vi.fn();vi.stubGlobal("chrome",chromeMock);vi.stubGlobal("fetch",fetchMock);
     vi.resetModules();
     await import("../src/background.js");
     expect(remove).toHaveBeenCalledWith(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey","openaiApiKey","apiKey"]);
-    listener({type:"START_AGENT",goal:"contact alice@example.com"},{},()=>{});
+    listener({type:"START_AGENT",goal:"contact alice@example.com"},{id:"unit-extension",url:"chrome-extension://unit-extension/popup/popup.html"},()=>{});
     await new Promise(r=>setTimeout(r,0));
     expect(logMessages.some(x=>x.entry?.code==="LOCAL_LLM_UNAVAILABLE"||x.entry?.code==="PAGE_UNAVAILABLE")).toBe(true);
     expect(JSON.stringify(logMessages)).not.toContain("alice@example.com");

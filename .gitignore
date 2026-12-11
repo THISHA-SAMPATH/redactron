@@ -1,6 +1,9 @@
 node_modules/
+.venv-benchmark/
 dist/
 artifacts/
+test-results/
+playwright-report/
 datasets/generated/
 __pycache__/
 *.log

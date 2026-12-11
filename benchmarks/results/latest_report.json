@@ -1,0 +1,3190 @@
+{
+  "schema_version": 1,
+  "seed": 2027,
+  "corpus": "benchmarks\\data\\eval_corpus.jsonl",
+  "corpus_sha256": "8c7462335d2fecda423dee3a7598531ba7e6599db5bc88add90e33d5d35476ed",
+  "record_count": 160,
+  "identity_count": 160,
+  "metric_definitions": {
+    "exact_span": "Correct only when canonical entity label and original-text [start,end) offsets match exactly.",
+    "false_negative_rate": "FN/(TP+FN) over exact labeled spans.",
+    "false_positive_rate": "For every canonical entity and record with no gold entity of that type, count the record as a false positive if the arm predicts one or more spans of that type; divide by all negative record/entity pairs.",
+    "latency": "Per-record detector execution only; model/analyzer initialization excluded; p95 uses nearest-rank."
+  },
+  "arms": {
+    "A_legacy_regex": {
+      "status": "measured",
+      "mode": "legacy_regex_only",
+      "measured": true,
+      "notes": [],
+      "records": 160,
+      "aggregate": {
+        "tp": 31,
+        "fp": 25,
+        "fn": 105,
+        "exact_span_precision": 0.5535714285714286,
+        "exact_span_recall": 0.22794117647058823,
+        "exact_span_f1": 0.32291666666666663,
+        "false_negative_rate": 0.7720588235294118,
+        "false_positive_rate": 0.012269938650306749,
+        "fpr_denominator_case_entity_pairs": 1304,
+        "unmapped_gold_entities": 8,
+        "unmapped_predictions": 0
+      },
+      "per_entity": {
+        "PERSON": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 16,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "EMAIL": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 8,
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "fnr": 0.5,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "PHONE": {
+          "tp": 0,
+          "fp": 24,
+          "fn": 16,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.1111111111111111,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 16
+        },
+        "CREDIT_CARD": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "LOC": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "ORG": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_AADHAAR": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_PAN": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 8,
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "fnr": 0.5,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "SECRET_TOKEN": {
+          "tp": 15,
+          "fp": 1,
+          "fn": 25,
+          "precision": 0.9375,
+          "recall": 0.375,
+          "f1": 0.5357142857142857,
+          "fnr": 0.625,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 120,
+          "false_positive_cases": 0
+        }
+      },
+      "latency_ms": {
+        "median": 0.008150000000000001,
+        "p95": 0.0118,
+        "samples": 160
+      },
+      "failure_cases": [
+        {
+          "case_id": "eval-00001",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00003",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00004",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00005",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00006",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00007",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00008",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00010",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00011",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00012",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00013",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00017",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00020",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00022",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00024",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00025",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00026",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00027",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00028",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00029",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00030",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00032",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00035",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00036",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00037",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00038",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00040",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00041",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00042",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00044",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00045",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00046",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00047",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00048",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00052",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00053",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00054",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00055",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00057",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00059",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00060",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00061",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00062",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00063",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00065",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00066",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00069",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00073",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00074",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00075",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00076",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00079",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00080",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00083",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00084",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00086",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00088",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00089",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00090",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00092",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00095",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00096",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00099",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00101",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00102",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00104",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00108",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00109",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00113",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00114",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00115",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00116",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00117",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00118",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00119",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00120",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00121",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00122",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00123",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00124",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00125",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00126",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00127",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00128",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00129",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00131",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00134",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00135",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00136",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00138",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00140",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00141",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00142",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00143",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00144",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00145",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00146",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00148",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00149",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00152",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        }
+      ]
+    },
+    "B_presidio": {
+      "status": "measured",
+      "mode": "pattern_only_no_nlp",
+      "measured": true,
+      "notes": [
+        "Explicitly enabled Presidio InAadhaarRecognizer and InPanRecognizer"
+      ],
+      "records": 160,
+      "aggregate": {
+        "tp": 77,
+        "fp": 41,
+        "fn": 59,
+        "exact_span_precision": 0.652542372881356,
+        "exact_span_recall": 0.5661764705882353,
+        "exact_span_f1": 0.6062992125984251,
+        "false_negative_rate": 0.4338235294117647,
+        "false_positive_rate": 0.018404907975460124,
+        "fpr_denominator_case_entity_pairs": 1304,
+        "unmapped_gold_entities": 8,
+        "unmapped_predictions": 0
+      },
+      "per_entity": {
+        "PERSON": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 16,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "EMAIL": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 16,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "PHONE": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2,
+          "precision": 1.0,
+          "recall": 0.875,
+          "f1": 0.9333333333333333,
+          "fnr": 0.125,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "CREDIT_CARD": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "LOC": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "ORG": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_AADHAAR": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_PAN": {
+          "tp": 16,
+          "fp": 32,
+          "fn": 0,
+          "precision": 0.3333333333333333,
+          "recall": 1.0,
+          "f1": 0.5,
+          "fnr": 0.0,
+          "fpr": 0.16666666666666666,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 24
+        },
+        "SECRET_TOKEN": {
+          "tp": 31,
+          "fp": 9,
+          "fn": 9,
+          "precision": 0.775,
+          "recall": 0.775,
+          "f1": 0.775,
+          "fnr": 0.225,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 120,
+          "false_positive_cases": 0
+        }
+      },
+      "latency_ms": {
+        "median": 0.36635,
+        "p95": 1.3909,
+        "samples": 160
+      },
+      "failure_cases": [
+        {
+          "case_id": "eval-00001",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00005",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00007",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00013",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00020",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00025",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00027",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00028",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00029",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00037",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00038",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00040",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00045",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00047",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00048",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00058",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00060",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00061",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00063",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00065",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00070",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00072",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00073",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00075",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00079",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00083",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00084",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00089",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00095",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00096",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00102",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00104",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00108",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00109",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00110",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00112",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00113",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00114",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00115",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00117",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00118",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00122",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00124",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00126",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00129",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00131",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00132",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00134",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00136",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00138",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00140",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00141",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00142",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00145",
+          "scenario": "standard",
+          "missed_entities": [
+            "ORG"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00147",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00152",
+          "scenario": "standard",
+          "missed_entities": [
+            "LOC"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00153",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00155",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00158",
+          "scenario": "standard",
+          "missed_entities": [
+            "PERSON"
+          ],
+          "false_positive_count": 0
+        }
+      ]
+    },
+    "C_redactron_ner_only": {
+      "status": "fallback_mock",
+      "mode": "deterministic_synthetic_lexicon_mock_not_neural",
+      "measured": false,
+      "notes": [
+        "ONNX NER not measured: RuntimeError: ONNX model is not marked ready in models/model-manifest.json",
+        "Arm C uses a small deterministic lexicon only to exercise harness wiring; do not interpret its score as NER model quality."
+      ],
+      "records": 160,
+      "aggregate": {
+        "tp": 32,
+        "fp": 8,
+        "fn": 104,
+        "exact_span_precision": 0.8,
+        "exact_span_recall": 0.23529411764705882,
+        "exact_span_f1": 0.3636363636363636,
+        "false_negative_rate": 0.7647058823529411,
+        "false_positive_rate": 0.006134969325153374,
+        "fpr_denominator_case_entity_pairs": 1304,
+        "unmapped_gold_entities": 8,
+        "unmapped_predictions": 0
+      },
+      "per_entity": {
+        "PERSON": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "EMAIL": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 16,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "PHONE": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 16,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "CREDIT_CARD": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "LOC": {
+          "tp": 8,
+          "fp": 8,
+          "fn": 0,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6666666666666666,
+          "fnr": 0.0,
+          "fpr": 0.05263157894736842,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 8
+        },
+        "ORG": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_AADHAAR": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_PAN": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 16,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "SECRET_TOKEN": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 40,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fnr": 1.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 120,
+          "false_positive_cases": 0
+        }
+      },
+      "latency_ms": {
+        "median": 0.0219,
+        "p95": 0.0265,
+        "samples": 160
+      },
+      "failure_cases": [
+        {
+          "case_id": "eval-00000",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00001",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00003",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00004",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00005",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00006",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00007",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00008",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00009",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00010",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00011",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00012",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00013",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00014",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00017",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00019",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00022",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00023",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00024",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00025",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00026",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00028",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00030",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00032",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00033",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00035",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00036",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00041",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00042",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00043",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00044",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00046",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00047",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00050",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00051",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00052",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00053",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00054",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00055",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00056",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00057",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00058",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00059",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00060",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00062",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00064",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00066",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00067",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00069",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00070",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00071",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00072",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00074",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00076",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00077",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00078",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00079",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00080",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00086",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00088",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00090",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00091",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00092",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00093",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00096",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00097",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00098",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00099",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00100",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00101",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00109",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00110",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00112",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00115",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00116",
+          "scenario": "standard",
+          "missed_entities": [
+            "IN_AADHAAR"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00117",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00119",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00120",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00121",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00122",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00123",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00124",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00125",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00126",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00127",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00128",
+          "scenario": "standard",
+          "missed_entities": [
+            "CREDIT_CARD"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00129",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00132",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00133",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00135",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00136",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00139",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00143",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00144",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00146",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00147",
+          "scenario": "standard",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00148",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "IN_PAN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00149",
+          "scenario": "standard",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00153",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "PHONE"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00154",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        }
+      ]
+    },
+    "D_redactron_hybrid": {
+      "status": "fallback_mock",
+      "mode": "checksum_rules_plus_ner_span_merge",
+      "measured": false,
+      "notes": [
+        "ONNX NER not measured: RuntimeError: ONNX model is not marked ready in models/model-manifest.json",
+        "Arm C uses a small deterministic lexicon only to exercise harness wiring; do not interpret its score as NER model quality."
+      ],
+      "records": 160,
+      "aggregate": {
+        "tp": 111,
+        "fp": 17,
+        "fn": 25,
+        "exact_span_precision": 0.8671875,
+        "exact_span_recall": 0.8161764705882353,
+        "exact_span_f1": 0.8409090909090909,
+        "false_negative_rate": 0.18382352941176472,
+        "false_positive_rate": 0.006134969325153374,
+        "fpr_denominator_case_entity_pairs": 1304,
+        "unmapped_gold_entities": 8,
+        "unmapped_predictions": 0
+      },
+      "per_entity": {
+        "PERSON": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "EMAIL": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 8,
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "fnr": 0.5,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "PHONE": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "CREDIT_CARD": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "LOC": {
+          "tp": 8,
+          "fp": 8,
+          "fn": 0,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6666666666666666,
+          "fnr": 0.0,
+          "fpr": 0.05263157894736842,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 8
+        },
+        "ORG": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_AADHAAR": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_PAN": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "SECRET_TOKEN": {
+          "tp": 23,
+          "fp": 9,
+          "fn": 17,
+          "precision": 0.71875,
+          "recall": 0.575,
+          "f1": 0.6388888888888888,
+          "fnr": 0.425,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 120,
+          "false_positive_cases": 0
+        }
+      },
+      "latency_ms": {
+        "median": 0.0402,
+        "p95": 0.0533,
+        "samples": 160
+      },
+      "failure_cases": [
+        {
+          "case_id": "eval-00001",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00005",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00007",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00013",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00025",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00044",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00046",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00047",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00053",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00057",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00060",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00066",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00076",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00079",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00096",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00101",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00109",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00115",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00117",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00122",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00124",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00126",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00129",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00136",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00154",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        }
+      ]
+    },
+    "E_hybrid_context_policy": {
+      "status": "fallback_mock",
+      "mode": "checksum_rules_plus_ner_merge_plus_context_policy",
+      "measured": false,
+      "notes": [
+        "ONNX NER not measured: RuntimeError: ONNX model is not marked ready in models/model-manifest.json",
+        "Arm C uses a small deterministic lexicon only to exercise harness wiring; do not interpret its score as NER model quality."
+      ],
+      "records": 160,
+      "aggregate": {
+        "tp": 111,
+        "fp": 17,
+        "fn": 25,
+        "exact_span_precision": 0.8671875,
+        "exact_span_recall": 0.8161764705882353,
+        "exact_span_f1": 0.8409090909090909,
+        "false_negative_rate": 0.18382352941176472,
+        "false_positive_rate": 0.006134969325153374,
+        "fpr_denominator_case_entity_pairs": 1304,
+        "unmapped_gold_entities": 8,
+        "unmapped_predictions": 0
+      },
+      "per_entity": {
+        "PERSON": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "EMAIL": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 8,
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "fnr": 0.5,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "PHONE": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "CREDIT_CARD": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "LOC": {
+          "tp": 8,
+          "fp": 8,
+          "fn": 0,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6666666666666666,
+          "fnr": 0.0,
+          "fpr": 0.05263157894736842,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 8
+        },
+        "ORG": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_AADHAAR": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 152,
+          "false_positive_cases": 0
+        },
+        "IN_PAN": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fnr": 0.0,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 144,
+          "false_positive_cases": 0
+        },
+        "SECRET_TOKEN": {
+          "tp": 23,
+          "fp": 9,
+          "fn": 17,
+          "precision": 0.71875,
+          "recall": 0.575,
+          "f1": 0.6388888888888888,
+          "fnr": 0.425,
+          "fpr": 0.0,
+          "fpr_denominator_cases": 120,
+          "false_positive_cases": 0
+        }
+      },
+      "latency_ms": {
+        "median": 0.0406,
+        "p95": 0.0527,
+        "samples": 160
+      },
+      "failure_cases": [
+        {
+          "case_id": "eval-00001",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00005",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00007",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00013",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00025",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00044",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00046",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00047",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00053",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00057",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00060",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00066",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00076",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00079",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00096",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00101",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00109",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00115",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00117",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00122",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00124",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00126",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00129",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "EMAIL"
+          ],
+          "false_positive_count": 0
+        },
+        {
+          "case_id": "eval-00136",
+          "scenario": "standard",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 1
+        },
+        {
+          "case_id": "eval-00154",
+          "scenario": "adversarial",
+          "missed_entities": [
+            "SECRET_TOKEN"
+          ],
+          "false_positive_count": 0
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "Corpus contains deterministic synthetic values only and is not a population-representative estimate.",
+    "Mock NER scores are wiring diagnostics, not model measurements; train/export an ONNX checkpoint for neural results.",
+    "Pattern-only Presidio omits learned PERSON/LOCATION/ORGANIZATION recognition; provide a compatible local NLP model for those classes.",
+    "Obfuscated adversarial forms are intentionally scored as exact gold spans; current structured rules do not normalize all obfuscations."
+  ]
+}

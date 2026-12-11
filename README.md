@@ -1,29 +1,57 @@
 # Redactron
 
-Redactron is a Chrome Manifest V3 extension for local page scanning and guided UI actions. It requests access to the active tab only after the user opens the popup, then injects the local extractor and redactor on demand. It does not configure a cloud provider or send page data to a network service.
+Redactron is a Manifest V3 browser extension for local PII scanning and confirmation-gated UI guidance. It requests the `activeTab` capability only after the user invokes the extension; it has no broad site host permission or declarative all-site content injection.
 
-## Current status
+## Current state and limits
 
-- **Page scan:** Available locally. The extension extracts visible interactive controls, excludes credential-like fields, applies structured rules, and uses local ONNX NER only after the packaged model hash verifies.
-- **Detection engine:** Starts in `Rules Only — ONNX Model Pending`. It changes to `Hybrid: Rules + Local ONNX NER` only after a local model loads and passes SHA-256 verification. No model or tokenizer is downloaded by the extension.
-- **Guided agent:** Disabled until a vetted local inference runtime is bundled and initialized. Attempts stop with `LOCAL_MODEL_NOT_READY`; there is no cloud fallback.
-- **API keys:** No API-key settings remain. On startup the service worker removes legacy Gemini, Groq, Anthropic, and provider-selection keys from `chrome.storage.local`.
+- Page scans use deterministic structured recognizers and optional local ONNX NER. The checked-in ONNX manifest is `fallback_rules_only`; no ONNX weights are included.
+- The WebLLM worker is bundled, but `models/local-llm-manifest.json` says `uninstalled` and no LLM weights are included. The UI therefore reports local LLM unavailable and uses a constrained deterministic planner; ambiguous goals stop without an action.
+- The hybrid redactor checks Aadhaar Verhoeff and payment-card Luhn checksums. These and other rules do not guarantee complete PII detection. Obfuscations, unsupported languages, inaccessible DOM, shadow-root coverage, and free text can be missed.
+- The checked-in benchmark is synthetic-only. Its Presidio arm is measured in pattern-only mode (no local spaCy NLP model); Redactron NER arms use the explicitly labeled synthetic lexicon fallback because ONNX weights are absent. Do not cite fallback scores as model-quality results.
+- Browser E2E tests require Playwright's bundled Chromium. They exercise an unpacked extension against a local fixture, not real sites or all browser/driver combinations.
 
-## Load and build
+## Install and build
 
-1. Open `chrome://extensions` and enable Developer mode.
-2. Choose **Load unpacked** and select this directory.
-3. Open the extension popup to grant `activeTab` access to the current tab before scanning.
+1. Install Node.js/npm and run `npm ci`.
+2. Run `npm test` for fast Vitest privacy and governance tests.
+3. Run `npm run build` to bundle the popup and local NER/WebLLM workers.
+4. Open `chrome://extensions`, enable Developer mode, and select **Load unpacked** for this repository.
+5. Open the extension popup on a page to grant temporary `activeTab` access before scanning.
 
-Run `npm ci`, `npm test`, and `npm run build` to install the locked dependencies, execute privacy regression tests, and rebuild the popup bundle.
+## Browser boundary E2E
 
-## Privacy and safety notes
+Install Playwright's browser once during development setup, then run the suite:
 
-- Scanning runs in the browser. The checked-in model manifest intentionally has no weights, so the shipped configuration uses deterministic rules until an operator trains and installs a local model. Structured rules do not guarantee detection of free-text PII.
-- Local agent inference is intentionally unavailable in this release. No agent payload is sent while the agent model is unavailable.
-- Actions, when local inference is later enabled, require strict target resolution and explicit confirmation. The confirmation warns about cross-origin destinations and high-impact actions.
-- The extension only injects page scripts in the user-permitted active tab. `activeTab` and `scripting` are used for that user-invoked injection; no broad host permission or declarative all-site content script is configured.
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```
+
+The script rebuilds first, launches an isolated persistent Chromium context with a temporary copy of the unpacked extension, and serves only `tests/e2e/fixture.html` on loopback. That temporary test copy adds the single `http://127.0.0.1/*` host permission so Playwright can automate the extension without a physical toolbar click; the checked-in production manifest is not changed. E2E requests to remote origins fail the test. To run with a visible Chromium window, set `$env:PW_HEADED = "1"` before `npm run test:e2e`.
+
+## Synthetic benchmark and Microsoft Presidio
+
+Prepare Python wheels and any NLP model before going offline. Presidio's default global recognizers do not cover every country-specific entity, so the harness explicitly enables/defines `IN_AADHAAR`, `IN_PAN`, and a narrow `SECRET_TOKEN` recognizer. A local spaCy model enables Presidio's learned person/location/entity arm; without it, the report labels Presidio as pattern-only. See [entity_mapping.json](benchmarks/entity_mapping.json) for exact canonical mappings.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --no-index --find-links D:\offline-wheelhouse -r benchmarks\requirements.txt
+# Optional, if this model has been prepared locally:
+python benchmarks\generate_eval_corpus.py --out benchmarks\data\eval_corpus.jsonl --seed 2027
+python benchmarks\run_benchmark.py --presidio-model en_core_web_sm
+```
+
+For the actual ONNX NER arm, also install the pinned local runtime/training dependencies from `ai/requirements.txt`, then train/export and install model/tokenizer assets as documented in [ai/README.md](ai/README.md). The benchmark verifies the ONNX manifest SHA-256 before loading weights. If no checkpoint is available, arm C reports a deterministic synthetic lexicon mock explicitly marked as not neural. Results are written to `benchmarks/results/latest_report.json` and `benchmarks/results/BENCHMARK_REPORT.md`.
+
+## Privacy and security documentation
+
+- [SECURITY.md](SECURITY.md) describes disclosure handling, model artifact integrity requirements, the extension egress boundary, and non-guarantees.
+- [Threat model](docs/THREAT_MODEL.md) maps STRIDE and agent-specific threats to source controls and tests.
+- [Architecture](docs/ARCHITECTURE.md) describes the MV3 lifecycle, local data flow, worker isolation, and hardware requirements.
+
+The extension's intended network invariant is that scan and inference data stay local; it has no cloud provider configuration. This is an implementation boundary, not a claim that the browser, host page, operating system, or every future dependency is incapable of network activity.
 
 ## Offline NER training and export
 
-The pipeline uses only local input data and checkpoints. Prepare a local WordPiece checkpoint (the default recommendation is `distilbert-base-multilingual-cased`) and a local wheelhouse before disconnecting. See [ai/README.md](ai/README.md) for exact Windows PowerShell commands. The extension will continue in rules-only mode until `models/ner/model.onnx` and its tokenizer vocabulary are installed and the generated manifest reports `ready`.
+The Python training/export pipeline is local-input-only. Prepare the approved base checkpoint and a wheelhouse before disconnecting, then follow the exact Windows PowerShell setup and commands in [ai/README.md](ai/README.md). The extension stays in rules-only mode until a packaged ONNX artifact and tokenizer pass manifest verification.

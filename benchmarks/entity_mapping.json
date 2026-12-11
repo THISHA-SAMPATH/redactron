@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "canonical_entities": ["PERSON", "EMAIL", "PHONE", "CREDIT_CARD", "LOC", "ORG", "IN_AADHAAR", "IN_PAN", "SECRET_TOKEN"],
+  "arms": {
+    "redactron": {
+      "PERSON": {"labels": ["PERSON"], "equivalence": "exact"},
+      "EMAIL": {"labels": ["EMAIL"], "equivalence": "exact"},
+      "PHONE": {"labels": ["PHONE"], "equivalence": "exact"},
+      "CREDIT_CARD": {"labels": ["CREDIT_CARD"], "equivalence": "exact"},
+      "LOC": {"labels": ["LOC"], "equivalence": "exact"},
+      "ORG": {"labels": ["ORG"], "equivalence": "exact"},
+      "IN_AADHAAR": {"labels": ["AADHAAR"], "equivalence": "exact recognizer; Verhoeff validation required"},
+      "IN_PAN": {"labels": ["PAN"], "equivalence": "exact PAN-format rule; not a checksum entity"},
+      "SECRET_TOKEN": {"labels": ["PRIVATE_KEY", "BEARER_TOKEN", "JWT", "AWS_ARN", "AWS_ACCESS_KEY", "GITHUB_TOKEN", "VENDOR_SECRET_KEY", "GOOGLE_API_KEY", "SECRET"], "equivalence": "canonicalized secret family"}
+    },
+    "presidio": {
+      "PERSON": {"labels": ["PERSON"], "equivalence": "exact when an NLP recognizer/model is enabled"},
+      "EMAIL": {"labels": ["EMAIL_ADDRESS"], "equivalence": "exact"},
+      "PHONE": {"labels": ["PHONE_NUMBER"], "equivalence": "exact; region support is configuration-dependent"},
+      "CREDIT_CARD": {"labels": ["CREDIT_CARD"], "equivalence": "exact with Presidio checksum recognizer"},
+      "LOC": {"labels": ["LOCATION"], "equivalence": "closest supported geographic entity"},
+      "ORG": {"labels": ["ORGANIZATION", "ORG"], "equivalence": "provider/model dependent; unmapped if neither emitted"},
+      "IN_AADHAAR": {"labels": ["IN_AADHAAR"], "equivalence": "custom country recognizer enabled by this harness; built-in Aadhaar recognizer where installed"},
+      "IN_PAN": {"labels": ["IN_PAN"], "equivalence": "custom country recognizer enabled by this harness; built-in PAN recognizer where installed"},
+      "SECRET_TOKEN": {"labels": ["SECRET_TOKEN"], "equivalence": "custom recognizer for AWS/GitHub/JWT/Bearer families; no universal built-in equivalent"}
+    }
+  },
+  "unmapped": {
+    "presidio": ["ADDRESS has no single exact global equivalent; LOCATION is not treated as ADDRESS", "Redactron generic ID_NUM is not assigned to Aadhaar or PAN without specific evidence", "Presidio organization labels depend on NLP engine and model"],
+    "redactron": ["Presidio NRP, DATE_TIME, IBAN_CODE, IP_ADDRESS, CRYPTO and country-specific labels have no canonical target in this benchmark"]
+  },
+  "notes": [
+    "Mapping is applied before exact-span scoring; offsets always refer to the unchanged raw input.",
+    "The harness explicitly registers India Aadhaar and PAN recognizers because Presidio country-specific recognizers may be disabled by default.",
+    "Unmapped provider entities are excluded from canonical TP/FP/FN scoring and counted in per-arm diagnostics."
+  ]
+}
