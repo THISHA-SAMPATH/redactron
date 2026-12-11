@@ -164,7 +164,7 @@ describe("Phase 4 governance boundary", () => {
 
   it("fails closed when no target meets deterministic planner confidence", () => {
     const proposal=deterministicPlan("click payroll admin",{elements:[{rid:"r2",tag:"button",role:"button",accessibleName:"Play",label:"Play",text:"",disabled:false}]});
-    expect(proposal).toEqual({action:"unclear",reason:"No safe action is available."});
+    expect(proposal).toEqual({action:"unclear",reason:"No matching control for 'payroll admin' (scanned 1 controls)."});
   });
 
   it("turns a search goal into a fill proposal for an accessible search field", () => {
@@ -198,15 +198,45 @@ describe("Phase 4 governance boundary", () => {
     for(const goal of ["search ambient jazz","type ambient jazz","find ambient jazz"]){expect(deterministicPlan(goal,{elements:[field]})).toMatchObject({action:"fill",rid:"r9",value:"ambient jazz"});}
   });
 
+  it("normalizes conversational stop words and deterministically selects the primary duplicate target",()=>{
+    const snapshot={elements:[
+      {rid:"r20",tag:"a",role:"link",accessibleName:"Liked Songs",label:"Liked Songs",disabled:false,position:{w:150,h:36}},
+      {rid:"r21",tag:"a",role:"link",accessibleName:"Liked Songs",label:"Liked Songs",disabled:false,inMain:true,position:{w:240,h:180}},
+    ]};
+    const proposal=deterministicPlan("click the liked songs playlist",snapshot);
+    expect(proposal).toMatchObject({action:"click",rid:"r21"});
+    expect(proposal.reason).toBe("Matched 'Liked Songs' (2 identical controls; selected primary card)");
+    expect(deterministicPlan("click the missing playlist",snapshot).reason).toContain("No matching control for 'missing' (scanned 2 controls).");
+    expect(deterministicPlan("play a song",{elements:[{rid:"r22",tag:"button",role:"button",accessibleName:"Play",disabled:false}]})).toMatchObject({action:"click",rid:"r22"});
+  });
+
+  it("extracts an opacity-zero stretched Spotify link using its visible parent label",async()=>{
+    const rect={x:30,y:40,width:220,height:96,right:250,bottom:136,top:40,left:30};
+    const parent={tagName:"DIV",nodeType:1,parentElement:null,innerText:"Liked Songs",textContent:"Liked Songs",getAttribute:key=>key==="aria-hidden"?null:null,getBoundingClientRect:()=>rect};
+    const attrs={href:"/collection/tracks",tabindex:"0"};
+    const link={tagName:"A",nodeType:1,parentElement:parent,innerText:"",textContent:"",tabIndex:0,isContentEditable:false,disabled:false,type:"",isConnected:true,hasAttribute:key=>key==="href",getAttribute:key=>attrs[key]??null,getBoundingClientRect:()=>rect};
+    const window={innerHeight:800,innerWidth:1200,Redactron:{},getComputedStyle:node=>node===link?{display:"block",visibility:"visible",opacity:"0",position:"absolute"}:{display:"block",visibility:"visible",opacity:"1",position:"relative"}};
+    const document={querySelectorAll:()=>[link],getElementById:()=>null};
+    runInNewContext(await source("src/pageStateExtractor.js"),{window,document,location:{origin:"https://open.spotify.com",pathname:"/"},Map,Array,Number,Math,Date});
+    expect(window.Redactron.extractSnapshot().elements[0].accessibleName).toBe("Liked Songs");
+    parent.getAttribute=key=>key==="aria-hidden"?"true":null;
+    expect(window.Redactron.extractSnapshot().elements).toHaveLength(0);
+  });
+
   it("fails closed for unmatched local goals and preserves the WebGPU diagnostic across worker relays",async()=>{
     expect(deterministicPlan("open confidential billing panel",{elements:[{rid:"r10",tag:"button",role:"button",accessibleName:"Play",disabled:false}]}).action).toBe("unclear");
     const worker=await source("src/workers/llmWorker.js"),host=await source("src/nerHost.js"),background=await source("src/background.js"),settings=await source("popup-src/components/SettingsPanel.jsx");
     expect(worker).toContain("navigator.gpu ? await navigator.gpu.requestAdapter() : null");
     expect(worker).toContain('code: "WEBGPU_UNAVAILABLE"');
-    expect(host).toContain('code: "WEBGPU_UNAVAILABLE"');
+    expect(worker).toContain("adapterCheck=Promise.resolve(false)");
+    expect(worker).toContain("unable to find a compatible gpu");
+    expect(host).not.toContain("requestAdapter");
     expect(host).toContain("...event.data");
     expect(background).toContain("llmCode:llm.code||\"LOCAL_LLM_UNAVAILABLE\"");
     expect(background).toContain("local.code||\"\"");
-    expect(settings).toContain("WebGPU unavailable on this browser session — Fast Local Planner is active and ready.");
+    expect(settings).toContain("WebGPU unavailable on this device");
+    expect(settings).toContain("Retry WebGPU");
+    expect(settings).not.toContain("requestAdapter");
+    expect(worker.match(/navigator\.gpu\s*\?\s*await navigator\.gpu\.requestAdapter\(\)\s*:\s*null/g)).toHaveLength(1);
   });
 });

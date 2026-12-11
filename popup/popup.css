@@ -97,7 +97,7 @@ body {
   background: var(--paper-2);
 }
 
-.brand { display: flex; align-items: flex-start; gap: 11px; }
+.brand { display: flex; align-items: flex-start; gap: 11px; min-width: 0; flex: 1; }
 
 .brand-mark {
   width: 30px;
@@ -133,7 +133,7 @@ body {
   display: block;
 }
 
-.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; max-width: 205px; }
 .brand-name-row { display: flex; align-items: baseline; gap: 2px; }
 .brand-name {
   font-weight: 700;
@@ -153,11 +153,15 @@ body {
 
 .brand-sub {
   font-family: var(--hand);
-  font-size: 15px;
+  font-size: 13px;
   color: var(--red);
   margin-top: 1px;
   transform-origin: left;
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   animation: wobble 5s ease-in-out infinite;
 }
 

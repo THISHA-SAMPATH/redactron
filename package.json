@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic && esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js && esbuild src/workers/llmWorker.js --bundle --format=esm --platform=browser --outfile=dist/llmWorker.bundle.js && node scripts/copy-ort-assets.js",
+    "build": "npm run build:popup && npm run build:workers && node scripts/copy-ort-assets.js && node scripts/verify-runtime-build.mjs",
+    "build:popup": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic",
+    "build:workers": "esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js && esbuild src/workers/llmWorker.js --bundle --format=esm --platform=browser --outfile=dist/llmWorker.bundle.js",
     "test": "vitest run --exclude tests/e2e/**",
     "test:e2e": "npm run build && playwright test --config tests/e2e/playwright.config.js",
     "package": "npm run build && node scripts/package-extension.mjs"

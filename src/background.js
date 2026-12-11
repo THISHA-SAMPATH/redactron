@@ -1,10 +1,16 @@
-import { buildUserPrompt, validateAgentProposal, collectSensitiveTokens, deterministicPlan } from "./agentLoop.js";
+import { buildUserPrompt, validateAgentProposal, collectSensitiveTokens, deterministicPlan, redactText } from "./agentLoop.js";
 import { createCapability, authorizeCapability, cancelCapability } from "./capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "./auditLedger.js";
 
 const MAX_STEPS=10;
 let agentState={running:false,sessionId:null,capability:null,goal:null,tabId:null,origin:null,history:[],stepCount:0};
-const migration=chrome.storage.local.remove(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey","openaiApiKey","apiKey"]);
+const migration=(async()=>{
+  let stored={};
+  try{stored=await chrome.storage.local.get(null);}catch{}
+  const legacyKeys=["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey","openaiApiKey","apiKey"];
+  const staleErrorKeys=Object.entries(stored||{}).filter(([key,value])=>key!=="redactronAuditLedger"&&(value==="WEBLLM_INIT_ERROR"||value?.code==="WEBLLM_INIT_ERROR")).map(([key])=>key);
+  await chrome.storage.local.remove([...new Set([...legacyKeys,...staleErrorKeys])]);
+})();
 const pending=new Map();let offscreenCreation;let sequence=0;
 const MODEL_DOWNLOAD_ORIGINS=["https://huggingface.co/*","https://*.huggingface.co/*","https://cdn-lfs.huggingface.co/*","https://cdn-lfs-us-1.huggingface.co/*","https://hf.co/*","https://*.hf.co/*","https://cas-bridge.xethub.hf.co/*","https://raw.githubusercontent.com/*"];
 let modelDownloadTask=null,modelDownloadCancelled=false;
@@ -22,7 +28,7 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
     case"SCAN_EXPOSURE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}scanExposure(msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"SCRUB_EXPOSURE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}scrubExposure(msg.ids,msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"GET_DETECTION_STATUS":if(!isPopupSender(sender)){sendResponse({status:"fallback_rules_only",code:"UNAUTHORIZED_CALLER"});return false;}requestNer("STATUS").then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED"}));return true;
-    case"GET_GOVERNANCE_STATUS":if(!isPopupSender(sender)){sendResponse({llmReady:false,llmCode:"UNAUTHORIZED_CALLER",audit:{valid:false,count:0}});return false;}Promise.all([requestLlm("STATUS"),verifyLedger(chrome.storage.local)]).then(([llm,audit])=>sendResponse({llmReady:!!llm.ready,llmCode:llm.code||"LOCAL_LLM_UNAVAILABLE",audit}));return true;
+    case"GET_GOVERNANCE_STATUS":if(!isPopupSender(sender)){sendResponse({llmReady:false,llmCode:"UNAUTHORIZED_CALLER",audit:{valid:false,count:0}});return false;}migration.then(()=>Promise.all([requestLlm("STATUS"),verifyLedger(chrome.storage.local)])).then(([llm,audit])=>sendResponse({llmReady:!!llm.ready,llmCode:llm.code||"LOCAL_LLM_UNAVAILABLE",audit}));return true;
     case"PREPARE_LOCAL_MODEL_DOWNLOAD":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}if(modelDownloadTask){sendResponse({ok:false,code:"WEBLLM_INIT_ERROR"});return false;}modelDownloadCancelled=false;modelDownloadTask=runModelDownloadWorkflow(sendResponse).finally(()=>{modelDownloadTask=null;});return true;
     case"CANCEL_LOCAL_MODEL_DOWNLOAD":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}modelDownloadCancelled=true;sendResponse({ok:true});return false;
     case"NER_DETECT":if(!sender.tab?.id||!sender.url||sender.url.startsWith("chrome-extension://")||!Array.isArray(msg.texts)||msg.texts.length>1200||msg.texts.some(x=>!x||typeof x.key!=="string"||typeof x.text!=="string"||x.text.length>2000)){sendResponse({status:"fallback_rules_only",code:"INVALID_WORKER_REQUEST",spans:{}});return false;}requestNer("DETECT",msg.texts).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}}));return true;
@@ -58,10 +64,11 @@ async function runModelDownloadWorkflow(sendResponse){
 
 async function startAgent(goal,tabId){await migration;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");return;}const tab=await activeTab(tabId);if(!tab?.id||!tab.url){log("error","PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{log("error","PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}const sessionId=crypto.randomUUID();const capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0};await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal)});
   while(agentState.running&&agentState.stepCount<MAX_STEPS){try{const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}const response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});const local=await requestLlm("STATUS");let action;
-      if(local.ready){const prompt=buildUserPrompt({goal,snapshot:response.snapshot,history:agentState.history});const result=await requestLlm("INFER",prompt);if(result.ready)action=validateAgentProposal(result.content,response.snapshot,goal);else action=deterministicPlan(goal,response.snapshot);}
+      if(local.ready){const prompt=buildUserPrompt({goal,snapshot:response.snapshot,history:agentState.history});const result=await requestLlm("INFER",prompt);if(result.ready)action=validateAgentProposal(result.content,response.snapshot,goal);else action=deterministicPlan(goal,response.snapshot);if(action.action==="unclear")action=deterministicPlan(goal,response.snapshot);}
       else{log("warn",/^[A-Z0-9_]+$/.test(local.code||"")?local.code:"LOCAL_LLM_UNAVAILABLE");action=deterministicPlan(goal,response.snapshot);}
-      if(["done","unclear"].includes(action.action)){log("info",action.action==="done"?"TASK_COMPLETE":"NO_SAFE_ACTION");break;}
+      if(["done","unclear"].includes(action.action)){log("info",action.action==="done"?"TASK_COMPLETE":"NO_SAFE_ACTION",undefined,undefined,action.reason);break;}
       if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:action.action})){log("error","CAPABILITY_REJECTED");break;}
+      log("step","PLAN_MATCH",undefined,undefined,action.reason);
       const result=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",action,sessionId});if(!result?.ok){log("error","TARGET_REJECTED");break;}if(!result.executed)break;agentState.history.push({action:action.action,rid:action.rid});await record(tab,"action",action.action,response.hitsByType);
     }catch{log("error","LOCAL_LLM_UNAVAILABLE");break;}agentState.stepCount++;}
   const finished=agentState;agentState.running=false;cancelCapability(finished.capability);try{await chrome.tabs.sendMessage(finished.tabId,{type:"END_SESSION",sessionId:finished.sessionId});}catch{};
@@ -70,4 +77,4 @@ function stopAgent(){agentState.running=false;cancelCapability(agentState.capabi
 async function scanExposure(tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCAN_EXPOSURE"});}
 async function scrubExposure(ids,tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCRUB_EXPOSURE",ids});}
 async function record(tab,eventType,actionType,entityCounts){try{await appendReceipt(chrome.storage.local,{origin:new URL(tab.url).origin,eventType,actionType,entityCounts});}catch{log("warn","AUDIT_WRITE_FAILED");}}
-function log(type,code,count,detail){const entry={type,code,ts:Date.now()};if(Number.isFinite(count))entry.count=count;if(detail&&typeof detail==="object")entry.detail=Object.fromEntries(Object.entries(detail).filter(([k,v])=>/^[A-Z_]+$/.test(k)&&Number.isFinite(v)));chrome.runtime.sendMessage({type:"LOG",entry}).catch(()=>{});}
+function log(type,code,count,detail,reason){const entry={type,code,ts:Date.now()};if(Number.isFinite(count))entry.count=count;if(detail&&typeof detail==="object")entry.detail=Object.fromEntries(Object.entries(detail).filter(([k,v])=>/^[A-Z_]+$/.test(k)&&Number.isFinite(v)));if(typeof reason==="string")entry.reason=redactText(reason).slice(0,180);chrome.runtime.sendMessage({type:"LOG",entry}).catch(()=>{});}

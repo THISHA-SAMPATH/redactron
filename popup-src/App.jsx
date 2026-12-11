@@ -27,6 +27,14 @@ export default function App() {
   const [modelSetupBusy, setModelSetupBusy] = useState(false);
   const [exposureFindings, setExposureFindings] = useState([]);
 
+  const toggleSettings = () => {
+    if (!settingsOpen) {
+      setModelProgress(current => current?.code === "WEBLLM_INIT_ERROR" ? null : current);
+      refreshGovernance();
+    }
+    setSettingsOpen(value => !value);
+  };
+
   useEffect(() => {
     chrome.runtime.sendMessage({ type: "GET_DETECTION_STATUS" })
       .then((result) => setDetectionStatus(result?.status === "ready" ? "ready" : "fallback_rules_only"))
@@ -88,7 +96,7 @@ export default function App() {
         NO_SAFE_ACTION: "No safe action is available.",
         REDACTION_COMPLETE: `Redacted ${Number(entry.count) || 0} sensitive value(s).`,
       };
-      const safeEntry = { type: entry.type, code: entry.code, detail: entry.detail, text: messages[entry.code] || "Local event.", id: nextId() };
+      const safeEntry = { type: entry.type, code: entry.code, detail: entry.detail, text: entry.reason || messages[entry.code] || "Local event.", id: nextId() };
       setEntries((prev) => [safeEntry, ...prev]);
       if (["success", "warn", "error", "info"].includes(entry.type)) setRunning(false);
     };
@@ -145,7 +153,7 @@ export default function App() {
 
   return (
     <motion.div className="app" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
-      <Header settingsOpen={settingsOpen} onToggleSettings={() => setSettingsOpen((o) => !o)} running={running} detectionStatus={detectionStatus} llmReady={governance.llmReady} />
+      <Header settingsOpen={settingsOpen} onToggleSettings={toggleSettings} running={running} detectionStatus={detectionStatus} llmReady={governance.llmReady} />
       <SettingsPanel open={settingsOpen} detectionStatus={detectionStatus} governance={governance} modelProgress={modelProgress} modelSetupBusy={modelSetupBusy} onDownloadLocalModel={downloadLocalModel} onRefreshGovernance={refreshGovernance} />
       <GoalPanel
         goal={goal}

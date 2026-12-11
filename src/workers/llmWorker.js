@@ -132,7 +132,11 @@ function diagnosticCode(error) {
   if(/device\s+(?:was\s+)?lost|DXGI_ERROR_DEVICE_HUNG|GPUDeviceLostInfo/i.test(`${name} ${message}`)){
     deviceLost=true;engine=undefined;adapterCheck=null;status={ready:false,code:"WEBGPU_DEVICE_LOST"};return "WEBGPU_DEVICE_LOST";
   }
-  if(/no available adapters|requestadapter/i.test(`${name} ${message}`))return "WEBGPU_UNAVAILABLE";
+  if(/no available adapters|unable to find a compatible gpu|no compatible gpu|requestadapter/i.test(`${name} ${message}`)){
+    adapterCheck=Promise.resolve(false);
+    engine=undefined;
+    return "WEBGPU_UNAVAILABLE";
+  }
   const blocked=message.match(/BLOCKED_DOWNLOAD_URL:\s*([a-z0-9.-]+)/i);
   if(blocked)return `BLOCKED_DOWNLOAD_URL: ${blocked[1].toLowerCase()}`;
   if(name==="QuotaExceededError"||/quota exceeded|storage quota/i.test(message))return "INDEXEDDB_QUOTA_EXCEEDED";

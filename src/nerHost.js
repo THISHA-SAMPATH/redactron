@@ -3,14 +3,6 @@
   let llmWorker = null;
   const pending = new Set();
   const llmOperations = new Map();
-  let webGpuAdapterCheck;
-  async function webGpuAvailable() {
-    if (!webGpuAdapterCheck) webGpuAdapterCheck = (async () => {
-      try { const adapter = navigator.gpu ? await navigator.gpu.requestAdapter() : null; return !!adapter; }
-      catch (error) { if (/no available adapters|requestadapter/i.test(`${error?.name || ""} ${error?.message || ""}`)) return false; return true; }
-    })();
-    return webGpuAdapterCheck;
-  }
   function postResult(message) {
     chrome.runtime.sendMessage({ type: message.worker === "llm" ? "LLM_RESULT" : "NER_RESULT", target: "background", ...message }).catch(() => {});
   }
@@ -47,19 +39,11 @@
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (sender.id !== chrome.runtime.id || message?.target !== "ner-host" || !["NER_HOST_JOB", "LLM_HOST_JOB"].includes(message.type)) return false;
     if (message.type === "LLM_HOST_JOB") {
-      if (message.operation === "DOWNLOAD") webGpuAdapterCheck = null;
-      webGpuAvailable().then(available => {
-        if (!available) {
-          const unavailable = { id: message.id, ready: false, code: "WEBGPU_UNAVAILABLE", worker: "llm" };
-          if (message.operation === "DOWNLOAD") chrome.runtime.sendMessage({ type: "LOCAL_MODEL_SETUP_RESULT", ready: false, code: unavailable.code }).catch(() => {});
-          postResult(unavailable); return;
-        }
-        const current = ensureLlmWorker();
-        if (!current) { postResult({ id: message.id, ready: false, code: "LOCAL_LLM_UNAVAILABLE", worker: "llm" }); return; }
-        pending.add(message.id);
-        llmOperations.set(message.id,message.operation);
-        current.postMessage({ id: message.id, type: message.operation, prompt: message.prompt, extensionRoot: chrome.runtime.getURL("/") });
-      }).catch(() => postResult({ id: message.id, ready: false, code: "WEBLLM_INIT_ERROR", worker: "llm" }));
+      const current = ensureLlmWorker();
+      if (!current) { postResult({ id: message.id, ready: false, code: "LOCAL_LLM_UNAVAILABLE", worker: "llm" }); sendResponse({ accepted: false }); return false; }
+      pending.add(message.id);
+      llmOperations.set(message.id,message.operation);
+      current.postMessage({ id: message.id, type: message.operation, prompt: message.prompt, extensionRoot: chrome.runtime.getURL("/") });
       sendResponse({ accepted: true }); return false;
     }
     const current = ensureWorker();

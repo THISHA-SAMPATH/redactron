@@ -49,8 +49,11 @@ function getAgentCandidates(goal,snapshot){
 
 function deterministicPlan(goal,snapshot) {
   const safeGoal=redactText(typeof goal==="string"?goal.slice(0,2000):"").toLowerCase();
-  const noAction={action:"unclear",reason:"No safe action is available."};
   const controls=(snapshot?.elements||[]).filter(element=>!element.disabled&&/^r\d{1,8}$/.test(element.rid||""));
+  const ignored=new Set(["the","a","an","to","on","in","playlist","song","button","link","card","item","please"]);
+  const normalizeWords=value=>[...new Set((redactText(String(value||"")).toLowerCase().match(/[a-z0-9]{2,}/g)||[]).map(token=>token.length>3&&token.endsWith("s")?token.slice(0,-1):token).filter(token=>!ignored.has(token)))];
+  const noMatch=(target,scanned)=>({action:"unclear",reason:`No matching control for '${redactText(target||"requested action")}' (scanned ${scanned} controls).`});
+  const targetScanned=action=>controls.filter(element=>isCandidateType(element,action)).length;
   const transport=safeGoal.match(/\b(play|resume|pause|stop|next|skip|previous)\b/);
   if(transport){
     const term=transport[1];
@@ -59,27 +62,37 @@ function deterministicPlan(goal,snapshot) {
     if(matches.length){
       const ranked=matches.map(element=>({element,score:(String(element.accessibleName||"").trim().toLowerCase()===wanted?4:0)+(String(element.role||"").toLowerCase()==="button"?2:0)+(String(element.tag||"").toLowerCase()==="button"?1:0)+(/primary|main|player|transport|playpause|now.playing/i.test(`${element.accessibleName||""} ${element.label||""} ${element.testId||""}`)?10:0)})).sort((a,b)=>b.score-a.score);
       if(ranked.length===1||ranked[0].score>ranked[1].score)return{action:"click",rid:ranked[0].element.rid,reason:`Local ${wanted} transport control`};
-      return noAction;
+      return noMatch(wanted,matches.length);
     }
+    return noMatch(wanted,targetScanned("click"));
   }
   const inputIntent=safeGoal.match(/^\s*(?:search|type|find)\s+(.+?)\s*$/i);
   const focus=/^\s*focus\s+(.+?)\s*$/i.test(safeGoal);
   const navigation=safeGoal.match(/^\s*(?:click|open|go\s+to|select)\s+(.+?)\s*$/i);
   const action=inputIntent?"fill":focus?"focus":navigation?"click":null;
-  if(!action)return noAction;
-  const ignored=new Set(["the","a","an","on","in","please"]);
+  if(!action)return noMatch(safeGoal.trim(),controls.length);
   const targetText=(inputIntent?.[1]||navigation?.[1]||safeGoal.replace(/^\s*focus\s+/i,"")).trim();
-  const keywords=[...new Set((targetText.match(/[a-z0-9]{2,}/g)||[]).filter(token=>!ignored.has(token)).map(token=>token.length>3&&token.endsWith("s")?token.slice(0,-1):token))];
-  if(!keywords.length&&action!=="fill")return noAction;
+  const keywords=normalizeWords(targetText);
+  if(!keywords.length&&action!=="fill")return noMatch(targetText,targetScanned(action));
   const candidates=controls.filter(element=>isCandidateType(element,action)).filter(element=>action!=="fill"||String(element.role||"").toLowerCase()==="searchbox"||String(element.type||"").toLowerCase()==="search"||/^(input|textarea)$/.test(String(element.tag||"").toLowerCase())).map(element=>{
-    const haystack=`${element.accessibleName||""} ${element.label||""} ${element.text||""} ${element.placeholder||""}`.toLowerCase();
+    const name=String(element.accessibleName||element.label||"");
+    const haystack=`${name} ${element.text||""} ${element.placeholder||""}`.toLowerCase();
     const normalized=haystack.replace(/\s+/g," ");
     const matched=keywords.filter(token=>normalized.includes(token)||new RegExp(`(?:^|[^a-z0-9])${escapeRegex(token)}s?(?:$|[^a-z0-9])`).test(normalized)).length;
     const searchField=action==="fill"&&(/\bsearch\b|what do you want to play/i.test(`${element.accessibleName||""} ${element.label||""} ${element.placeholder||""}`)||String(element.role||"").toLowerCase()==="searchbox"||String(element.type||"").toLowerCase()==="search");
-    return{element,score:action==="fill"?(searchField?1:0):matched/keywords.length,matched};
-  }).filter(candidate=>candidate.score>=0.5).sort((a,b)=>b.score-a.score||b.matched-a.matched);
-  if(!candidates.length||(candidates.length>1&&candidates[0].score===candidates[1].score&&candidates[0].matched===candidates[1].matched))return noAction;
-  const proposal={action,rid:candidates[0].element.rid,reason:"Deterministic local target match"};
+    const nameWords=normalizeWords(name);
+    const exactName=keywords.length>0&&nameWords.join(" ")===keywords.join(" ");
+    const position=element.position||{};
+    const area=Math.max(0,Number(position.w)||0)*Math.max(0,Number(position.h)||0);
+    return{element,score:action==="fill"?(searchField?1:0):matched/keywords.length,matched,exactName,inMain:element.inMain===true,area,name};
+  }).filter(candidate=>candidate.score>=0.5).sort((a,b)=>b.score-a.score||Number(b.exactName)-Number(a.exactName)||Number(b.inMain)-Number(a.inMain)||b.area-a.area||String(a.element.rid).localeCompare(String(b.element.rid)));
+  if(!candidates.length)return noMatch(keywords.join(" ")||targetText,targetScanned(action));
+  const winner=candidates[0];
+  const duplicates=candidates.filter(candidate=>normalizeWords(candidate.name).join(" ")===normalizeWords(winner.name).join(" ")).length;
+  const selectedLabel=redactText(winner.name||keywords.join(" ")).replace(/[\r\n']/g," ").slice(0,80);
+  const tieBreak=winner.inMain?"selected primary card":"selected largest visible control";
+  const reason=duplicates>1?`Matched '${selectedLabel}' (${duplicates} identical controls; ${tieBreak})`: `Matched '${selectedLabel}'`;
+  const proposal={action,rid:winner.element.rid,reason};
   if(inputIntent)proposal.value=inputIntent[1].trim().slice(0,500);
   return proposal;
 }
