@@ -29,6 +29,7 @@
         pending.delete(event.data?.id);
         const operation=llmOperations.get(event.data?.id);llmOperations.delete(event.data?.id);
         if(operation==="DOWNLOAD")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:!!event.data?.ready,code:event.data?.code||"WEBLLM_INIT_ERROR"}).catch(()=>{});
+        if(event.data?.code==="WEBGPU_DEVICE_LOST")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:false,code:"WEBGPU_DEVICE_LOST"}).catch(()=>{});
         postResult({ ...event.data, worker: "llm" });
       };
       llmWorker.onerror = () => { for (const id of pending) {if(llmOperations.get(id)==="DOWNLOAD")chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready:false,code:"WEBLLM_INIT_ERROR"}).catch(()=>{});llmOperations.delete(id);postResult({ id, ready: false, code: "WEBLLM_INIT_ERROR", worker: "llm" });} pending.clear(); llmWorker?.terminate(); llmWorker = null; };

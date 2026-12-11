@@ -39,12 +39,21 @@ describe("Phase 4 governance boundary", () => {
     expect(tokens).toEqual([{token:"[GOAL_EMAIL_1]",original:"person@example.test"}]);
   });
 
-  it("sends only redacted goal and the requested rid/role/name/tag candidate fields",()=>{
+  it("sends only a redacted goal and compact rid/role/name candidates",()=>{
     const payload=JSON.parse(buildUserPrompt({goal:"play the song for alice@example.test",snapshot:{elements:[{rid:"r1",role:"button",tag:"button",accessibleName:"Play",label:"Play",disabled:false,value:"private"}]}}));
     expect(payload.goal).toContain("[GOAL_EMAIL_1]");
-    expect(payload.candidates).toEqual([{rid:"r1",role:"button",accessibleName:"Play",tag:"button"}]);
+    expect(payload.candidates).toEqual([{rid:"r1",role:"button",name:"Play"}]);
     expect(JSON.stringify(payload)).not.toContain("alice@example.test");
     expect(JSON.stringify(payload)).not.toContain("private");
+  });
+
+  it("ranks lexical matches and transport controls into a 35-candidate WebGPU prompt",()=>{
+    const elements=Array.from({length:80},(_,i)=>({rid:`r${i}`,tag:"button",role:"button",accessibleName:`Unrelated control ${i}`,label:`Unrelated control ${i}`,disabled:false}));
+    elements.push({rid:"r80",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false});
+    elements.push({rid:"r81",tag:"input",role:"searchbox",accessibleName:"Search",label:"Search",disabled:false});
+    const payload=JSON.parse(buildUserPrompt({goal:"play the song",snapshot:{elements}}));
+    expect(payload.candidates).toHaveLength(35);
+    expect(payload.candidates[0]).toMatchObject({rid:"r80",role:"button",name:"Play"});
   });
 
   it("reports only entity counts and removes selected exposed local/session storage keys", async () => {
@@ -82,8 +91,12 @@ describe("Phase 4 governance boundary", () => {
     const background=await source("src/background.js");
     expect(background).not.toMatch(/\bfetch\s*\(/);
     expect(background).toContain("deterministicPlan(goal,response.snapshot)");
-    expect(background).toContain("validateAgentProposal(result.content,response.snapshot)");
+    expect(background).toContain("validateAgentProposal(result.content,response.snapshot,goal)");
     expect(background).toContain('if(local.ready)');
+    expect(worker).toContain("context_window_size: 2048");
+    expect(worker).toContain("max_tokens: 96");
+    expect(worker).toContain("WEBGPU_DEVICE_LOST");
+    expect(worker).toContain("DXGI_ERROR_DEVICE_HUNG");
     expect(background).toContain("authorizeCapability");
     expect(background).toContain("END_SESSION");
     const network=vi.fn(async()=>({ok:true}));
@@ -157,5 +170,12 @@ describe("Phase 4 governance boundary", () => {
   it("turns a search goal into a fill proposal for an accessible search field", () => {
     const proposal=deterministicPlan("search ambient jazz",{elements:[{rid:"r3",tag:"input",type:"text",role:"searchbox",tabIndex:0,accessibleName:"What do you want to play?",label:"What do you want to play?",placeholder:"What do you want to play?",disabled:false}]});
     expect(proposal).toMatchObject({action:"fill",rid:"r3",value:"ambient jazz"});
+  });
+
+  it("uses one unambiguous Play control for playback goals and fails closed when duplicated",()=>{
+    const unique=deterministicPlan("play the song",{elements:[{rid:"r12",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false}]});
+    expect(unique).toMatchObject({action:"click",rid:"r12"});
+    const duplicate=deterministicPlan("play",{elements:[{rid:"r12",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false},{rid:"r13",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false}]});
+    expect(duplicate.action).toBe("unclear");
   });
 });

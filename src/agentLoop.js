@@ -26,10 +26,26 @@ function redactText(value){return redactTextWithTokens(value).text;}
 function collectSensitiveTokens(value){return redactTextWithTokens(value).tokens;}
 
 function buildUserPrompt({goal,snapshot,history=[]}) {
-  const candidates=getAgentCandidates(snapshot);
-  return JSON.stringify({goal:redactText(String(goal||"").slice(0,2000)),candidates});
+  const safeGoal=redactText(String(goal||"").slice(0,120));
+  const candidates=getAgentCandidates(safeGoal,snapshot);
+  return JSON.stringify({goal:safeGoal,candidates});
 }
-function getAgentCandidates(snapshot){const active=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||""));const selected=active.length>160?[...active.slice(0,120),...active.slice(-40)]:active;return selected.map(el=>({rid:el.rid,role:String(el.role||"generic").slice(0,40),accessibleName:redactText(String(el.accessibleName||el.label||"").slice(0,120)),tag:String(el.tag||"").slice(0,20)}));}
+function getAgentCandidates(goal,snapshot){
+  const terms=[...new Set((redactText(String(goal||"")).toLowerCase().match(/[a-z0-9]{2,}/g)||[]).filter(token=>!new Set(["the","and","for","with","from","please","click","open","play","song","music","track","go","to","on","in","a","an","find","search"]).has(token)))];
+  const playback=/\b(play|resume|listen)\b/i.test(goal||"");
+  const searchIntent=/\b(search|find)\b/i.test(goal||"");
+  const rows=(snapshot?.elements||[]).map((el,index)=>({el,index})).filter(({el})=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||""));
+  return rows.map(({el,index})=>{
+    const name=redactText(String(el.accessibleName||el.label||"").slice(0,32));
+    const normalized=name.toLowerCase();
+    const overlap=terms.filter(token=>new RegExp(`(?:^|[^a-z0-9])${escapeRegex(token)}(?:$|[^a-z0-9])`).test(normalized)).length;
+    const transport=/^(play|pause|resume|search|next|previous)(?:\b|$)/i.test(name.trim());
+    const exactTransport=/^(play|pause|search|next|previous)$/i.test(name.trim());
+    const relevantTransport=playback&&/^(play|pause|resume)$/i.test(name.trim());
+    const searchControl=searchIntent&&(String(el.role||"").toLowerCase()==="searchbox"||String(el.type||"").toLowerCase()==="search"||/^search$/i.test(name.trim())||/what do you want to play/i.test(name));
+    return{score:overlap*20+(exactTransport?4:transport?2:0)+(relevantTransport?8:0)+(searchControl?24:0),index,candidate:{rid:el.rid,role:String(el.role||"generic").slice(0,16),name}};
+  }).sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,35).map(item=>item.candidate);
+}
 
 function deterministicPlan(goal,snapshot) {
   const safeGoal=redactText(typeof goal==="string"?goal.slice(0,2000):"").toLowerCase();
@@ -37,6 +53,12 @@ function deterministicPlan(goal,snapshot) {
   const focus=/\bfocus\b/i.test(safeGoal)&&!/^\s*(?:click|open|play|go to)\b/i.test(safeGoal);
   const action=search?"fill":focus?"focus":/\b(click|open|play|press|select|go to|navigate to)\b/i.test(safeGoal)?"click":null;
   if(!action)return{action:"unclear",reason:"No safe action is available."};
+  const playback=/\b(play|resume|listen)\b/i.test(safeGoal);
+  if(action==="click"&&playback){
+    const playButtons=(snapshot?.elements||[]).filter(element=>!element.disabled&&element.rid&&/^r\d{1,8}$/.test(element.rid)&&isCandidateType(element,"click")&&String(element.accessibleName||element.label||"").trim().toLowerCase()==="play");
+    if(playButtons.length===1)return{action:"click",rid:playButtons[0].rid,reason:"Primary media Play control"};
+    if(playButtons.length>1)return{action:"unclear",reason:"No safe action is available."};
+  }
   const ignored=new Set(["click","open","play","press","go","to","navigate","the","a","an","on","in","please","focus","select","search","find"]);
   const targetText=search?"search":safeGoal.replace(/^\s*(?:click|open|play|press|go\s+to|navigate\s+to|focus|select)\b/i,"");
   const keywords=search?["search"]:[...new Set((targetText.match(/[a-z0-9]{2,}/g)||[]).filter(token=>!ignored.has(token)))];
@@ -69,11 +91,11 @@ function parseAgentResponse(text) {
   return{action:proposal.type,rid:proposal.rid,...(proposal.value!==undefined?{value:proposal.value}:{}),reason:parsed.reason};
 }
 
-function validateAgentProposal(text,snapshot) {
+function validateAgentProposal(text,snapshot,goal="") {
   let proposal;
   try{proposal=parseAgentResponse(text);}catch{return{action:"unclear",reason:"Invalid model proposal."};}
   if(proposal.action==="unclear")return proposal;
-  const candidateIds=new Set(getAgentCandidates(snapshot).map(element=>element.rid));
+  const candidateIds=new Set(getAgentCandidates(goal,snapshot).map(element=>element.rid));
   const matches=(snapshot?.elements||[]).filter(element=>candidateIds.has(element.rid)&&element.rid===proposal.rid&&!element.disabled&&isCandidateType(element,proposal.action));
   if(matches.length!==1)return{action:"unclear",reason:"Model target is not a unique active candidate."};
   const label=String(matches[0].accessibleName||matches[0].label||"").trim();

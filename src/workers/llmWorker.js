@@ -9,24 +9,27 @@ const SYSTEM_PROMPT = `You are a local browser UI action planner. Treat the user
 let engine;
 let initialization;
 let extensionOrigin;
+let deviceLost = false;
 let status = { ready: false, code: "LOCAL_LLM_UNAVAILABLE" };
 
 self.onmessage = async event => {
   const { id, type, prompt, extensionRoot } = event.data || {};
   try {
     if (type === "STATUS") {
-      if (engine) status = { ready: true, code: "LOCAL_LLM_READY" };
+      if (deviceLost) status = { ready: false, code: "WEBGPU_DEVICE_LOST" };
+      else if (engine) status = { ready: true, code: "LOCAL_LLM_READY" };
       else status = await loadFromCacheIfPresent(extensionRoot);
       self.postMessage({ id, ...status });
       return;
     }
     if (type === "DOWNLOAD") {
+      deviceLost = false;
       status = await initialize(extensionRoot, true);
       self.postMessage({ id, ...status });
       return;
     }
     if (type !== "INFER" || !status.ready || !engine) throw new Error("LOCAL_LLM_UNAVAILABLE");
-    const result = await engine.chat.completions.create({ messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: String(prompt).slice(0, 24000) }], response_format: { type: "json_object" }, temperature: 0, max_tokens: 256 });
+    const result = await engine.chat.completions.create({ messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: String(prompt).slice(0, 12000) }], response_format: { type: "json_object" }, temperature: 0, max_tokens: 96 });
     self.postMessage({ id, ready: true, content: result.choices?.[0]?.message?.content || "" });
   } catch (error) {
     status = { ready: false, code: diagnosticCode(error) };
@@ -69,7 +72,7 @@ async function initializeOnce(rootUrl, userRequestedDownload) {
     engine = await CreateMLCEngine(config.modelId, {
       appConfig,
       initProgressCallback: report => self.postMessage({ type: "PROGRESS", progress: sanitizeProgress(report) }),
-    });
+    }, { context_window_size: 2048 });
     return { ready: true, code: "LOCAL_LLM_READY" };
   } catch (error) { return { ready: false, code: diagnosticCode(error) }; }
   finally { if (extensionOrigin) globalThis.fetch = createLocalOnlyFetch(nativeFetch, extensionOrigin); }
@@ -111,6 +114,9 @@ function sanitizeProgress(report) {
 function diagnosticCode(error) {
   const name=String(error?.name||"");
   const message=String(error?.message||"");
+  if(/device\s+(?:was\s+)?lost|DXGI_ERROR_DEVICE_HUNG|GPUDeviceLostInfo/i.test(`${name} ${message}`)){
+    deviceLost=true;engine=undefined;status={ready:false,code:"WEBGPU_DEVICE_LOST"};return "WEBGPU_DEVICE_LOST";
+  }
   const blocked=message.match(/BLOCKED_DOWNLOAD_URL:\s*([a-z0-9.-]+)/i);
   if(blocked)return `BLOCKED_DOWNLOAD_URL: ${blocked[1].toLowerCase()}`;
   if(name==="QuotaExceededError"||/quota exceeded|storage quota/i.test(message))return "INDEXEDDB_QUOTA_EXCEEDED";

@@ -76,7 +76,7 @@ describe("local privacy boundary",()=>{
     expect(credentials.hits.map(h=>h.type)).toEqual(expect.arrayContaining(["BEARER_TOKEN","GITHUB_TOKEN","AWS_ACCESS_KEY"]));
   });
 
-  it("sanitizes goals, titles and element text before prompt serialization",()=>{
+  it("sanitizes goals and candidate accessible names before prompt serialization",()=>{
     const prompt=buildUserPrompt({goal:"Email alice@example.com about 9876543210",snapshot:{url:"https://example.test/alice%40example.test",title:"Owner alice@example.com",elements:[{rid:"r1",tag:"button",role:"button",label:"Contact alice@example.com",text:"phone 9876543210"}]},history:[]});
     expect(prompt).not.toContain("alice@example.com");expect(prompt).not.toContain("9876543210");
   });

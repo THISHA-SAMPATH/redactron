@@ -42,7 +42,7 @@ export default function App() {
       if(message?.type==="LOCAL_MODEL_SETUP_RESULT"){
         setModelSetupBusy(false);
         if(message.ready){setModelProgress({text:"Local model is ready and cached in browser storage.",progress:1});refreshGovernance();}
-        else setModelProgress({text:"Model setup failed safely.",code:message.code||"WEBLLM_INIT_ERROR",progress:0});
+        else {setGovernance(current=>({...current,llmReady:false,llmCode:message.code||"WEBLLM_INIT_ERROR"}));setModelProgress({text:"Local model unavailable; deterministic safe planner active.",code:message.code||"WEBLLM_INIT_ERROR",progress:0});}
       }
     };
     chrome.runtime.onMessage.addListener(listener);
