@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Unit and governance tests
+        run: npm test
+      - name: Build extension bundles
+        run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser boundary E2E
+        run: npm run test:e2e
+      - name: Compile Python sources
+        run: python -m py_compile ai/*.py datasets/*.py benchmarks/*.py
+      - name: Verify deterministic evaluation corpus generation
+        shell: bash
+        run: |
+          python benchmarks/generate_eval_corpus.py --out "$RUNNER_TEMP/redactron-eval-corpus.jsonl" --seed 2027
+          python -c 'import json, os; p=os.path.join(os.environ["RUNNER_TEMP"], "redactron-eval-corpus.jsonl"); rows=[json.loads(line) for line in open(p, encoding="utf-8")]; assert len(rows)==160 and len({r["identity_id"] for r in rows})==160, f"unexpected corpus: {len(rows)} rows"; print(f"verified {len(rows)} identity-isolated evaluation records")'

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Redactron — Privacy-First Web Copilot",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "A local browser assistant that scans visible page controls and redacts sensitive data on-device.",
   "permissions": ["activeTab", "scripting", "storage", "offscreen"],
   "content_security_policy": {

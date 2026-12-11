@@ -1,0 +1,40 @@
+# Privacy disclosure
+
+Last reviewed: 2026-12-11
+
+## Data handling
+
+Redactron scans visible page text and controls only after a person opens the extension and grants the current tab access. Extraction filters hidden and sensitive controls, then deterministic recognizers and optional locally installed ONNX NER produce redacted snapshots. The local WebLLM agent is unavailable unless a compatible local model is installed and marked ready. Page content and goals are not sent to a Redactron-operated server or cloud model.
+
+The extension has no telemetry, analytics, advertising, account, or remote inference endpoint. This describes the code paths in this repository; it is not a claim that the browser, operating system, host page, or future dependencies make no network requests.
+
+Original values needed to fill a confirmed action are held in a short-lived JavaScript `Map` in the content-script isolated world (`src/tokenVault.js`). The map is not written to extension storage and is wiped when its session ends. The page itself may retain values entered into its DOM, and browser/OS memory behavior is outside this extension's control.
+
+The extension stores a sanitized hash-chained audit ledger in `chrome.storage.local`: timestamp, page origin, event/action type, entity counts, and hashes. It is not designed to store raw page values, goals, or model prompts. Local model assets, if supplied, are stored as package files or browser-managed IndexedDB cache; users can remove extension data through Chrome settings.
+
+## Manifest permissions
+
+| Permission | Purpose and use |
+|---|---|
+| `activeTab` | Grants temporary access to the tab after the user invokes the extension; no broad host permission is requested. |
+| `scripting` | Injects the extractor, redactor, grounding, exposure scan, and confirmation overlay into that user-permitted tab. |
+| `storage` | Persists sanitized audit receipts in `chrome.storage.local` and supports removal of legacy provider-key entries during startup migration. It is not used to store page values or API keys. |
+| `offscreen` | Creates a packaged extension offscreen document to host local inference Web Workers where MV3 service workers cannot own those workers. |
+
+The extension requests no `host_permissions` and declares no automatic content-script match patterns. The user action grants temporary tab access. The extension CSP permits only packaged scripts and WebAssembly execution; it does not authorize remote scripts.
+
+## Chrome Web Store data-use disclosure
+
+For the current source and packaged build:
+
+- **Personally identifiable information:** page text may contain personal data; it is processed locally for scanning and redaction. It is not transmitted by Redactron to a developer-controlled server.
+- **Authentication information:** the extension does not request passwords or OTPs and excludes those form controls from extraction. It does not collect account credentials.
+- **Personal communications, location, browsing history, or financial/payment information:** not intentionally collected or transmitted. A page may contain these data; visible eligible text is processed locally and recognized payment/card data may be redacted.
+- **Web history/activity:** the extension accesses the current tab only after invocation. Sanitized page origin and event metadata may appear in the local audit ledger.
+- **Sale, sharing, advertising, or analytics:** no sale or developer-side sharing is implemented; no advertising or analytics SDK is included.
+
+These statements describe the implementation, not a substitute for completing the current Chrome Web Store questionnaire and privacy practices review before submission. Third-party libraries and browser behavior should be reviewed again for each release.
+
+## Limits
+
+Redaction is best effort. Extraction omissions, shadow DOM, inaccessible frames, unsupported languages, obfuscation, and detector errors can leave sensitive text unredacted. Confirm highlighted actions and destinations. See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
