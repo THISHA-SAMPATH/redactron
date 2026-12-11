@@ -3,6 +3,7 @@ import { createCapability, authorizeCapability, cancelCapability } from "./capab
 import { appendReceipt, verifyLedger } from "./auditLedger.js";
 
 const MAX_STEPS=10;
+const WEBGPU_SESSION_KEY="redactronWebGpuUnavailable";
 let agentState={running:false,sessionId:null,capability:null,goal:null,tabId:null,origin:null,history:[],stepCount:0};
 const migration=(async()=>{
   let stored={};
@@ -43,7 +44,19 @@ async function relayScan(tabId){await migration;const tab=await activeTab(tabId)
 async function ensureHost(){const path="src/nerHost.html",url=chrome.runtime.getURL(path);const contexts=chrome.runtime.getContexts?await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]}):[];if(contexts.length)return;if(!offscreenCreation)offscreenCreation=chrome.offscreen.createDocument({url:path,reasons:["WORKERS"],justification:"Run packaged local inference workers in an extension offscreen document."}).finally(()=>offscreenCreation=null);await offscreenCreation;}
 async function workerRequest(type,operation,payload){try{await ensureHost();}catch{return{ready:false,code:type==="LLM_HOST_JOB"?"WEBLLM_INIT_ERROR":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}};}const id=`worker-${Date.now()}-${++sequence}`;return new Promise(resolve=>{const timer=setTimeout(()=>{pending.delete(id);resolve({ready:false,code:type==="LLM_HOST_JOB"?"WEBLLM_INIT_ERROR":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}});},operation==="DOWNLOAD"?900000:30000);pending.set(id,{resolve,timer});const message=type==="LLM_HOST_JOB"?{type,target:"ner-host",id,operation,prompt:payload}:{type,target:"ner-host",id,operation,payload};chrome.runtime.sendMessage(message).catch(()=>{clearTimeout(timer);pending.delete(id);resolve({ready:false,code:type==="LLM_HOST_JOB"?"WEBLLM_INIT_ERROR":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}});});});}
 const requestNer=(operation,payload)=>workerRequest("NER_HOST_JOB",operation,payload);
-const requestLlm=(operation,prompt)=>workerRequest("LLM_HOST_JOB",operation,prompt);
+const requestLlm=async(operation,prompt)=>{
+  const session=chrome.storage.session;
+  if(operation==="STATUS"&&session){try{const state=await session.get(WEBGPU_SESSION_KEY);if(state?.[WEBGPU_SESSION_KEY]===true)return{ready:false,code:"WEBGPU_UNAVAILABLE"};}catch{}}
+  if(operation==="DOWNLOAD"&&session){try{await session.remove(WEBGPU_SESSION_KEY);}catch{}}
+  const result=await workerRequest("LLM_HOST_JOB",operation,prompt);
+  if(session){
+    try{
+      if(result.code==="WEBGPU_UNAVAILABLE")await session.set({[WEBGPU_SESSION_KEY]:true});
+      else if(operation==="STATUS"&&result.ready)await session.remove(WEBGPU_SESSION_KEY);
+    }catch{}
+  }
+  return result;
+};
 async function runModelDownloadWorkflow(sendResponse){
   let responseSent=false;
   const reply=result=>{if(responseSent)return;responseSent=true;try{sendResponse(result);}catch{}};
@@ -65,7 +78,7 @@ async function runModelDownloadWorkflow(sendResponse){
 async function startAgent(goal,tabId){await migration;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");return;}const tab=await activeTab(tabId);if(!tab?.id||!tab.url){log("error","PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{log("error","PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}const sessionId=crypto.randomUUID();const capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0};await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal)});
   while(agentState.running&&agentState.stepCount<MAX_STEPS){try{const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}const response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});const local=await requestLlm("STATUS");let action;
       if(local.ready){const prompt=buildUserPrompt({goal,snapshot:response.snapshot,history:agentState.history});const result=await requestLlm("INFER",prompt);if(result.ready)action=validateAgentProposal(result.content,response.snapshot,goal);else action=deterministicPlan(goal,response.snapshot);if(action.action==="unclear")action=deterministicPlan(goal,response.snapshot);}
-      else{log("warn",/^[A-Z0-9_]+$/.test(local.code||"")?local.code:"LOCAL_LLM_UNAVAILABLE");action=deterministicPlan(goal,response.snapshot);}
+      else{if(!["WEBGPU_UNAVAILABLE","LOCAL_MODEL_NOT_INSTALLED","LOCAL_MODEL_NOT_READY"].includes(local.code))log("warn",/^[A-Z0-9_]+$/.test(local.code||"")?local.code:"LOCAL_LLM_UNAVAILABLE");action=deterministicPlan(goal,response.snapshot);}
       if(["done","unclear"].includes(action.action)){log("info",action.action==="done"?"TASK_COMPLETE":"NO_SAFE_ACTION",undefined,undefined,action.reason);break;}
       if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:action.action})){log("error","CAPABILITY_REJECTED");break;}
       log("step","PLAN_MATCH",undefined,undefined,action.reason);

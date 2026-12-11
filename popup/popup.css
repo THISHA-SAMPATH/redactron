@@ -45,6 +45,8 @@ html, body {
 
 body {
   position: relative;
+  max-height: 600px;
+  overflow-y: auto;
 }
 
 ::-webkit-scrollbar { width: 6px; }
@@ -243,7 +245,7 @@ body {
   border-bottom: 1px solid var(--hairline);
   background: var(--paper-2);
 }
-.settings-inner { padding: 15px 16px; position: relative; }
+.settings-inner { padding: 11px 16px 10px; position: relative; }
 
 .provider-pillrow {
   position: relative;
@@ -343,9 +345,9 @@ body {
 
 .hint {
   font-size: 10px;
-  color: var(--ink-faint);
-  margin: 10px 0 0;
-  line-height: 1.5;
+  color: var(--ink-soft);
+  margin: 7px 0 0;
+  line-height: 1.4;
   padding-left: 9px;
   border-left: 2px solid var(--hairline-strong);
 }
@@ -359,6 +361,29 @@ body {
 .model-progress progress {
   width: 100%;
   margin-top: 2px;
+}
+
+.settings-inner > .btn-ghost {
+  min-height: 34px;
+  padding: 8px 10px;
+}
+
+.settings-audit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.settings-audit-row .hint { margin: 0; flex: 1; }
+.settings-audit-row .btn-ghost {
+  width: auto;
+  min-height: 30px;
+  margin: 0;
+  padding: 6px 9px;
+  flex: none;
+  border-style: solid;
+  clip-path: none;
+  white-space: nowrap;
 }
 
 /* ---------- Inputs & buttons ---------- */
@@ -397,7 +422,7 @@ body {
     18% 100%, 3% 92%, 0% 55%, 2% 28%
   );
 }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:disabled { opacity: 0.58; cursor: not-allowed; }
 
 .btn-inline { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -440,18 +465,26 @@ body {
 .btn-row { display: flex; gap: 8px; margin-top: 10px; }
 .log-section { border-bottom: none; padding-bottom: 22px; }
 
+.goal-input-wrap { position: relative; }
+.goal-doodle {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 20px;
+  margin-bottom: 2px;
+  pointer-events: none;
+}
 .doodle-arrow {
   position: absolute;
   pointer-events: none;
-  top: -6px;
-  right: 20px;
+  top: -7px;
+  right: 58px;
   width: 46px;
   height: 40px;
 }
 .doodle-label {
-  position: absolute;
-  top: -22px;
-  right: 4px;
+  position: relative;
   font-family: var(--hand);
   font-size: 15px;
   color: var(--red);

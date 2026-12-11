@@ -12,24 +12,25 @@ export default function GoalPanel({ goal, setGoal, running, onStart, onStop, onS
         what are you trying to do on this page?
       </label>
 
-      <AnimatePresence>
-        {showDoodle && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <span className="doodle-label">type here</span>
-            <DoodleArrow />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <textarea
-        id="goalInput"
-        className="text-input"
-        rows={2}
-        placeholder="e.g. create a new storage bucket"
-        value={goal}
-        onChange={(e) => setGoal(e.target.value)}
-        disabled={running}
-      />
+      <div className="goal-input-wrap">
+        <AnimatePresence>
+          {showDoodle && (
+            <motion.div className="goal-doodle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} aria-hidden="true">
+              <span className="doodle-label">type here</span>
+              <DoodleArrow />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <textarea
+          id="goalInput"
+          className="text-input"
+          rows={2}
+          placeholder="e.g. create a new storage bucket"
+          value={goal}
+          onChange={(e) => setGoal(e.target.value)}
+          disabled={running}
+        />
+      </div>
 
       <div className="btn-row">
         <motion.button

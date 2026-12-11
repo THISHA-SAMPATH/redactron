@@ -22,8 +22,10 @@ export default function SettingsPanel({ open, detectionStatus, governance={llmRe
             {modelProgress.code && <code className="model-diagnostic">Diagnostic: {modelProgress.code}</code>}
             <progress aria-label="Local model download progress" max="1" value={modelProgress.progress||0} />
           </div>}
-          <p className="hint" aria-live="polite">Audit receipts: {governance.audit?.count || 0} · chain {governance.audit?.valid ? "intact" : "invalid"}</p>
-          <button className="btn btn-ghost" onClick={onRefreshGovernance}>verify local audit chain</button>
+          <div className="settings-audit-row">
+            <p className="hint" aria-live="polite">Audit receipts: {governance.audit?.count || 0} · chain {governance.audit?.valid ? "intact" : "invalid"}</p>
+            <button className="btn btn-ghost" onClick={onRefreshGovernance}>verify audit</button>
+          </div>
         </div>
       </motion.section>}
     </AnimatePresence>
