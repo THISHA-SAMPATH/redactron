@@ -10,6 +10,7 @@ let engine;
 let initialization;
 let extensionOrigin;
 let deviceLost = false;
+let adapterCheck;
 let status = { ready: false, code: "LOCAL_LLM_UNAVAILABLE" };
 
 self.onmessage = async event => {
@@ -24,6 +25,7 @@ self.onmessage = async event => {
     }
     if (type === "DOWNLOAD") {
       deviceLost = false;
+      adapterCheck = null;
       status = await initialize(extensionRoot, true);
       self.postMessage({ id, ...status });
       return;
@@ -42,7 +44,7 @@ self.onmessage = async event => {
 async function loadFromCacheIfPresent(rootUrl) {
   try {
     const { root, config } = await readLocalManifest(rootUrl);
-    if (!navigator.gpu) return { ready: false, code: "WEBGPU_UNAVAILABLE" };
+    if (!await getWebGpuAdapter()) return { ready: false, code: "WEBGPU_UNAVAILABLE" };
     const appConfig = createAppConfig(config);
     if (!await hasModelInCache(config.modelId, appConfig)) return { ready: false, code: "LOCAL_MODEL_NOT_INSTALLED" };
     return initialize(root.href, false);
@@ -57,7 +59,7 @@ async function initialize(rootUrl, userRequestedDownload) {
 
 async function initializeOnce(rootUrl, userRequestedDownload) {
   try {
-    if (!navigator.gpu) return { ready: false, code: "WEBGPU_UNAVAILABLE" };
+    if (!await getWebGpuAdapter()) return { ready: false, code: "WEBGPU_UNAVAILABLE" };
     const { root, config } = await readLocalManifest(rootUrl);
     extensionOrigin = root.origin;
     if (userRequestedDownload && config.requiresUserDownload !== true) throw new Error("DOWNLOAD_NOT_AUTHORIZED");
@@ -76,6 +78,19 @@ async function initializeOnce(rootUrl, userRequestedDownload) {
     return { ready: true, code: "LOCAL_LLM_READY" };
   } catch (error) { return { ready: false, code: diagnosticCode(error) }; }
   finally { if (extensionOrigin) globalThis.fetch = createLocalOnlyFetch(nativeFetch, extensionOrigin); }
+}
+
+async function getWebGpuAdapter() {
+  if (!adapterCheck) adapterCheck = (async () => {
+    try {
+      const adapter = navigator.gpu ? await navigator.gpu.requestAdapter() : null;
+      return !!adapter;
+    } catch (error) {
+      if (/no available adapters|requestadapter/i.test(`${error?.name || ""} ${error?.message || ""}`)) return false;
+      throw error;
+    }
+  })();
+  return adapterCheck;
 }
 
 async function readLocalManifest(rootUrl) {
@@ -115,8 +130,9 @@ function diagnosticCode(error) {
   const name=String(error?.name||"");
   const message=String(error?.message||"");
   if(/device\s+(?:was\s+)?lost|DXGI_ERROR_DEVICE_HUNG|GPUDeviceLostInfo/i.test(`${name} ${message}`)){
-    deviceLost=true;engine=undefined;status={ready:false,code:"WEBGPU_DEVICE_LOST"};return "WEBGPU_DEVICE_LOST";
+    deviceLost=true;engine=undefined;adapterCheck=null;status={ready:false,code:"WEBGPU_DEVICE_LOST"};return "WEBGPU_DEVICE_LOST";
   }
+  if(/no available adapters|requestadapter/i.test(`${name} ${message}`))return "WEBGPU_UNAVAILABLE";
   const blocked=message.match(/BLOCKED_DOWNLOAD_URL:\s*([a-z0-9.-]+)/i);
   if(blocked)return `BLOCKED_DOWNLOAD_URL: ${blocked[1].toLowerCase()}`;
   if(name==="QuotaExceededError"||/quota exceeded|storage quota/i.test(message))return "INDEXEDDB_QUOTA_EXCEEDED";

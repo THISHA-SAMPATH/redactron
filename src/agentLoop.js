@@ -49,29 +49,38 @@ function getAgentCandidates(goal,snapshot){
 
 function deterministicPlan(goal,snapshot) {
   const safeGoal=redactText(typeof goal==="string"?goal.slice(0,2000):"").toLowerCase();
-  const search=safeGoal.match(/^\s*(?:search|find)\s+(.+?)\s*$/i);
-  const focus=/\bfocus\b/i.test(safeGoal)&&!/^\s*(?:click|open|play|go to)\b/i.test(safeGoal);
-  const action=search?"fill":focus?"focus":/\b(click|open|play|press|select|go to|navigate to)\b/i.test(safeGoal)?"click":null;
-  if(!action)return{action:"unclear",reason:"No safe action is available."};
-  const playback=/\b(play|resume|listen)\b/i.test(safeGoal);
-  if(action==="click"&&playback){
-    const playButtons=(snapshot?.elements||[]).filter(element=>!element.disabled&&element.rid&&/^r\d{1,8}$/.test(element.rid)&&isCandidateType(element,"click")&&String(element.accessibleName||element.label||"").trim().toLowerCase()==="play");
-    if(playButtons.length===1)return{action:"click",rid:playButtons[0].rid,reason:"Primary media Play control"};
-    if(playButtons.length>1)return{action:"unclear",reason:"No safe action is available."};
+  const noAction={action:"unclear",reason:"No safe action is available."};
+  const controls=(snapshot?.elements||[]).filter(element=>!element.disabled&&/^r\d{1,8}$/.test(element.rid||""));
+  const transport=safeGoal.match(/\b(play|resume|pause|stop|next|skip|previous)\b/);
+  if(transport){
+    const term=transport[1];
+    const wanted=/^(play|resume)$/.test(term)?"play":/^(pause|stop)$/.test(term)?"pause":/^(next|skip)$/.test(term)?"next":"previous";
+    const matches=controls.filter(element=>isCandidateType(element,"click")&&(/^(button|link)$/.test(String(element.role||"").toLowerCase())||String(element.tag||"").toLowerCase()==="button")&&String(element.accessibleName||element.label||"").trim().toLowerCase().startsWith(wanted));
+    if(matches.length){
+      const ranked=matches.map(element=>({element,score:(String(element.accessibleName||"").trim().toLowerCase()===wanted?4:0)+(String(element.role||"").toLowerCase()==="button"?2:0)+(String(element.tag||"").toLowerCase()==="button"?1:0)+(/primary|main|player|transport|playpause|now.playing/i.test(`${element.accessibleName||""} ${element.label||""} ${element.testId||""}`)?10:0)})).sort((a,b)=>b.score-a.score);
+      if(ranked.length===1||ranked[0].score>ranked[1].score)return{action:"click",rid:ranked[0].element.rid,reason:`Local ${wanted} transport control`};
+      return noAction;
+    }
   }
-  const ignored=new Set(["click","open","play","press","go","to","navigate","the","a","an","on","in","please","focus","select","search","find"]);
-  const targetText=search?"search":safeGoal.replace(/^\s*(?:click|open|play|press|go\s+to|navigate\s+to|focus|select)\b/i,"");
-  const keywords=search?["search"]:[...new Set((targetText.match(/[a-z0-9]{2,}/g)||[]).filter(token=>!ignored.has(token)))];
-  if(!keywords.length)return{action:"unclear",reason:"No safe action is available."};
-  const candidates=(snapshot?.elements||[]).filter(element=>!element.disabled&&element.rid&&/^r\d{1,8}$/.test(element.rid)&&isCandidateType(element,action)).map(element=>{
+  const inputIntent=safeGoal.match(/^\s*(?:search|type|find)\s+(.+?)\s*$/i);
+  const focus=/^\s*focus\s+(.+?)\s*$/i.test(safeGoal);
+  const navigation=safeGoal.match(/^\s*(?:click|open|go\s+to|select)\s+(.+?)\s*$/i);
+  const action=inputIntent?"fill":focus?"focus":navigation?"click":null;
+  if(!action)return noAction;
+  const ignored=new Set(["the","a","an","on","in","please"]);
+  const targetText=(inputIntent?.[1]||navigation?.[1]||safeGoal.replace(/^\s*focus\s+/i,"")).trim();
+  const keywords=[...new Set((targetText.match(/[a-z0-9]{2,}/g)||[]).filter(token=>!ignored.has(token)).map(token=>token.length>3&&token.endsWith("s")?token.slice(0,-1):token))];
+  if(!keywords.length&&action!=="fill")return noAction;
+  const candidates=controls.filter(element=>isCandidateType(element,action)).filter(element=>action!=="fill"||String(element.role||"").toLowerCase()==="searchbox"||String(element.type||"").toLowerCase()==="search"||/^(input|textarea)$/.test(String(element.tag||"").toLowerCase())).map(element=>{
     const haystack=`${element.accessibleName||""} ${element.label||""} ${element.text||""} ${element.placeholder||""}`.toLowerCase();
-    const matched=keywords.filter(token=>new RegExp(`(?:^|[^a-z0-9])${escapeRegex(token)}(?:$|[^a-z0-9])`).test(haystack)).length;
-    const searchField=action==="fill"&&(element.role==="searchbox"||element.type==="search"||/\bsearch\b|what do you want to play/i.test(`${element.accessibleName||""} ${element.label||""} ${element.placeholder||""}`));
-    return{element,score:searchField?1:matched/keywords.length,matched:searchField?Math.max(1,matched):matched};
-  }).filter(candidate=>candidate.score>=0.75).sort((a,b)=>b.score-a.score||b.matched-a.matched);
-  if(!candidates.length||(candidates.length>1&&candidates[0].score===candidates[1].score&&candidates[0].matched===candidates[1].matched))return{action:"unclear",reason:"No safe action is available."};
+    const normalized=haystack.replace(/\s+/g," ");
+    const matched=keywords.filter(token=>normalized.includes(token)||new RegExp(`(?:^|[^a-z0-9])${escapeRegex(token)}s?(?:$|[^a-z0-9])`).test(normalized)).length;
+    const searchField=action==="fill"&&(/\bsearch\b|what do you want to play/i.test(`${element.accessibleName||""} ${element.label||""} ${element.placeholder||""}`)||String(element.role||"").toLowerCase()==="searchbox"||String(element.type||"").toLowerCase()==="search");
+    return{element,score:action==="fill"?(searchField?1:0):matched/keywords.length,matched};
+  }).filter(candidate=>candidate.score>=0.5).sort((a,b)=>b.score-a.score||b.matched-a.matched);
+  if(!candidates.length||(candidates.length>1&&candidates[0].score===candidates[1].score&&candidates[0].matched===candidates[1].matched))return noAction;
   const proposal={action,rid:candidates[0].element.rid,reason:"Deterministic local target match"};
-  if(search)proposal.value=search[1].trim().slice(0,500);
+  if(inputIntent)proposal.value=inputIntent[1].trim().slice(0,500);
   return proposal;
 }
 function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),role=String(element.role||"").toLowerCase();if(action==="fill")return tag==="input"||tag==="textarea"||element.contentEditable===true;if(action==="focus")return true;return["a","button","summary"].includes(tag)||["button","link"].includes(role)||Number(element.tabIndex)>=0;}

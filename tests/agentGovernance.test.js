@@ -178,4 +178,35 @@ describe("Phase 4 governance boundary", () => {
     const duplicate=deterministicPlan("play",{elements:[{rid:"r12",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false},{rid:"r13",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false}]});
     expect(duplicate.action).toBe("unclear");
   });
+
+  it("plans natural playback intents with the preferred primary transport RID",()=>{
+    const snapshot={elements:[
+      {rid:"r1",tag:"button",role:"button",accessibleName:"Play",label:"Play",testId:"track-row-play",disabled:false},
+      {rid:"r2",tag:"button",role:"button",accessibleName:"Play",label:"Play",testId:"primary-player-playpause",disabled:false},
+    ]};
+    expect(deterministicPlan("play the song",snapshot)).toMatchObject({action:"click",rid:"r2"});
+    for(const goal of ["resume","play"]){expect(deterministicPlan(goal,{elements:[{rid:"r4",tag:"button",role:"button",accessibleName:"Play this track",disabled:false}]})).toMatchObject({action:"click",rid:"r4"});}
+    expect(deterministicPlan("pause",{elements:[{rid:"r5",tag:"button",role:"button",accessibleName:"Pause",disabled:false}]})).toMatchObject({action:"click",rid:"r5"});
+    expect(deterministicPlan("skip to next",{elements:[{rid:"r6",tag:"button",role:"button",accessibleName:"Next",disabled:false}]})).toMatchObject({action:"click",rid:"r6"});
+    expect(deterministicPlan("previous",{elements:[{rid:"r7",tag:"button",role:"button",accessibleName:"Previous",disabled:false}]})).toMatchObject({action:"click",rid:"r7"});
+  });
+
+  it("matches natural-language navigation plurals and search/type/find inputs",()=>{
+    const card={rid:"r8",tag:"div",role:"link",tabIndex:0,accessibleName:"Liked Songs",text:"",disabled:false};
+    for(const goal of ["click liked song","open liked songs","go to liked song","select liked songs"]){expect(deterministicPlan(goal,{elements:[card]})).toMatchObject({action:"click",rid:"r8"});}
+    const field={rid:"r9",tag:"input",type:"text",role:"searchbox",accessibleName:"Search",placeholder:"Search",disabled:false};
+    for(const goal of ["search ambient jazz","type ambient jazz","find ambient jazz"]){expect(deterministicPlan(goal,{elements:[field]})).toMatchObject({action:"fill",rid:"r9",value:"ambient jazz"});}
+  });
+
+  it("fails closed for unmatched local goals and preserves the WebGPU diagnostic across worker relays",async()=>{
+    expect(deterministicPlan("open confidential billing panel",{elements:[{rid:"r10",tag:"button",role:"button",accessibleName:"Play",disabled:false}]}).action).toBe("unclear");
+    const worker=await source("src/workers/llmWorker.js"),host=await source("src/nerHost.js"),background=await source("src/background.js"),settings=await source("popup-src/components/SettingsPanel.jsx");
+    expect(worker).toContain("navigator.gpu ? await navigator.gpu.requestAdapter() : null");
+    expect(worker).toContain('code: "WEBGPU_UNAVAILABLE"');
+    expect(host).toContain('code: "WEBGPU_UNAVAILABLE"');
+    expect(host).toContain("...event.data");
+    expect(background).toContain("llmCode:llm.code||\"LOCAL_LLM_UNAVAILABLE\"");
+    expect(background).toContain("local.code||\"\"");
+    expect(settings).toContain("WebGPU unavailable on this browser session — Fast Local Planner is active and ready.");
+  });
 });

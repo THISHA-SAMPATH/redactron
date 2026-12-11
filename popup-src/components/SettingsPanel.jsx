@@ -4,6 +4,7 @@ import { ShieldCheck } from "lucide-react";
 
 export default function SettingsPanel({ open, detectionStatus, governance={llmReady:false,audit:{valid:false,count:0}}, modelProgress, modelSetupBusy=false, onDownloadLocalModel, onRefreshGovernance }) {
   const engineStatus = detectionStatus === "ready" ? "Hybrid: Rules + Local ONNX NER" : "Rules Only — ONNX Model Pending";
+  const webGpuUnavailable = governance.llmCode === "WEBGPU_UNAVAILABLE" || modelProgress?.code === "WEBGPU_UNAVAILABLE";
   return (
     <AnimatePresence initial={false}>
       {open && <motion.section className="settings-panel" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ type: "spring", stiffness: 380, damping: 38 }}>
@@ -11,14 +12,14 @@ export default function SettingsPanel({ open, detectionStatus, governance={llmRe
           <span className="field-label">detection engine</span>
           <p className="hint" aria-live="polite">{engineStatus}</p>
           <p className="hint"><ShieldCheck size={14} /> Page scans stay on this device. No cloud providers or API keys are configured.</p>
-          <p className="hint" aria-live="polite">{governance.llmReady ? "Local WebGPU LLM Ready" : "Deterministic Safe Planner"}</p>
+          <p className="hint" aria-live="polite">{webGpuUnavailable ? "WebGPU unavailable on this browser session — Fast Local Planner is active and ready." : governance.llmReady ? "Local WebGPU LLM Ready" : "Deterministic Safe Planner"}</p>
           {!governance.llmReady && <button className="btn btn-ghost" onClick={onDownloadLocalModel} disabled={modelSetupBusy}>
             {modelSetupBusy ? "Downloading local model…" : "Download & Initialize Local WebGPU Model"}
           </button>}
           {!governance.llmReady && <p className="hint">Model files are downloaded from Hugging Face and MLC only after your browser permission, then cached in local IndexedDB. Page data is not part of the download.</p>}
-          {modelProgress && <div className="hint" aria-live="polite">
+          {modelProgress && <div className="hint model-progress" aria-live="polite">
             <span>{modelProgress.text}</span>
-            {modelProgress.code && <code className="model-diagnostic">{modelProgress.code}</code>}
+            {modelProgress.code && <code className="model-diagnostic">Diagnostic: {modelProgress.code}</code>}
             <progress aria-label="Local model download progress" max="1" value={modelProgress.progress||0} />
           </div>}
           <p className="hint" aria-live="polite">Audit receipts: {governance.audit?.count || 0} · chain {governance.audit?.valid ? "intact" : "invalid"}</p>
