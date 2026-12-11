@@ -49,12 +49,28 @@ function getAgentCandidates(goal,snapshot){
 
 function deterministicPlan(goal,snapshot) {
   const safeGoal=redactText(typeof goal==="string"?goal.slice(0,2000):"").toLowerCase();
+  let plannerGoal=safeGoal;
+  let questionPrefix=false;
+  const conversationalLead=/^(how\s+to|how\s+do\s+i|how\s+can\s+i|where\s+is|where\s+are|where\s+can\s+i|where\s+do\s+i|can\s+you|please|i\s+want\s+to|help\s+me)\s+/i;
+  while(conversationalLead.test(plannerGoal)){
+    const match=plannerGoal.match(conversationalLead);
+    if(match[1].toLowerCase()!=="please")questionPrefix=true;
+    plannerGoal=plannerGoal.slice(match[0].length).trim();
+  }
+  let navigationVerb=false;
+  const navigationLead=/^(show\s+me|take\s+me\s+to|bring\s+up|switch\s+to|navigate\s+to|go\s+to|view|show|locate|see|check|access|visit|click|open|select|tap|press)\s+/i;
+  const questionFindLead=/^find\s+/i;
+  while(navigationLead.test(plannerGoal)||(questionPrefix&&questionFindLead.test(plannerGoal))){
+    const match=plannerGoal.match(questionPrefix&&questionFindLead.test(plannerGoal)?questionFindLead:navigationLead);
+    plannerGoal=plannerGoal.slice(match[0].length).trim();
+    navigationVerb=true;
+  }
   const controls=(snapshot?.elements||[]).filter(element=>!element.disabled&&/^r\d{1,8}$/.test(element.rid||""));
   const ignored=new Set(["the","a","an","to","on","in","playlist","song","button","link","card","item","please"]);
   const normalizeWords=value=>[...new Set((redactText(String(value||"")).toLowerCase().match(/[a-z0-9]{2,}/g)||[]).map(token=>token.length>3&&token.endsWith("s")?token.slice(0,-1):token).filter(token=>!ignored.has(token)))];
   const noMatch=(target,scanned)=>({action:"unclear",reason:`No matching control for '${redactText(target||"requested action")}' (scanned ${scanned} controls).`});
   const targetScanned=action=>controls.filter(element=>isCandidateType(element,action)).length;
-  const transport=safeGoal.match(/\b(play|resume|pause|stop|next|skip|previous)\b/);
+  const transport=plannerGoal.match(/\b(play|resume|pause|stop|next|skip|previous)\b/);
   if(transport){
     const term=transport[1];
     const wanted=/^(play|resume)$/.test(term)?"play":/^(pause|stop)$/.test(term)?"pause":/^(next|skip)$/.test(term)?"next":"previous";
@@ -66,12 +82,13 @@ function deterministicPlan(goal,snapshot) {
     }
     return noMatch(wanted,targetScanned("click"));
   }
-  const inputIntent=safeGoal.match(/^\s*(?:search|type|find)\s+(.+?)\s*$/i);
-  const focus=/^\s*focus\s+(.+?)\s*$/i.test(safeGoal);
-  const navigation=safeGoal.match(/^\s*(?:click|open|go\s+to|select)\s+(.+?)\s*$/i);
-  const action=inputIntent?"fill":focus?"focus":navigation?"click":null;
-  if(!action)return noMatch(safeGoal.trim(),controls.length);
-  const targetText=(inputIntent?.[1]||navigation?.[1]||safeGoal.replace(/^\s*focus\s+/i,"")).trim();
+  const inputIntent=plannerGoal.match(/^\s*(?:search|type|find)\s+(.+?)\s*$/i);
+  const focus=/^\s*focus\s+(.+?)\s*$/i.test(plannerGoal);
+  const navigation=plannerGoal.match(/^\s*(?:click|open|go\s+to|select)\s+(.+?)\s*$/i);
+  const implicitNavigation=questionPrefix||navigationVerb;
+  const action=inputIntent?"fill":focus?"focus":navigation||implicitNavigation?"click":null;
+  if(!action)return noMatch(plannerGoal.trim(),controls.length);
+  const targetText=(inputIntent?.[1]||navigation?.[1]||plannerGoal.replace(/^\s*focus\s+/i,"")).trim();
   const keywords=normalizeWords(targetText);
   if(!keywords.length&&action!=="fill")return noMatch(targetText,targetScanned(action));
   const candidates=controls.filter(element=>isCandidateType(element,action)).filter(element=>action!=="fill"||String(element.role||"").toLowerCase()==="searchbox"||String(element.type||"").toLowerCase()==="search"||/^(input|textarea)$/.test(String(element.tag||"").toLowerCase())).map(element=>{

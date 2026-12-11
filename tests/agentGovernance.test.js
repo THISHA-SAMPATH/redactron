@@ -210,6 +210,13 @@ describe("Phase 4 governance boundary", () => {
     expect(deterministicPlan("play a song",{elements:[{rid:"r22",tag:"button",role:"button",accessibleName:"Play",disabled:false}]})).toMatchObject({action:"click",rid:"r22"});
   });
 
+  it("strips exploratory question and action prefixes before matching Spotify targets",()=>{
+    const snapshot={elements:[{rid:"r23",tag:"a",role:"link",accessibleName:"Liked Songs",label:"Liked Songs",disabled:false,position:{w:180,h:44}}]};
+    for(const goal of ["how to view liked songs","where is liked songs","show me liked songs"]){
+      expect(deterministicPlan(goal,snapshot)).toMatchObject({action:"click",rid:"r23"});
+    }
+  });
+
   it("extracts an opacity-zero stretched Spotify link using its visible parent label",async()=>{
     const rect={x:30,y:40,width:220,height:96,right:250,bottom:136,top:40,left:30};
     const parent={tagName:"DIV",nodeType:1,parentElement:null,innerText:"Liked Songs",textContent:"Liked Songs",getAttribute:key=>key==="aria-hidden"?null:null,getBoundingClientRect:()=>rect};
