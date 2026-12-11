@@ -33,13 +33,14 @@ function RedactCounter({ count }) {
   );
 }
 
-export default function ActivityLog({ entries, redactedCount }) {
+export default function ActivityLog({ entries, redactedCount, audit }) {
   return (
     <section className="log-section">
       <div className="log-header">
         <span className="log-header-label">activity</span>
         <RedactCounter count={redactedCount} />
       </div>
+      <p className="hint">Local receipt chain: {audit?.valid ? "intact" : "check required"} ({audit?.count || 0})</p>
 
       <div className="log">
         <AnimatePresence initial={false}>

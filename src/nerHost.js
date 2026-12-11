@@ -1,8 +1,9 @@
 (() => {
   let worker = null;
+  let llmWorker = null;
   const pending = new Set();
   function postResult(message) {
-    chrome.runtime.sendMessage({ type: "NER_RESULT", target: "background", id: message.id, result: message }).catch(() => {});
+    chrome.runtime.sendMessage({ type: message.worker === "llm" ? "LLM_RESULT" : "NER_RESULT", target: "background", ...message }).catch(() => {});
   }
   function ensureWorker() {
     if (worker) return worker;
@@ -18,8 +19,24 @@
       return null;
     }
   }
+  function ensureLlmWorker() {
+    if (llmWorker) return llmWorker;
+    try {
+      llmWorker = new Worker(chrome.runtime.getURL("dist/llmWorker.bundle.js"), { type: "module" });
+      llmWorker.onmessage = event => { pending.delete(event.data?.id); postResult({ ...event.data, worker: "llm" }); };
+      llmWorker.onerror = () => { for (const id of pending) postResult({ id, ready: false, code: "LOCAL_LLM_UNAVAILABLE", worker: "llm" }); pending.clear(); llmWorker?.terminate(); llmWorker = null; };
+      return llmWorker;
+    } catch { return null; }
+  }
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (sender.id !== chrome.runtime.id || message?.target !== "ner-host" || message.type !== "NER_HOST_JOB") return false;
+    if (sender.id !== chrome.runtime.id || message?.target !== "ner-host" || !["NER_HOST_JOB", "LLM_HOST_JOB"].includes(message.type)) return false;
+    if (message.type === "LLM_HOST_JOB") {
+      const current = ensureLlmWorker();
+      if (!current) { postResult({ id: message.id, ready: false, code: "LOCAL_LLM_UNAVAILABLE", worker: "llm" }); sendResponse({ accepted: false }); return false; }
+      pending.add(message.id);
+      current.postMessage({ id: message.id, type: message.operation, prompt: message.prompt, extensionRoot: chrome.runtime.getURL("/") });
+      sendResponse({ accepted: true }); return false;
+    }
     const current = ensureWorker();
     if (!current) { postResult({ id: message.id, status: "fallback_rules_only", code: "WORKER_ASSET_MISSING", spans: {} }); sendResponse({ accepted: false }); return false; }
     pending.add(message.id);

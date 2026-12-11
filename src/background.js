@@ -1,94 +1,52 @@
-import { SYSTEM_PROMPT, buildUserPrompt, parseAgentResponse } from "./agentLoop.js";
+import { SYSTEM_PROMPT, buildUserPrompt, parseAgentResponse, collectSensitiveTokens } from "./agentLoop.js";
+import { createCapability, authorizeCapability, cancelCapability } from "./capabilityBroker.js";
+import { appendReceipt, verifyLedger } from "./auditLedger.js";
 
-const MAX_STEPS=15;
-let agentState={running:false,goal:null,tabId:null,history:[],stepCount:0};
-const migration=chrome.storage.local.remove(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey"]);
-const pendingNer=new Map();
-let offscreenCreation;
-let nerRequestSequence=0;
+const MAX_STEPS=10;
+let agentState={running:false,sessionId:null,capability:null,goal:null,tabId:null,origin:null,history:[],stepCount:0};
+const migration=chrome.storage.local.remove(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey","openaiApiKey","apiKey"]);
+const pending=new Map();let offscreenCreation;let sequence=0;
 
 chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
   if(!msg||typeof msg.type!=="string")return false;
-  if(msg.type==="NER_RESULT"&&msg.target==="background"){
+  if((msg.type==="NER_RESULT"||msg.type==="LLM_RESULT")&&msg.target==="background"){
     if(sender.url!==chrome.runtime.getURL("src/nerHost.html"))return false;
-    const pending=pendingNer.get(msg.id);if(!pending)return false;
-    clearTimeout(pending.timer);pendingNer.delete(msg.id);pending(msg.result);return false;
+    const item=pending.get(msg.id);if(!item)return false;clearTimeout(item.timer);pending.delete(msg.id);item.resolve(msg);return false;
   }
   switch(msg.type){
-    case"START_AGENT": startAgent(msg.goal).catch(()=>log("error","LOCAL_MODEL_NOT_READY"));sendResponse({ok:true});return false;
-    case"STOP_AGENT":agentState.running=false;log("info","STOPPED_BY_USER");sendResponse({ok:true});return false;
+    case"START_AGENT":startAgent(msg.goal).catch(()=>log("error","LOCAL_LLM_UNAVAILABLE"));sendResponse({ok:true});return false;
+    case"STOP_AGENT":stopAgent();sendResponse({ok:true});return false;
     case"SCAN_PAGE":relayScan().then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
+    case"SCAN_EXPOSURE":scanExposure().then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
+    case"SCRUB_EXPOSURE":scrubExposure(msg.ids).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"GET_DETECTION_STATUS":requestNer("STATUS").then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED"}));return true;
-    case"NER_DETECT":
-      if(!Array.isArray(msg.texts)||msg.texts.length>1200||msg.texts.some(x=>!x||typeof x.key!=="string"||typeof x.text!=="string"||x.text.length>2000)){sendResponse({status:"fallback_rules_only",code:"INVALID_WORKER_REQUEST",spans:{}});return false;}
-      requestNer("DETECT",msg.texts).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}}));return true;
+    case"GET_GOVERNANCE_STATUS":Promise.all([requestLlm("STATUS"),verifyLedger(chrome.storage.local)]).then(([llm,audit])=>sendResponse({llmReady:!!llm.ready,llmCode:llm.code||"LOCAL_LLM_UNAVAILABLE",audit}));return true;
+    case"NER_DETECT":if(!Array.isArray(msg.texts)||msg.texts.length>1200||msg.texts.some(x=>!x||typeof x.key!=="string"||typeof x.text!=="string"||x.text.length>2000)){sendResponse({status:"fallback_rules_only",code:"INVALID_WORKER_REQUEST",spans:{}});return false;}requestNer("DETECT",msg.texts).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}}));return true;
     default:return false;
   }
 });
 
-async function activeTab(){const [tab]=await chrome.tabs.query({active:true,currentWindow:true});return tab;}
-async function inject(tabId){
-  await chrome.scripting.executeScript({target:{tabId},files:["src/redaction.js","src/pageStateExtractor.js","src/actionGrounder.js","src/content.js"]});
-  await chrome.scripting.insertCSS({target:{tabId},files:["src/overlay.css"]});
-}
-async function relayScan(){
-  await migration;const tab=await activeTab();if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};
-  try{await inject(tab.id);const result=await chrome.tabs.sendMessage(tab.id,{type:"SCAN_PAGE"});if(!result?.snapshot)return{ok:false,code:result?.code||"PAGE_UNAVAILABLE"};return{ok:true,...result};}
-  catch{return{ok:false,code:"PAGE_UNAVAILABLE"};}
-}
-async function ensureNerHost(){
-  const path="src/nerHost.html",url=chrome.runtime.getURL(path);
-  const exists=async()=>{
-    if(chrome.runtime.getContexts){const contexts=await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]});return contexts.length>0;}
-    const clients=await self.clients.matchAll();return clients.some(client=>client.url===url);
-  };
-  if(await exists())return;
-  if(!offscreenCreation){offscreenCreation=chrome.offscreen.createDocument({url:path,reasons:["WORKERS"],justification:"Run packaged ONNX token classification in a local Web Worker without blocking page scanning."}).finally(()=>{offscreenCreation=null;});}
-  await offscreenCreation;
-}
-async function requestNer(operation,payload){
-  try{await ensureNerHost();}catch{return{status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}};}
-  const id=`ner-${Date.now()}-${++nerRequestSequence}`;
-  return new Promise(resolve=>{
-    const timer=setTimeout(()=>{pendingNer.delete(id);resolve({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}});},30000);
-    pendingNer.set(id,result=>resolve(result||{status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}}));
-    chrome.runtime.sendMessage({type:"NER_HOST_JOB",target:"ner-host",id,operation,payload}).catch(()=>{clearTimeout(timer);pendingNer.delete(id);resolve({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}});});
-  });
-}
-async function localModelReady(){return false;}
-async function startAgent(goal){
-  await migration;
-  if(!await localModelReady()){log("error","LOCAL_MODEL_NOT_READY");return;}
-  const tab=await activeTab();if(!tab?.id){log("error","PAGE_UNAVAILABLE");return;}
-  try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}
-  agentState={running:true,goal:String(goal||""),tabId:tab.id,history:[],stepCount:0};
-  while(agentState.running&&agentState.stepCount<MAX_STEPS){
-    agentState.stepCount++;
-    try{
-      const resp=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});
-      if(!resp?.snapshot){log("error","PAGE_UNAVAILABLE");break;}
-      log("redaction","REDACTION_COMPLETE",Number(resp.hitCount)||0,resp.hitsByType||{});
-      // Inference is deliberately unavailable until a vetted local runtime is configured.
-      const action=await runLocalInference({goal:agentState.goal,snapshot:resp.snapshot,history:agentState.history});
+async function activeTab(){const[t]=await chrome.tabs.query({active:true,currentWindow:true});return t;}
+async function inject(tabId){await chrome.scripting.executeScript({target:{tabId},files:["src/redaction.js","src/tokenVault.js","src/exposureScanner.js","src/pageStateExtractor.js","src/actionGrounder.js","src/content.js"]});await chrome.scripting.insertCSS({target:{tabId},files:["src/overlay.css"]});}
+async function relayScan(){await migration;const tab=await activeTab();if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};try{await inject(tab.id);const result=await chrome.tabs.sendMessage(tab.id,{type:"SCAN_PAGE"});if(!result?.snapshot)return{ok:false,code:result?.code||"PAGE_UNAVAILABLE"};await record(tab,"scan","",result.hitsByType);return{ok:true,...result};}catch{return{ok:false,code:"PAGE_UNAVAILABLE"};}}
+async function ensureHost(){const path="src/nerHost.html",url=chrome.runtime.getURL(path);const contexts=chrome.runtime.getContexts?await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]}):[];if(contexts.length)return;if(!offscreenCreation)offscreenCreation=chrome.offscreen.createDocument({url:path,reasons:["WORKERS"],justification:"Run packaged local inference workers in an extension offscreen document."}).finally(()=>offscreenCreation=null);await offscreenCreation;}
+async function workerRequest(type,operation,payload){try{await ensureHost();}catch{return{ready:false,code:"LOCAL_LLM_UNAVAILABLE",status:"fallback_rules_only",spans:{}};}const id=`worker-${Date.now()}-${++sequence}`;return new Promise(resolve=>{const timer=setTimeout(()=>{pending.delete(id);resolve({ready:false,code:type==="LLM_HOST_JOB"?"LOCAL_LLM_UNAVAILABLE":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}});},30000);pending.set(id,{resolve,timer});const message=type==="LLM_HOST_JOB"?{type,target:"ner-host",id,operation,prompt:payload}:{type,target:"ner-host",id,operation,payload};chrome.runtime.sendMessage(message).catch(()=>{clearTimeout(timer);pending.delete(id);resolve({ready:false,code:"LOCAL_LLM_UNAVAILABLE",status:"fallback_rules_only",spans:{}});});});}
+const requestNer=(operation,payload)=>workerRequest("NER_HOST_JOB",operation,payload);
+const requestLlm=(operation,prompt)=>workerRequest("LLM_HOST_JOB",operation,prompt);
+
+async function startAgent(goal){await migration;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");return;}const tab=await activeTab();if(!tab?.id||!tab.url){log("error","PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{log("error","PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}const sessionId=crypto.randomUUID();const capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0};await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal)});
+  while(agentState.running&&agentState.stepCount<MAX_STEPS){try{const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}const response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});const local=await requestLlm("STATUS");let action;
+      if(local.ready){const prompt=JSON.stringify({system:SYSTEM_PROMPT,user:buildUserPrompt({goal,snapshot:response.snapshot,history:agentState.history})});const result=await requestLlm("INFER",prompt);if(result.ready)action=parseAgentResponse(result.content);else action=deterministicPlan(goal,response.snapshot);}
+      else{log("warn","LOCAL_LLM_UNAVAILABLE");action=deterministicPlan(goal,response.snapshot);}
       if(["done","unclear"].includes(action.action)){log("info",action.action==="done"?"TASK_COMPLETE":"NO_SAFE_ACTION");break;}
-      const result=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",action});
-      if(!result?.ok){log("error","TARGET_REJECTED");break;}
-      if(!result.executed)break;
-      agentState.history.push({action:action.action,rid:action.rid});
-    }catch{log("error","LOCAL_INFERENCE_FAILED");break;}
-  }
-  agentState.running=false;
+      if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:action.action})){log("error","CAPABILITY_REJECTED");break;}
+      const result=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",action,sessionId});if(!result?.ok){log("error","TARGET_REJECTED");break;}if(!result.executed)break;agentState.history.push({action:action.action,rid:action.rid});await record(tab,"action",action.action,response.hitsByType);
+    }catch{log("error","LOCAL_LLM_UNAVAILABLE");break;}agentState.stepCount++;}
+  const finished=agentState;agentState.running=false;cancelCapability(finished.capability);try{await chrome.tabs.sendMessage(finished.tabId,{type:"END_SESSION",sessionId:finished.sessionId});}catch{};
 }
-async function runLocalInference(input){
-  if(!await localModelReady())throw new Error("LOCAL_MODEL_NOT_READY");
-  const prompt=buildUserPrompt(input);
-  // No inference backend is bundled in this phase. This guard is intentionally fail-closed.
-  void SYSTEM_PROMPT;void prompt;
-  throw new Error("LOCAL_MODEL_NOT_READY");
-}
-function log(type,code,count,detail){
-  const entry={type,code,ts:Date.now()};
-  if(Number.isFinite(count))entry.count=count;
-  if(detail&&typeof detail==="object")entry.detail=Object.fromEntries(Object.entries(detail).filter(([k,v])=>/^[A-Z_]+$/.test(k)&&Number.isFinite(v)));
-  chrome.runtime.sendMessage({type:"LOG",entry}).catch(()=>{});
-}
+function deterministicPlan(goal,snapshot){const terms=goal.toLowerCase().match(/[a-z0-9]{3,}/g)||[];const candidates=(snapshot.elements||[]).filter(e=>!e.disabled&&terms.some(term=>`${e.label||""} ${e.text||""}`.toLowerCase().includes(term)));if(candidates.length!==1)return{action:"unclear",reason:"No unique safe target"};const target=candidates[0];if(/\b(open|click|press|select|continue|submit)\b/i.test(goal))return{action:"click",rid:target.rid,reason:"Deterministic local target match"};if(/\bfocus\b/i.test(goal))return{action:"focus",rid:target.rid,reason:"Deterministic local target match"};return{action:"unclear",reason:"Local model unavailable; no safe deterministic plan"};}
+function stopAgent(){agentState.running=false;cancelCapability(agentState.capability);if(agentState.tabId)chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId}).catch(()=>{});log("info","STOPPED_BY_USER");}
+async function scanExposure(){const tab=await activeTab();if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCAN_EXPOSURE"});}
+async function scrubExposure(ids){const tab=await activeTab();if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCRUB_EXPOSURE",ids});}
+async function record(tab,eventType,actionType,entityCounts){try{await appendReceipt(chrome.storage.local,{origin:new URL(tab.url).origin,eventType,actionType,entityCounts});}catch{log("warn","AUDIT_WRITE_FAILED");}}
+function log(type,code,count,detail){const entry={type,code,ts:Date.now()};if(Number.isFinite(count))entry.count=count;if(detail&&typeof detail==="object")entry.detail=Object.fromEntries(Object.entries(detail).filter(([k,v])=>/^[A-Z_]+$/.test(k)&&Number.isFinite(v)));chrome.runtime.sendMessage({type:"LOG",entry}).catch(()=>{});}

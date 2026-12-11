@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Play, Square, ScanEye, Loader2 } from "lucide-react";
 import DoodleArrow from "./DoodleArrow.jsx";
 
-export default function GoalPanel({ goal, setGoal, running, onStart, onStop, onScan, scanning }) {
+export default function GoalPanel({ goal, setGoal, running, onStart, onStop, onScan, scanning, onScanExposure, onScrubExposure, exposureFindings=[] }) {
   const showDoodle = !goal.trim() && !running;
 
   return (
@@ -70,6 +70,10 @@ export default function GoalPanel({ goal, setGoal, running, onStart, onStop, onS
           scan page for sensitive data (no llm call)
         </span>
       </motion.button>
+      <div className="btn-row">
+        <button className="btn btn-ghost" onClick={onScanExposure}>scan local/session storage ({exposureFindings.length})</button>
+        {exposureFindings.length>0 && <button className="btn btn-secondary" onClick={onScrubExposure}>scrub exposed keys</button>}
+      </div>
     </section>
   );
 }

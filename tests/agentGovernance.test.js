@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from "vitest";
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
+import { createCapability, authorizeCapability, cancelCapability } from "../src/capabilityBroker.js";
+import { appendReceipt, verifyLedger } from "../src/auditLedger.js";
+import { createLocalOnlyFetch, installLocalXhrGuard, blockNetworkChannels } from "../src/localNetworkGuard.js";
+import { buildUserPrompt, collectSensitiveTokens } from "../src/agentLoop.js";
+
+const root = new URL("../", import.meta.url);
+const source = path => readFile(new URL(path, root), "utf8");
+
+describe("Phase 4 governance boundary", () => {
+  it("binds capabilities to origin, session, action, step limit, expiry and cancellation", () => {
+    const capability = createCapability({sessionId:"s1",allowedOrigin:"https://example.test",maxSteps:10,now:100,ttlMs:50});
+    expect(authorizeCapability(capability,{sessionId:"s1",origin:"https://evil.test",action:"click",now:101})).toBe(false);
+    expect(authorizeCapability(capability,{sessionId:"s1",origin:"https://example.test",action:"delete",now:101})).toBe(false);
+    expect(authorizeCapability(capability,{sessionId:"s1",origin:"https://example.test",action:"click",now:101})).toBe(true);
+    expect(authorizeCapability(capability,{sessionId:"s1",origin:"https://example.test",action:"click",now:151})).toBe(false);
+    cancelCapability(capability);
+    expect(authorizeCapability(capability,{sessionId:"s1",origin:"https://example.test",action:"click",now:102})).toBe(false);
+  });
+
+  it("hydrates redaction tokens only through the session vault and wipes on stop", async () => {
+    const window={Redactron:{}};
+    runInNewContext(await source("src/tokenVault.js"),{window,Map});
+    const vault=window.Redactron.createTokenVault();
+    vault.remember([{token:"[EMAIL_1]",original:"person@example.test"}]);
+    expect(vault.hydrate("Send to [EMAIL_1]")).toBe("Send to person@example.test");
+    vault.wipe();
+    expect(vault.hydrate("Send to [EMAIL_1]")).toBe("Send to [EMAIL_1]");
+  });
+
+  it("redacts goal PII in the model payload and supplies its placeholder mapping only to the session vault", () => {
+    const goal="Fill email with person@example.test";
+    const payload=buildUserPrompt({goal,snapshot:{elements:[]}});
+    const tokens=collectSensitiveTokens(goal);
+    expect(payload).not.toContain("person@example.test");
+    expect(payload).toContain("[GOAL_EMAIL_1]");
+    expect(tokens).toEqual([{token:"[GOAL_EMAIL_1]",original:"person@example.test"}]);
+  });
+
+  it("reports only entity counts and removes selected exposed local/session storage keys", async () => {
+    const data=new Map([["account","person@example.test"],["safe","hello"]]);
+    const store={get length(){return data.size;},key:i=>[...data.keys()][i]??null,getItem:key=>data.get(key)??null,removeItem:key=>data.delete(key)};
+    const window={Redactron:{}};
+    runInNewContext(await source("src/exposureScanner.js"),{window});
+    const redactor=text=>({hits:text.includes("@")?[{type:"EMAIL"}]:[]});
+    const findings=window.Redactron.findExposedStorage({localStorage:store},redactor);
+    expect(findings).toEqual([{id:"localStorage:0",area:"localStorage",key:"account",entityCounts:{EMAIL:1}}]);
+    expect(JSON.stringify(findings)).not.toContain("person@example.test");
+    const selected=findings.map(({area,key})=>({area,key}));
+    expect(window.Redactron.scrubExposedStorage({localStorage:store},selected)).toBe(1);
+    expect(data.has("account")).toBe(false);
+  });
+
+  it("hash-chains privacy-safe receipts and detects mutation", async () => {
+    const data={};const storage={get:async key=>({[key]:data[key]}),set:async value=>Object.assign(data,value)};
+    await appendReceipt(storage,{timestamp:1,origin:"https://example.test",eventType:"scan",entityCounts:{EMAIL:2}});
+    await appendReceipt(storage,{timestamp:2,origin:"https://example.test",eventType:"action",actionType:"click",entityCounts:{EMAIL:2}});
+    expect(await verifyLedger(storage)).toEqual({valid:true,count:2});
+    data.redactronAuditLedger[0].origin="https://tampered.test";
+    expect(await verifyLedger(storage)).toEqual({valid:false,count:2});
+    expect(JSON.stringify(data)).not.toContain("person@example.test");
+  });
+
+  it("keeps local inference egress constrained and uses only a non-mutating local fallback", async () => {
+    const worker=await source("src/workers/llmWorker.js");
+    expect(worker).toContain("createLocalOnlyFetch");
+    expect(await source("src/localNetworkGuard.js")).toContain("url.origin !== allowedOrigin");
+    expect(worker).toContain("LOCAL_LLM_UNAVAILABLE");
+    expect(worker).toContain('config.status !== "ready"');
+    const background=await source("src/background.js");
+    expect(background).not.toMatch(/\bfetch\s*\(/);
+    expect(background).toContain("deterministicPlan(goal,response.snapshot)");
+    expect(background).toContain("authorizeCapability");
+    expect(background).toContain("END_SESSION");
+    const network=vi.fn(async()=>({ok:true}));
+    const localFetch=createLocalOnlyFetch(network,"https://extension.test");
+    await expect(localFetch("https://example.com/model.bin")).rejects.toThrow("NETWORK_BLOCKED");
+    await expect(localFetch("models/weights.bin")).resolves.toEqual({ok:true});
+    expect(network).toHaveBeenCalledTimes(1);
+    class MockXhr { open(method,url){this.url=url;} }
+    installLocalXhrGuard(MockXhr,"https://extension.test");
+    expect(()=>new MockXhr().open("GET","https://example.com/collect")).toThrow("NETWORK_BLOCKED");
+    const xhr=new MockXhr();xhr.open("GET","models/weights.bin");expect(xhr.url).toBe("https://extension.test/models/weights.bin");
+    class MockSocket {}
+    const scope={WebSocket:MockSocket};blockNetworkChannels(scope,["WebSocket"]);
+    expect(()=>new scope.WebSocket()).toThrow("NETWORK_BLOCKED");
+  });
+
+  it("keeps action confirmation consequence-aware and blocks stale action targets", async () => {
+    const grounder=await source("src/actionGrounder.js");
+    expect(grounder).toContain('risk:crossOrigin||highRisk?"HIGH":form||anchor?"MEDIUM":"LOW"');
+    expect(grounder).toContain("formMethod");
+    expect(grounder).toContain("visibleConnected(node)");
+    expect(grounder).not.toContain("fuzzyResolve");
+  });
+});

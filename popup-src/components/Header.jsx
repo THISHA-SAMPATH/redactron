@@ -2,7 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Settings } from "lucide-react";
 
-export default function Header({ settingsOpen, onToggleSettings, running, detectionStatus }) {
+export default function Header({ settingsOpen, onToggleSettings, running, detectionStatus, llmReady }) {
   const engineStatus = detectionStatus === "ready" ? "Hybrid: Rules + Local ONNX NER" : "Rules Only — ONNX Model Pending";
   return (
     <header className="app-header">
@@ -24,6 +24,7 @@ export default function Header({ settingsOpen, onToggleSettings, running, detect
           </div>
           <span className="brand-sub">on-device redaction · any website</span>
           <span className="brand-sub" aria-live="polite">{engineStatus}</span>
+          <span className="brand-sub" aria-live="polite">{llmReady ? "Local WebGPU LLM ready" : "Local LLM unavailable · safe planner"}</span>
         </div>
       </div>
 

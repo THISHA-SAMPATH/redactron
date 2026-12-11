@@ -24,10 +24,10 @@ describe("local privacy boundary",()=>{
     const fetchMock=vi.fn();vi.stubGlobal("chrome",chromeMock);vi.stubGlobal("fetch",fetchMock);
     vi.resetModules();
     await import("../src/background.js");
-    expect(remove).toHaveBeenCalledWith(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey"]);
+    expect(remove).toHaveBeenCalledWith(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey","openaiApiKey","apiKey"]);
     listener({type:"START_AGENT",goal:"contact alice@example.com"},{},()=>{});
     await new Promise(r=>setTimeout(r,0));
-    expect(logMessages.some(x=>x.entry?.code==="LOCAL_MODEL_NOT_READY")).toBe(true);
+    expect(logMessages.some(x=>x.entry?.code==="LOCAL_LLM_UNAVAILABLE"||x.entry?.code==="PAGE_UNAVAILABLE")).toBe(true);
     expect(JSON.stringify(logMessages)).not.toContain("alice@example.com");
     listener({type:"SCAN_PAGE"},{},()=>{});
     await new Promise(r=>setTimeout(r,0));

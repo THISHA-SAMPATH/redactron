@@ -16,12 +16,18 @@ export default function App() {
   const [entries, setEntries] = useState([]);
   const [redactedCount, setRedactedCount] = useState(0);
   const [detectionStatus, setDetectionStatus] = useState("fallback_rules_only");
+  const [governance, setGovernance] = useState({llmReady:false,audit:{valid:true,count:0}});
+  const [exposureFindings, setExposureFindings] = useState([]);
 
   useEffect(() => {
     chrome.runtime.sendMessage({ type: "GET_DETECTION_STATUS" })
       .then((result) => setDetectionStatus(result?.status === "ready" ? "ready" : "fallback_rules_only"))
       .catch(() => setDetectionStatus("fallback_rules_only"));
   }, []);
+  const refreshGovernance = useCallback(async () => {
+    try { setGovernance(await chrome.runtime.sendMessage({ type: "GET_GOVERNANCE_STATUS" })); } catch { setGovernance({llmReady:false,audit:{valid:false,count:0}}); }
+  }, []);
+  useEffect(() => { refreshGovernance(); }, [refreshGovernance]);
 
   // Live log stream from background.js
   useEffect(() => {
@@ -87,11 +93,20 @@ export default function App() {
       addLocalEntry({ type: "success", text: "No sensitive data detected on this page." });
     }
   };
+  const scanExposure = async () => {
+    const result = await chrome.runtime.sendMessage({type:"SCAN_EXPOSURE"});
+    if (result?.ok) { setExposureFindings(result.findings || []); addLocalEntry({type:"info",text:`Found ${result.count} storage entries containing sensitive data.`}); }
+    else addLocalEntry({type:"error",text:"Could not scan page storage."});
+  };
+  const scrubExposure = async () => {
+    const result = await chrome.runtime.sendMessage({type:"SCRUB_EXPOSURE",ids:exposureFindings.map(x=>x.id)});
+    if (result?.ok) { setExposureFindings([]); addLocalEntry({type:"success",text:`Removed ${result.removed} exposed storage entries.`}); }
+  };
 
   return (
     <motion.div className="app" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
-      <Header settingsOpen={settingsOpen} onToggleSettings={() => setSettingsOpen((o) => !o)} running={running} detectionStatus={detectionStatus} />
-      <SettingsPanel open={settingsOpen} detectionStatus={detectionStatus} />
+      <Header settingsOpen={settingsOpen} onToggleSettings={() => setSettingsOpen((o) => !o)} running={running} detectionStatus={detectionStatus} llmReady={governance.llmReady} />
+      <SettingsPanel open={settingsOpen} detectionStatus={detectionStatus} governance={governance} onRefreshGovernance={refreshGovernance} />
       <GoalPanel
         goal={goal}
         setGoal={setGoal}
@@ -100,8 +115,11 @@ export default function App() {
         onStop={stopAgent}
         onScan={scanPage}
         scanning={scanning}
+        onScanExposure={scanExposure}
+        onScrubExposure={scrubExposure}
+        exposureFindings={exposureFindings}
       />
-      <ActivityLog entries={entries} redactedCount={redactedCount} />
+      <ActivityLog entries={entries} redactedCount={redactedCount} audit={governance.audit} />
     </motion.div>
   );
 }

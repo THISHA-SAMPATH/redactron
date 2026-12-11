@@ -11,6 +11,9 @@
   if (window.__redactronContentLoaded) return;
   window.__redactronContentLoaded = true;
   let lastRedactedElements = [];
+  const vault = window.Redactron.createTokenVault();
+  let activeSession = null;
+  const exposureEntries = new Map();
 
   async function buildRedactedSnapshot() {
     const raw = window.Redactron.extractSnapshot({ maxElements: 250 });
@@ -27,6 +30,7 @@
       try { ner = await chrome.runtime.sendMessage({ type: "NER_DETECT", texts }); } catch { /* deterministic rules continue locally */ }
     }
     const { snapshot, hits, verified } = window.Redactron.redactSnapshot(raw, ner?.status === "ready" ? ner.spans : {});
+    if (activeSession) vault.remember(hits);
     lastRedactedElements = snapshot.elements;
     return { snapshot, hits, verified, nerStatus: ner?.status === "ready" ? "ready" : "fallback_rules_only", nerCode: ner?.code || "MODEL_NOT_INSTALLED" };
   }
@@ -49,7 +53,7 @@
 
       case "PROPOSE_ACTION": {
         window.Redactron
-          .proposeAction(msg.action, lastRedactedElements)
+          .proposeAction(msg.action, lastRedactedElements, value => vault.hydrate(value))
           .then((result) => sendResponse(result));
         return true; // async response
       }
@@ -58,6 +62,20 @@
         window.Redactron.clearHighlight();
         sendResponse({ ok: true });
         return false;
+      }
+
+      case "BEGIN_SESSION": activeSession = msg.sessionId; vault.wipe(); vault.remember(Array.isArray(msg.tokens)?msg.tokens:[]); sendResponse({ok:true}); return false;
+      case "END_SESSION": if (!msg.sessionId || activeSession === msg.sessionId) { activeSession = null; vault.wipe(); } sendResponse({ok:true}); return false;
+      case "SCAN_EXPOSURE": {
+        try { const findings = window.Redactron.findExposedStorage(window, text => window.Redactron.redactText(text));
+          exposureEntries.clear(); findings.forEach(f => exposureEntries.set(f.id,{area:f.area,key:f.key}));
+          sendResponse({ok:true,findings:findings.map(({id,area,entityCounts})=>({id,area,entityCounts})),count:findings.length});
+        } catch { sendResponse({ok:false,code:"EXPOSURE_SCAN_FAILED"}); } return false;
+      }
+      case "SCRUB_EXPOSURE": {
+        try { const entries = (Array.isArray(msg.ids)?msg.ids:[]).map(id=>exposureEntries.get(id)).filter(Boolean);
+          const removed = window.Redactron.scrubExposedStorage(window,entries); exposureEntries.clear(); sendResponse({ok:true,removed});
+        } catch { exposureEntries.clear(); sendResponse({ok:false,code:"EXPOSURE_SCRUB_FAILED"}); } return false;
       }
 
       default:
@@ -70,4 +88,5 @@
     for (const h of hits) out[h.type] = (out[h.type] || 0) + 1;
     return out;
   }
+  addEventListener("pagehide", () => { vault.wipe(); activeSession = null; exposureEntries.clear(); });
 })();

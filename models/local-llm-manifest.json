@@ -1,0 +1,10 @@
+{
+  "runtime": "webllm",
+  "modelId": "redactron-local-model",
+  "modelVersion": "1.0.0",
+  "status": "uninstalled",
+  "modelUrl": "models/llm/",
+  "modelLibUrl": "models/llm/model.wasm",
+  "requiresWebGPU": true,
+  "allowedActions": ["click", "fill", "focus", "done", "unclear"]
+}
