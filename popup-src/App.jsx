@@ -95,7 +95,7 @@ export default function App() {
         NO_SAFE_ACTION: "No safe action is available.",
         REDACTION_COMPLETE: `Redacted ${Number(entry.count) || 0} sensitive value(s).`,
       };
-      const safeEntry = { type: entry.type, code: entry.code, detail: entry.detail, text: entry.reason || messages[entry.code] || "Local event.", id: nextId() };
+      const safeEntry = { type: entry.type, code: entry.code, detail: entry.detail, candidates:entry.candidates,sessionId:entry.sessionId,text: entry.reason || messages[entry.code] || "Local event.", id: nextId() };
       setEntries((prev) => [safeEntry, ...prev]);
       if (["success", "warn", "error", "info"].includes(entry.type)) setRunning(false);
     };
@@ -119,6 +119,7 @@ export default function App() {
     await chrome.runtime.sendMessage({ type: "STOP_AGENT" });
     setRunning(false);
   };
+  const chooseCandidate = useCallback(async(sessionId,rid)=>{try{const result=await chrome.runtime.sendMessage({type:"AGENT_CANDIDATE_SELECTED",sessionId,rid});if(!result?.ok)addLocalEntry({type:"error",text:"That candidate is no longer available; no action was taken."});}catch{addLocalEntry({type:"error",text:"Could not confirm that candidate; no action was taken."});}},[addLocalEntry]);
 
   const scanPage = async () => {
     setScanning(true);
@@ -166,7 +167,7 @@ export default function App() {
         onScrubExposure={scrubExposure}
         exposureFindings={exposureFindings}
       />
-      <ActivityLog entries={entries} redactedCount={redactedCount} audit={governance.audit} />
+      <ActivityLog entries={entries} redactedCount={redactedCount} audit={governance.audit} onChooseCandidate={chooseCandidate} />
     </motion.div>
   );
 }

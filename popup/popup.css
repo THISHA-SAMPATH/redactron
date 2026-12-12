@@ -561,6 +561,8 @@ body {
 
 .log-icon { flex-shrink: 0; margin-top: 1.5px; color: var(--ink-soft); }
 .log-text { flex: 1; color: var(--ink); }
+.activity-candidate { border: 1px solid var(--hairline-strong); border-radius: 4px; padding: 4px 7px; background: var(--paper-light); color: var(--ink); font: inherit; cursor: pointer; }
+.activity-candidate:hover { background: var(--gold-soft); }
 
 .log-entry-info { border-left-color: var(--ink-faint); }
 .log-entry-step { border-left-color: var(--gold); }

@@ -9,7 +9,12 @@ const { resolve } = require("node:path");
   const semanticDestination = resolve(destination, "semantic");
   await mkdir(destination, { recursive: true });
   await mkdir(semanticDestination, { recursive: true });
-  for (const file of ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs"]) {
+  for (const file of [
+    "ort-wasm-simd-threaded.wasm",
+    "ort-wasm-simd-threaded.mjs",
+    "ort-wasm-simd-threaded.jsep.wasm",
+    "ort-wasm-simd-threaded.jsep.mjs",
+  ]) {
     await copyFile(resolve(source, file), resolve(destination, file));
     await copyFile(resolve(semanticSource, file), resolve(semanticDestination, file));
   }

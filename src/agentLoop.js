@@ -36,21 +36,31 @@ function getAgentCandidates(goal,snapshot){
   return(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)).slice(0,250).map(el=>({rid:el.rid,role:String(el.role||"generic").slice(0,24),tag:String(el.tag||"").slice(0,16),descriptor:redactText(String(el.semanticDescriptor||`${el.role||el.tag||"control"}: ${el.accessibleName||el.label||el.text||el.placeholder||""}`).slice(0,500))}));
 }
 
-function deterministicPlan(goal,snapshot) {
+function deterministicPlan(goal,snapshot,sequence={}) {
   const modality=inferModality(goal),action=modality.action;
   const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action));
   const candidates=getAgentCandidates(goal,{elements:controls});
   const scores=scoreDescriptors(redactText(String(goal||"").slice(0,1200)),candidates.map(item=>item.descriptor));
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):scores[index],name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):scores[index])+milestoneBoost(goal,snapshot,controls[index],sequence),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   const top=ranked[0],same=ranked.filter(row=>row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase());
-  if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"unclear",reason:"Multiple controls are similarly relevant; no action was proposed."};
+  if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"disambiguate",candidates:ranked.filter(row=>top.score-row.score<0.025).slice(0,3).map(row=>candidateChoice(row.element,action,modality.value)),reason:"Choose the control that best matches your goal."};
   let winner=top;
   if(same.length>1){winner=[...same].sort((a,b)=>Number(b.element.inMain)-Number(a.element.inMain)||b.area-a.area||a.element.rid.localeCompare(b.element.rid))[0];}
   return{action,rid:winner.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),reason:`Matched '${redactText(winner.name||"control").slice(0,80)}'`};
 }
-function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),role=String(element.role||"").toLowerCase();if(action==="fill")return tag==="input"||tag==="textarea"||element.contentEditable===true||["searchbox","textbox","combobox"].includes(role);if(action==="focus")return true;return["a","button","summary"].includes(tag)||["button","link","menuitem","tab"].includes(role)||Number(element.tabIndex)>=0;}
+function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),type=String(element.type||"").toLowerCase();if(action==="fill")return((tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type))&&!element.disabled&&!element.readOnly)||element.contentEditable===true;if(action==="focus")return true;const role=String(element.role||"").toLowerCase();return["a","button","summary"].includes(tag)||["button","link","menuitem","tab"].includes(role)||Number(element.tabIndex)>=0;}
+function candidateChoice(element,action,value){return{rid:element.rid,action,...(value!==undefined?{value}:{}),label:redactText(String(element.accessibleName||element.label||element.text||element.placeholder||"control")).slice(0,100)};}
+function milestoneBoost(goal,snapshot,element,sequence){
+  if(!/\b(create|set\s+up|configure|build|launch)\b/i.test(goal||""))return 0;
+  const role=String(element.role||"").toLowerCase(),tag=String(element.tag||"").toLowerCase(),label=String(element.accessibleName||element.label||element.text||"");
+  const path=String(sequence.pathname||snapshot?.url||"");
+  const dashboard=/\/$|dashboard|console|home/i.test(path)||/dashboard|console|home/i.test(snapshot?.title||"");
+  if(!(sequence.completedSteps||[]).length&&dashboard&&(role==="link"||tag==="a"))return 0.22;
+  if((sequence.completedSteps||[]).length&&["button","menuitem"].includes(role)&&/\b(create|launch|submit|continue|next)\b/i.test(label))return 0.12;
+  return 0;
+}
 function escapeRegex(value){return value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}
 
 function parseAgentResponse(text) {
@@ -79,16 +89,46 @@ function validateAgentProposal(text,snapshot,goal="") {
   return proposal;
 }
 
-function proposalFromScores(goal,snapshot,scores){
+function validateDisambiguation(proposal,snapshot,goal=""){
+  if(proposal?.action!=="disambiguate"||!Array.isArray(proposal.candidates)||proposal.candidates.length<2||proposal.candidates.length>3)return{action:"unclear",reason:"Invalid candidate choice."};
+  const eligible=new Map(getAgentCandidates(goal,snapshot).map(candidate=>[candidate.rid,candidate])),seen=new Set(),candidates=[];
+  for(const candidate of proposal.candidates){
+    if(!candidate||Object.keys(candidate).some(key=>!new Set(["rid","action","value","label"]).has(key))||!/^r\d{1,8}$/.test(candidate.rid||"")||seen.has(candidate.rid)||!["click","fill","focus"].includes(candidate.action))return{action:"unclear",reason:"Invalid candidate choice."};
+    const element=(snapshot?.elements||[]).find(item=>item.rid===candidate.rid),expected=eligible.get(candidate.rid);
+    if(!element||!expected||element.disabled||!isCandidateType(element,candidate.action)||typeof candidate.label!=="string"||!candidate.label.trim()||candidate.label!==String(element.accessibleName||element.label||element.text||element.placeholder||"control").slice(0,100))return{action:"unclear",reason:"Candidate is not an active grounded target."};
+    if(candidate.action==="fill"&&(typeof candidate.value!=="string"||candidate.value.length>500))return{action:"unclear",reason:"Invalid fill candidate."};
+    if(candidate.action!=="fill"&&candidate.value!==undefined)return{action:"unclear",reason:"Invalid candidate action."};
+    seen.add(candidate.rid);candidates.push(candidate);
+  }
+  return{...proposal,candidates};
+}
+
+function proposalFromScores(goal,snapshot,scores,sequence={}){
   if(!Array.isArray(scores))return{action:"unclear",reason:"Invalid local ranking response."};
   const modality=inferModality(goal),eligible=getAgentCandidates(goal,snapshot),byRid=new Map(eligible.map(candidate=>[candidate.rid,candidate]));
-  const rows=scores.filter(row=>byRid.has(row?.rid)&&Number.isFinite(row.score)).map(row=>({row,element:(snapshot.elements||[]).find(el=>el.rid===row.rid)})).filter(item=>item.element&&!item.element.disabled&&isCandidateType(item.element,modality.action)).sort((a,b)=>b.row.score-a.row.score);
-  if(!rows.length||rows[0].row.score<0.2)return{action:"unclear",reason:"No semantically relevant control was found."};
+  if(modality.action==="fill"&&modality.intent==="search"){
+    const searchControls=(snapshot?.elements||[]).filter(element=>byRid.has(element.rid)&&!element.disabled&&!element.readOnly&&isCandidateType(element,"fill")&&(String(element.role||"").toLowerCase()==="searchbox"||(String(element.tag||"").toLowerCase()==="input"&&String(element.type||"").toLowerCase()==="search")));
+    if(searchControls.length===1)return{action:"fill",rid:searchControls[0].rid,value:modality.value,reason:"Selected the unique visible search control"};
+  }
+  const rows=scores.filter(row=>byRid.has(row?.rid)&&Number.isFinite(row.score)).map(row=>({row,element:(snapshot.elements||[]).find(el=>el.rid===row.rid)})).filter(item=>item.element&&!item.element.disabled&&isCandidateType(item.element,modality.action)).map(item=>({...item,adjustedScore:item.row.score+milestoneBoost(goal,snapshot,item.element,sequence)})).sort((a,b)=>b.adjustedScore-a.adjustedScore);
+  if(!rows.length||rows[0].adjustedScore<0.2)return{action:"unclear",reason:"No semantically relevant control was found."};
   const same=rows.filter(item=>String(item.element.accessibleName||item.element.label||"").toLocaleLowerCase()===String(rows[0].element.accessibleName||rows[0].element.label||"").toLocaleLowerCase());
-  if(rows[1]&&rows[0].row.score-rows[1].row.score<0.025&&!sameDestination(rows[0].element,rows[1].element))return{action:"unclear",reason:"Multiple controls are similarly relevant; no action was proposed."};
-  const selected=same.length>1?[...same].sort((a,b)=>Number(b.element.inMain)-Number(a.element.inMain)||(Number(b.element.position?.w)||0)*(Number(b.element.position?.h)||0)-(Number(a.element.position?.w)||0)*(Number(a.element.position?.h)||0))[0]:rows[0];
+  let selected=rows[0];
+  const closeRows=rows.filter(item=>rows[0].adjustedScore-item.adjustedScore<0.05);
+  if(closeRows.length>1){
+    const lexicalScores=scoreDescriptors(redactText(String(goal||"").slice(0,1200)),closeRows.map(item=>byRid.get(item.row.rid).descriptor));
+    const lexical=closeRows.map((item,index)=>({item,score:lexicalScores[index]})).sort((a,b)=>b.score-a.score);
+    if(lexical[0].score-lexical[1].score>=0.06){selected=lexical[0].item;}
+    else if(closeRows.every(item=>sameDestination(item.element,closeRows[0].element))){
+      const sameTarget=closeRows.filter(item=>String(item.element.accessibleName||item.element.label||"").toLocaleLowerCase()===String(closeRows[0].element.accessibleName||closeRows[0].element.label||"").toLocaleLowerCase());
+      if(sameTarget.length!==closeRows.length)return{action:"disambiguate",candidates:closeRows.slice(0,3).map(item=>candidateChoice(item.element,modality.action,modality.value)),reason:"Choose the control that best matches your goal."};
+      selected=[...sameTarget].sort((a,b)=>Number(b.element.inMain)-Number(a.element.inMain)||(Number(b.element.position?.w)||0)*(Number(b.element.position?.h)||0)-(Number(a.element.position?.w)||0)*(Number(a.element.position?.h)||0))[0];
+    }else return{action:"disambiguate",candidates:closeRows.slice(0,3).map(item=>candidateChoice(item.element,modality.action,modality.value)),reason:"Choose the control that best matches your goal."};
+  }else if(same.length>1&&same.every(item=>sameDestination(item.element,same[0].element))){
+    selected=[...same].sort((a,b)=>Number(b.element.inMain)-Number(a.element.inMain)||(Number(b.element.position?.w)||0)*(Number(b.element.position?.h)||0)-(Number(a.element.position?.w)||0)*(Number(a.element.position?.h)||0))[0];
+  }
   return{action:modality.action,rid:selected.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),reason:"Local semantic match"};
 }
 function sameDestination(a,b){return typeof a?.destination==="string"&&a.destination.length>0&&a.destination===b?.destination;}
 
-export {SYSTEM_PROMPT,buildUserPrompt,parseAgentResponse,validateAgentProposal,proposalFromScores,redactText,collectSensitiveTokens,deterministicPlan};
+export {SYSTEM_PROMPT,buildUserPrompt,parseAgentResponse,validateAgentProposal,validateDisambiguation,proposalFromScores,redactText,collectSensitiveTokens,deterministicPlan};

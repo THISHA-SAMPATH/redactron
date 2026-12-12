@@ -33,7 +33,7 @@ function RedactCounter({ count }) {
   );
 }
 
-export default function ActivityLog({ entries, redactedCount, audit }) {
+export default function ActivityLog({ entries, redactedCount, audit, onChooseCandidate }) {
   return (
     <section className="log-section">
       <div className="log-header">
@@ -76,6 +76,7 @@ export default function ActivityLog({ entries, redactedCount, audit }) {
                 )}
                 <Icon size={12.5} className="log-icon" />
                 <span className="log-text">{entry.text}</span>
+                {entry.candidates?.map(candidate=><button key={`${entry.id}-${candidate.rid}`} className="activity-candidate" onClick={()=>onChooseCandidate?.(entry.sessionId,candidate.rid)}>{candidate.label}</button>)}
               </motion.div>
             );
           })}

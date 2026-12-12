@@ -1,5 +1,5 @@
 (function () {
-  const INTERACTIVE_SELECTOR = ["a[href]", "button", "input", "select", "textarea", "[role='button']", "[role='link']", "[role='checkbox']", "[role='radio']", "[role='tab']", "[role='menuitem']", "[role='switch']", "[role='combobox']", "[tabindex]:not([tabindex='-1'])", "[onclick]", "[contenteditable='true']", "summary"].join(",");
+  const INTERACTIVE_SELECTOR = ["a[href]", "button", "input", "select", "textarea", "[role='button']", "[role='link']", "[role='checkbox']", "[role='radio']", "[role='tab']", "[role='menuitem']", "[role='switch']", "[role='combobox']", "[role='searchbox']", "[tabindex]:not([tabindex='-1'])", "[onclick]", "[contenteditable='true']", "summary"].join(",");
   const SECRET_ATTRS = /(?:otp|totp|one.?time|verification.?code|pin|cvv|cvc|cc-csc|security.?code|card.?code|cc-number|credit.?card|secret|token|password|passwd|auth.?code)/i;
   let idCounter=0;
   const registry=new Map();
@@ -52,7 +52,7 @@
     const label=[placeholder,safeValue].filter(Boolean).join(" ").slice(0,120);
     const semanticDescriptor=redact(`${role}: ${name||""}${label?` (${label})`:""}${context?` (in ${context})`:""}`).slice(0,320);
     let destination="";try{const raw=el.tagName.toLowerCase()==="a"?el.getAttribute("href"):el.closest?.("form")?.getAttribute("action");if(raw){const url=new URL(raw,location.href);destination=url.origin+url.pathname;}}catch{}
-    return {rid,tag:el.tagName.toLowerCase(),role,accessibleName:redact(name).slice(0,120),label:redact(name).slice(0,120),semanticDescriptor,text:redact((el.innerText||"").replace(/\s+/g," ").trim()).slice(0,200),value:redact(safeValue).slice(0,120),placeholder:redact(placeholder).slice(0,120),destination,type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled,inMain:typeof el.closest==="function"&&!!el.closest("main"),position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
+    return {rid,tag:el.tagName.toLowerCase(),role,accessibleName:redact(name).slice(0,120),label:redact(name).slice(0,120),semanticDescriptor,text:redact((el.innerText||"").replace(/\s+/g," ").trim()).slice(0,200),value:redact(safeValue).slice(0,120),placeholder:redact(placeholder).slice(0,120),destination,type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled,readOnly:!!el.readOnly,inMain:typeof el.closest==="function"&&!!el.closest("main"),position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
   }
   function implicitRole(el){const t=el.tagName.toLowerCase();if(t==="a")return "link";if(t==="button")return "button";if(t==="input")return ["checkbox","radio"].includes(el.type)?el.type:"textbox";if(t==="select")return "combobox";if(t==="textarea")return "textbox";return "generic";}
   function extractSnapshot(opts={}){

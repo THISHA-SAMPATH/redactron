@@ -26,6 +26,8 @@ const files = [
   "dist/ort-wasm-simd-threaded.mjs",
   "dist/semantic/ort-wasm-simd-threaded.wasm",
   "dist/semantic/ort-wasm-simd-threaded.mjs",
+  "dist/semantic/ort-wasm-simd-threaded.jsep.wasm",
+  "dist/semantic/ort-wasm-simd-threaded.jsep.mjs",
 ];
 files.push(...await walk("icons"), ...await walk("popup/fonts"), ...await walk("src"));
 const entries = [...new Set(files)].sort().map(path => ({

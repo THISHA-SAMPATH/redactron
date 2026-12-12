@@ -4,8 +4,9 @@ import { runInNewContext } from "node:vm";
 import { createCapability, authorizeCapability, cancelCapability } from "../src/capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "../src/auditLedger.js";
 import { createLocalOnlyFetch, createAllowlistedArtifactFetch, installLocalXhrGuard, blockNetworkChannels } from "../src/localNetworkGuard.js";
-import { buildUserPrompt, collectSensitiveTokens, deterministicPlan, parseAgentResponse, validateAgentProposal, proposalFromScores } from "../src/agentLoop.js";
+import { buildUserPrompt, collectSensitiveTokens, deterministicPlan, parseAgentResponse, validateAgentProposal, validateDisambiguation, proposalFromScores } from "../src/agentLoop.js";
 import { scoreDescriptors } from "../src/semanticFallback.js";
+import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "../src/guidingSession.js";
 
 const root = new URL("../", import.meta.url);
 const source = path => readFile(new URL(path, root), "utf8");
@@ -91,8 +92,10 @@ describe("Phase 4 governance boundary", () => {
     expect(await source("models/llm-manifest.json")).toContain('"requiresUserDownload": true');
     const background=await source("src/background.js");
     expect(background).not.toMatch(/\bfetch\s*\(/);
-    expect(background).toContain("deterministicPlan(goal,response.snapshot)");
-    expect(background).toContain("proposalFromScores(goal,response.snapshot,result.scores)");
+    expect(background).toContain("deterministicPlan(goal,planningSnapshot,sequenceContext)");
+    expect(background).toContain("proposalFromScores(goal,planningSnapshot,result.scores,sequenceContext)");
+    expect(background).toContain("chrome.storage.session.set");
+    expect(background).toContain("WAIT_FOR_SETTLE");
     expect(background).toContain('if(local.ready)');
     expect(worker).toContain('device:"wasm"');
     expect(worker).toContain('type==="RANK_CANDIDATES"');
@@ -137,6 +140,37 @@ describe("Phase 4 governance boundary", () => {
     expect(grounder).not.toContain("fuzzyResolve");
   });
 
+  it("persists guiding progress and prevents repeating the same control on the same route",()=>{
+    const session=createGuidingSession({tabId:7,goal:"create a project",maxSteps:10});
+    expect(session).toMatchObject({active:true,stepNumber:1,completedSteps:[],maxSteps:10,status:"guiding"});
+    const next=recordCompletedStep(session,"Projects","https://console.example.test/");
+    expect(next).toMatchObject({active:true,stepNumber:2,completedSteps:[{stepNumber:1,label:"Projects",url:"https://console.example.test/",pathname:"/"}],status:"guiding"});
+    expect(wasStepCompleted(next.completedSteps,"Projects","https://console.example.test/")).toBe(true);
+    expect(wasStepCompleted(next.completedSteps,"Projects","https://console.example.test/projects")).toBe(false);
+  });
+
+  it("returns only strict grounded top-three choices for close local scores",()=>{
+    const snapshot={elements:[
+      {rid:"r61",tag:"a",role:"link",accessibleName:"EC2",semanticDescriptor:"navigation: destination",disabled:false},
+      {rid:"r62",tag:"a",role:"link",accessibleName:"Instances",semanticDescriptor:"navigation: destination",disabled:false},
+      {rid:"r63",tag:"button",role:"button",accessibleName:"Launch instance",semanticDescriptor:"navigation: destination",disabled:false},
+      {rid:"r64",tag:"button",role:"button",accessibleName:"Other",semanticDescriptor:"navigation: destination",disabled:false},
+    ]};
+    const proposal=proposalFromScores("how to create an ec2 instance",snapshot,[{rid:"r61",score:.9},{rid:"r62",score:.89},{rid:"r63",score:.88},{rid:"r64",score:.87}]);
+    expect(proposal.action).toBe("disambiguate");expect(proposal.candidates).toHaveLength(3);
+    expect(validateDisambiguation(proposal,snapshot,"how to create an ec2 instance").candidates.map(item=>item.rid)).toEqual(["r61","r62","r63"]);
+    expect(validateDisambiguation({...proposal,candidates:[...proposal.candidates,{rid:"r999",action:"click",label:"fake"}]},snapshot,"how to create an ec2 instance").action).toBe("unclear");
+  });
+
+  it("uses navigation on a console dashboard first and creation controls after entering the service",()=>{
+    const goal="how to create an ec2 instance",home={url:"https://console.example.test/",title:"Console Home",elements:[
+      {rid:"r71",tag:"a",role:"link",accessibleName:"EC2",semanticDescriptor:"link: EC2",disabled:false},
+      {rid:"r72",tag:"button",role:"button",accessibleName:"Launch instance",semanticDescriptor:"button: Launch instance",disabled:false},
+    ]};
+    expect(deterministicPlan(goal,home,{completedSteps:[],pathname:"/"})).toMatchObject({action:"click",rid:"r71"});
+    expect(deterministicPlan(goal,{...home,url:"https://console.example.test/ec2",title:"EC2"},{completedSteps:[{label:"EC2"}],pathname:"/ec2"})).toMatchObject({action:"click",rid:"r72"});
+  });
+
   it("extracts an accessible React ARIA card label without relaxing visibility filtering", async () => {
     const attributes={role:"button","aria-label":"Liked Songs",tabindex:"0"};
     const node={tagName:"DIV",innerText:"",textContent:"",tabIndex:0,isContentEditable:false,disabled:false,type:"",parentElement:null,nodeType:1,isConnected:true,getAttribute:key=>attributes[key]??null,getBoundingClientRect:()=>({x:20,y:30,width:160,height:80,right:180,bottom:110,top:30,left:20})};
@@ -179,7 +213,7 @@ describe("Phase 4 governance boundary", () => {
     const unique=deterministicPlan("play the song",{elements:[{rid:"r12",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false}]});
     expect(unique).toMatchObject({action:"click",rid:"r12"});
     const duplicate=deterministicPlan("play",{elements:[{rid:"r12",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false},{rid:"r13",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false}]});
-    expect(duplicate.action).toBe("unclear");
+    expect(duplicate.action).toBe("disambiguate");
   });
 
   it("plans natural playback intents with the preferred primary transport RID",()=>{
@@ -240,6 +274,8 @@ describe("Phase 4 governance boundary", () => {
     expect(worker).toContain('device:"wasm"');
     expect(worker).not.toContain("requestAdapter");
     expect(worker).not.toContain("navigator.gpu");
+    expect(worker).toContain('env.backends.onnx.wasm.wasmPaths=new URL("./",import.meta.url).href');
+    expect(worker).not.toContain("cdn.jsdelivr.net");
     expect(host).toContain("...event.data");
     expect(background).toContain("llmCode:llm.code||\"LOCAL_SEMANTIC_MODEL_ERROR\"");
     expect(settings).toContain("Local Semantic Model Ready (CPU WASM)");
@@ -253,7 +289,9 @@ describe("Phase 4 governance boundary", () => {
     expect(deterministicPlan("open repository settings",{elements:[{rid:"r40",tag:"a",role:"link",accessibleName:"Repository settings",semanticDescriptor:"link: Repository settings (in Project settings)",disabled:false}]})).toMatchObject({action:"click",rid:"r40"});
     expect(deterministicPlan("search quarterly report",{elements:[{rid:"r41",tag:"input",role:"searchbox",accessibleName:"Search records",semanticDescriptor:"searchbox: Search records",disabled:false}]})).toMatchObject({action:"fill",rid:"r41",value:"quarterly report"});
     expect(proposalFromScores("open settings",{elements:[{rid:"r42",tag:"button",role:"button",accessibleName:"Settings",disabled:false}]},[{rid:"r42",score:0.91}])).toMatchObject({action:"click",rid:"r42"});
-    expect(proposalFromScores("open settings",{elements:[{rid:"r42",tag:"button",role:"button",accessibleName:"Settings",disabled:false},{rid:"r43",tag:"button",role:"button",accessibleName:"Settings",disabled:false}]},[{rid:"r42",score:0.91},{rid:"r43",score:0.90}]).action).toBe("unclear");
+    expect(proposalFromScores("how to search a song",{elements:[{rid:"r50",tag:"input",type:"search",role:"searchbox",accessibleName:"Search",disabled:false,readOnly:false}]},[{rid:"r50",score:0.01}])).toMatchObject({action:"fill",rid:"r50",value:"a song"});
+    expect(proposalFromScores("how to search a song",{elements:[{rid:"r50",tag:"input",type:"search",role:"searchbox",accessibleName:"Search",disabled:false},{rid:"r51",tag:"input",role:"searchbox",accessibleName:"Search within library",disabled:false}]},[{rid:"r50",score:0.01},{rid:"r51",score:0.01}]).action).toBe("unclear");
+    expect(proposalFromScores("open settings",{elements:[{rid:"r42",tag:"button",role:"button",accessibleName:"Settings",disabled:false},{rid:"r43",tag:"button",role:"button",accessibleName:"Settings",disabled:false}]},[{rid:"r42",score:0.91},{rid:"r43",score:0.90}]).action).toBe("disambiguate");
     expect(background).not.toContain('if(action.action==="unclear")action=deterministicPlan');
   });
 });

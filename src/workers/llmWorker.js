@@ -1,10 +1,20 @@
 import { env, pipeline } from "@huggingface/transformers";
 import { createLocalOnlyFetch, createAllowlistedArtifactFetch, installLocalXhrGuard, blockNetworkChannels } from "../localNetworkGuard.js";
 
+// Transformers.js defaults ONNX WASM assets to a jsDelivr CDN URL in
+// dedicated workers. Pin them to the matching packaged extension assets.
+env.backends.onnx.wasm.wasmPaths=new URL("./",import.meta.url).href;
 const nativeFetch=globalThis.fetch.bind(globalThis);
 const DB_NAME="redactron-semantic-model-v1", STORE="artifacts";
-let extensionOrigin=null, extractor=null, initialization=null, status={ready:false,code:"LOCAL_MODEL_NOT_INSTALLED"};
+let extensionOrigin=null, extractor=null, initialization=null, setupStage="IDLE", status={ready:false,code:"LOCAL_MODEL_NOT_INSTALLED"};
 let modelConfig=null;
+
+/* Hugging Face's streamed Xet responses can omit Content-Length. Transformers.js
+ * handles this by growing its buffer as chunks arrive; suppress only that expected
+ * warning so it is not misreported by Chrome as a worker error. */
+const CONTENT_LENGTH_WARNING="Unable to determine content-length from response headers. Will expand buffer when needed.";
+const nativeWarn=console.warn.bind(console);
+console.warn=(...args)=>{if(args[0]===CONTENT_LENGTH_WARNING)return;nativeWarn(...args);};
 
 self.onmessage=async event=>{
   const {id,type,extensionRoot,payload}=event.data||{};
@@ -44,10 +54,12 @@ async function initialize(rootUrl,userDownload){
   return initialization;
 }
 async function initializeOnce(rootUrl,userDownload){
+  setupStage="MODEL_MANIFEST";
   const root=extensionRootFrom(rootUrl);await configure(root);
   const config=await readManifest(rootUrl);modelConfig=config;
   env.customCache=indexedDbCache(config);
   if(userDownload&&config.requiresUserDownload!==true)throw new Error("DOWNLOAD_NOT_AUTHORIZED");
+  setupStage="INDEXEDDB_CACHE_CHECK";
   const verified=await hasVerifiedModel(config);
   if(!verified&&!userDownload)return{ready:false,code:"LOCAL_MODEL_NOT_INSTALLED"};
   env.allowRemoteModels=!!userDownload;
@@ -60,9 +72,12 @@ async function initializeOnce(rootUrl,userDownload){
   installLocalXhrGuard(globalThis.XMLHttpRequest,root.origin);
   if(!blockNetworkChannels(globalThis))throw new Error("NETWORK_GUARD_UNAVAILABLE");
   try{
+    setupStage=userDownload?"MODEL_DOWNLOAD_OR_LOAD":"LOCAL_MODEL_LOAD";
     extractor=await pipeline("feature-extraction",config.modelId,{revision:config.revision,device:"wasm",dtype:"q8",local_files_only:!userDownload,progress_callback:report=>self.postMessage({type:"PROGRESS",progress:sanitizeProgress(report)})});
+    setupStage="MODEL_INTEGRITY_CHECK";
     const modelVerified=await hasVerifiedModel(config);
     if(!modelVerified){extractor=null;throw new Error("MODEL_INTEGRITY_FAILED");}
+    setupStage="READY";
     return{ready:true,code:"LOCAL_SEMANTIC_MODEL_READY"};
   }finally{restoreLocalNetwork();}
 }
@@ -127,4 +142,24 @@ function cosineFromNormalized(data,a,b,width){let sum=0;for(let i=0;i<width;i++)
 function toHex(buffer){return[...new Uint8Array(buffer)].map(value=>value.toString(16).padStart(2,"0")).join("");}
 function restoreLocalNetwork(){if(!extensionOrigin)return;env.allowRemoteModels=false;env.fetch=createLocalOnlyFetch(nativeFetch,extensionOrigin);globalThis.fetch=env.fetch;}
 function sanitizeProgress(report){const progress=Number(report?.progress);return{text:String(report?.file||report?.status||"Preparing local semantic model").slice(0,100),progress:Number.isFinite(progress)?Math.max(0,Math.min(1,progress>1?progress/100:progress)):0};}
-function diagnostic(error){const message=String(error?.message||"");if(/MODEL_INTEGRITY_FAILED/.test(message))return"MODEL_INTEGRITY_FAILED";if(/QuotaExceededError|quota/i.test(`${error?.name||""} ${message}`))return"INDEXEDDB_QUOTA_EXCEEDED";if(/BLOCKED_DOWNLOAD_URL:\s*[a-z0-9.-]+/i.test(message))return message.match(/BLOCKED_DOWNLOAD_URL:\s*[a-z0-9.-]+/i)[0];if(/LOCAL_MODEL_NOT_INSTALLED/.test(message))return"LOCAL_MODEL_NOT_INSTALLED";return"LOCAL_SEMANTIC_MODEL_ERROR";}
+function diagnostic(error){
+  const message=String(error?.message||"");
+  if(/MODEL_INTEGRITY_FAILED/.test(message))return"MODEL_INTEGRITY_FAILED";
+  if(/MODEL_ARTIFACT_TOO_LARGE/.test(message))return"MODEL_ARTIFACT_SIZE_INVALID";
+  if(/MODEL_METADATA_TOO_LARGE/.test(message))return"MODEL_METADATA_SIZE_INVALID";
+  if(/QuotaExceededError|quota/i.test(`${error?.name||""} ${message}`))return"INDEXEDDB_QUOTA_EXCEEDED";
+  if(/INDEXEDDB|DataError|InvalidStateError|NotFoundError/i.test(`${error?.name||""} ${message}`))return"INDEXEDDB_CACHE_FAILED";
+  const blocked=message.match(/BLOCKED_DOWNLOAD_URL:\s*([a-z0-9.-]+)/i);if(blocked)return`BLOCKED_DOWNLOAD_URL_${blocked[1].toUpperCase().replace(/[^A-Z0-9]/g,"_")}`;
+  if(/NETWORK_GUARD_UNAVAILABLE/.test(message))return"NETWORK_GUARD_UNAVAILABLE";
+  if(/LOCAL_MODEL_NOT_INSTALLED/.test(message))return"LOCAL_MODEL_NOT_INSTALLED";
+  if(/WebAssembly|\bwasm\b|instantiate|compile/i.test(message))return"LOCAL_WASM_INIT_FAILED";
+  if(/onnx|inference session|protobuf|tensor/i.test(message))return"ONNX_MODEL_LOAD_FAILED";
+  if(/fetch|network|HTTP|status code|404|403|Failed to load/i.test(message))return"MODEL_ARTIFACT_FETCH_FAILED";
+  if(/INVALID_MODEL_CONFIG/.test(message))return"INVALID_MODEL_MANIFEST";
+  if(/INVALID_EXTENSION_ROOT|LOCAL_MANIFEST_UNAVAILABLE/.test(message))return"LOCAL_EXTENSION_ASSET_MISSING";
+  if(setupStage==="MODEL_MANIFEST")return"LOCAL_EXTENSION_ASSET_MISSING";
+  if(setupStage==="INDEXEDDB_CACHE_CHECK"||setupStage==="MODEL_INTEGRITY_CHECK")return"INDEXEDDB_CACHE_FAILED";
+  if(setupStage==="MODEL_DOWNLOAD_OR_LOAD")return"MODEL_DOWNLOAD_OR_LOAD_FAILED";
+  if(setupStage==="LOCAL_MODEL_LOAD")return"LOCAL_ONNX_LOAD_FAILED";
+  return"LOCAL_SEMANTIC_MODEL_ERROR";
+}

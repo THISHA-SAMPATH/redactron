@@ -22,6 +22,7 @@
   position: absolute;
   z-index: 2147483647;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   background: #161616;
@@ -31,8 +32,14 @@
   font-family: "IBM Plex Mono", "SFMono-Regular", Menlo, monospace;
   font-size: 12px;
   box-shadow: 0 6px 20px rgba(0,0,0,0.35);
-  max-width: 320px;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 20px));
 }
+
+.redactron-sequence-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; color: #f4f1ea; }
+.redactron-sequence-header span { max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.redactron-btn-choice { background: rgba(242,183,5,.16); color: #f4f1ea; border: 1px solid rgba(242,183,5,.55); }
+.redactron-btn-choice:hover { background: rgba(242,183,5,.3); }
 
 .redactron-tooltip-text {
   color: #f4f1ea;

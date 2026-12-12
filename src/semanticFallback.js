@@ -12,7 +12,7 @@ export function scoreDescriptors(goal,descriptors){
 }
 export function inferModality(goal){
   const text=String(goal||"").trim();
-  const entry=text.match(/\b(?:search|type|enter|fill|write|input)\s+(.+)$/i);
-  if(entry&&entry[1].trim())return{action:"fill",value:entry[1].trim().slice(0,500)};
+  const entry=text.match(/\b(search|type|enter|fill|write|input)\s+(.+)$/i);
+  if(entry&&entry[2].trim())return{action:"fill",intent:entry[1].toLocaleLowerCase()==="search"?"search":"text-entry",value:entry[2].trim().slice(0,500)};
   return{action:"click",value:undefined};
 }

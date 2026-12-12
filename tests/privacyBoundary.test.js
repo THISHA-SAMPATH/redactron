@@ -105,14 +105,15 @@ describe("local privacy boundary",()=>{
 
   it("flags cross-origin form destinations and high-impact actions before confirmation",async()=>{
     const code=await source("src/actionGrounder.js");const created=[];const handlers={};
-    const document={documentElement:{appendChild:n=>created.push(n)},querySelectorAll:()=>[],createElement:()=>({style:{},className:"",listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},querySelector(selector){return {addEventListener:(type,fn)=>{handlers[selector]=fn;}};},set textContent(v){this._text=v;},set innerHTML(v){this._html=v;},get innerHTML(){return this._html??this._text;}})};
+    const document={documentElement:{appendChild:n=>created.push(n)},querySelectorAll:()=>[],createElement:()=>({style:{},className:"",listeners:{},children:[],addEventListener(type,fn){this.listeners[type]=fn;},appendChild(child){this.children.push(child);},append(...children){this.children.push(...children);},set textContent(v){this._text=v;},get textContent(){return`${this._text||""}${this.children.map(child=>child.textContent||"").join(" ")}`;},get innerHTML(){return this.textContent;},remove(){}})};
     const node={isConnected:true,tagName:"BUTTON",type:"submit",innerText:"Delete account",parentElement:null,disabled:false,getBoundingClientRect:()=>({x:10,y:10,width:90,height:30,right:100,bottom:40,top:10,left:10}),getAttribute:()=>null,closest:selector=>selector==="form"?{action:"https://payments.example/transfer"}:null,scrollIntoView(){},click(){this.clicked=true;}};
     const window={Redactron:{resolveElement:()=>node}};
     runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
     const pending=window.Redactron.proposeAction({action:"click",rid:"r1",reason:"Delete this account"},[{rid:"r1"}]);
     const tooltip=created.find(n=>n.className==="redactron-tooltip");
-    expect(tooltip.innerHTML).toContain("Cross-origin destination");expect(tooltip.innerHTML).toContain("High-impact action");
-    handlers[".redactron-btn-confirm"]();
+    expect(tooltip.textContent).toContain("Cross-origin destination");expect(tooltip.textContent).toContain("High-impact action");
+    expect(tooltip.children.map(child=>child.className)).toEqual(["redactron-tooltip-text","redactron-btn redactron-btn-confirm","redactron-btn redactron-btn-skip"]);
+    const confirmButton=tooltip.children[1];confirmButton.listeners.click();
     await expect(pending).resolves.toMatchObject({ok:true,executed:true,metadata:{crossOrigin:true,highRisk:true}});
   });
 });

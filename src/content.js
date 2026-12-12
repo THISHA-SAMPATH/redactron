@@ -53,9 +53,16 @@
 
       case "PROPOSE_ACTION": {
         window.Redactron
-          .proposeAction(msg.action, lastRedactedElements, value => vault.hydrate(value))
+          .proposeAction(msg.action, lastRedactedElements, value => vault.hydrate(value),msg.context||{})
           .then((result) => sendResponse(result));
         return true; // async response
+      }
+
+      case "WAIT_FOR_SETTLE": {
+        waitForDomSettle().then(()=>sendResponse({ok:true}));return true;
+      }
+      case "EXTERNAL_CANDIDATE_SELECTED": {
+        if(msg.sessionId!==activeSession){sendResponse({ok:false});return false;}window.Redactron.selectCandidate(msg.rid);sendResponse({ok:true});return false;
       }
 
       case "CLEAR_HIGHLIGHT": {
@@ -65,7 +72,7 @@
       }
 
       case "BEGIN_SESSION": activeSession = msg.sessionId; vault.wipe(); vault.remember(Array.isArray(msg.tokens)?msg.tokens:[]); sendResponse({ok:true}); return false;
-      case "END_SESSION": if (!msg.sessionId || activeSession === msg.sessionId) { activeSession = null; vault.wipe(); } sendResponse({ok:true}); return false;
+      case "END_SESSION": if (!msg.sessionId || activeSession === msg.sessionId) { activeSession = null; vault.wipe();window.Redactron.clearHighlight(); } sendResponse({ok:true}); return false;
       case "SCAN_EXPOSURE": {
         try { const findings = window.Redactron.findExposedStorage(window, text => window.Redactron.redactText(text));
           exposureEntries.clear(); findings.forEach(f => exposureEntries.set(f.id,{area:f.area,key:f.key}));
@@ -88,5 +95,6 @@
     for (const h of hits) out[h.type] = (out[h.type] || 0) + 1;
     return out;
   }
+  function waitForDomSettle(){return new Promise(resolve=>{let quietTimer,finished=false;const started=Date.now(),observer=new MutationObserver(()=>{clearTimeout(quietTimer);quietTimer=setTimeout(done,450);});function done(){if(finished)return;finished=true;observer.disconnect();clearTimeout(quietTimer);resolve();}observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true});quietTimer=setTimeout(done,450);setTimeout(done,1200);});}
   addEventListener("pagehide", () => { vault.wipe(); activeSession = null; exposureEntries.clear(); });
 })();

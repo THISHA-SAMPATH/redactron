@@ -1,9 +1,11 @@
-import { buildUserPrompt, validateAgentProposal, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText } from "./agentLoop.js";
+import { buildUserPrompt, validateAgentProposal, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText } from "./agentLoop.js";
 import { createCapability, authorizeCapability, cancelCapability } from "./capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "./auditLedger.js";
+import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "./guidingSession.js";
 
 const MAX_STEPS=10;
-let agentState={running:false,sessionId:null,capability:null,goal:null,tabId:null,origin:null,history:[],stepCount:0};
+const SESSION_KEY="redactronGuidingSession";
+let agentState={running:false,sessionId:null,capability:null,goal:null,tabId:null,origin:null,history:[],stepCount:0,guidingSession:null,pendingChoices:null};
 const migration=(async()=>{
   let stored={};
   try{stored=await chrome.storage.local.get(null);}catch{}
@@ -24,6 +26,15 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
   switch(msg.type){
     case"START_AGENT":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}startAgent(msg.goal,msg.tabId).catch(()=>log("error","LOCAL_LLM_UNAVAILABLE"));sendResponse({ok:true});return false;
     case"STOP_AGENT":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}stopAgent();sendResponse({ok:true});return false;
+    case"STOP_GUIDING_FROM_PAGE":if(!sender.tab?.id||sender.tab.id!==agentState.tabId||msg.sessionId!==agentState.sessionId){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}stopAgent();sendResponse({ok:true});return false;
+    case"AGENT_CANDIDATE_SELECTED":{
+      const fromPage=!!sender.tab?.id&&sender.tab.id===agentState.tabId,fromPopup=isPopupSender(sender);
+      if(!agentState.running||msg.sessionId!==agentState.sessionId||(!fromPage&&!fromPopup)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}
+      const candidate=agentState.pendingChoices?.get(msg.rid);
+      if(!candidate||!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:candidate.action})){sendResponse({ok:false,code:"CAPABILITY_REJECTED"});return false;}
+      if(fromPopup)chrome.tabs.sendMessage(agentState.tabId,{type:"EXTERNAL_CANDIDATE_SELECTED",sessionId:agentState.sessionId,rid:msg.rid}).catch(()=>{});
+      agentState.pendingChoices=null;sendResponse({ok:true});return false;
+    }
     case"SCAN_PAGE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}relayScan(msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"SCAN_EXPOSURE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}scanExposure(msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"SCRUB_EXPOSURE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}scrubExposure(msg.ids,msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
@@ -62,19 +73,38 @@ async function runModelDownloadWorkflow(sendResponse){
   }catch{const result={ok:false,code:"LOCAL_SEMANTIC_MODEL_ERROR"};reply(result);announce(false,result.code);}
 }
 
-async function startAgent(goal,tabId){await migration;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");return;}const tab=await activeTab(tabId);if(!tab?.id||!tab.url){log("error","PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{log("error","PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}const sessionId=crypto.randomUUID();const capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0};await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal)});
-  while(agentState.running&&agentState.stepCount<MAX_STEPS){try{const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}const response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});const local=await requestLlm("STATUS");let action;
-      if(local.ready){const prompt=JSON.parse(buildUserPrompt({goal,snapshot:response.snapshot,history:agentState.history}));const result=await requestLlm("RANK_CANDIDATES",prompt);action=result.ready?proposalFromScores(goal,response.snapshot,result.scores):deterministicPlan(goal,response.snapshot);}
-      else{if(!["LOCAL_MODEL_NOT_INSTALLED","LOCAL_MODEL_NOT_READY"].includes(local.code))log("warn",/^[A-Z0-9_]+$/.test(local.code||"")?local.code:"LOCAL_SEMANTIC_MODEL_ERROR");action=deterministicPlan(goal,response.snapshot);}
-      if(["done","unclear"].includes(action.action)){log("info",action.action==="done"?"TASK_COMPLETE":"NO_SAFE_ACTION",undefined,undefined,action.reason);break;}
-      if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:action.action})){log("error","CAPABILITY_REJECTED");break;}
+async function startAgent(goal,tabId){
+  await migration;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");return;}if(agentState.running)await stopAgent();
+  const tab=await activeTab(tabId);if(!tab?.id||!tab.url){log("error","PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{log("error","PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}
+  const sessionId=crypto.randomUUID(),guidingSession=createGuidingSession({tabId:tab.id,goal:redactText(goal),maxSteps:MAX_STEPS}),capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});
+  agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0,guidingSession,pendingChoices:null};await chrome.storage.session.set({[SESSION_KEY]:guidingSession});await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal)});
+  while(agentState.running&&agentState.stepCount<MAX_STEPS){
+    try{
+      const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}
+      let response;try{response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}catch{await inject(tab.id);response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}
+      const planningSnapshot=filterCompletedTargets(response.snapshot,agentState.guidingSession.completedSteps,currentTab.url),sequenceContext={completedSteps:agentState.guidingSession.completedSteps,pathname:new URL(currentTab.url).pathname};log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});
+      const local=await requestLlm("STATUS");let action;
+      if(local.ready){const prompt=JSON.parse(buildUserPrompt({goal,snapshot:planningSnapshot,history:agentState.history}));const result=await requestLlm("RANK_CANDIDATES",prompt);action=result.ready?proposalFromScores(goal,planningSnapshot,result.scores,sequenceContext):deterministicPlan(goal,planningSnapshot,sequenceContext);}
+      else{if(!["LOCAL_MODEL_NOT_INSTALLED","LOCAL_MODEL_NOT_READY"].includes(local.code))log("warn",/^[A-Z0-9_]+$/.test(local.code||"")?local.code:"LOCAL_SEMANTIC_MODEL_ERROR");action=deterministicPlan(goal,planningSnapshot,sequenceContext);}
+      if(action.action==="unclear"||action.action==="done"){if(action.action==="unclear")log("info","NO_SAFE_ACTION",undefined,undefined,action.reason);agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
+      if(action.action==="disambiguate"){
+        action=validateDisambiguation(action,planningSnapshot,goal);if(action.action!=="disambiguate"){log("info","NO_SAFE_ACTION",undefined,undefined,action.reason);break;}
+        const validatedCandidates=action.candidates.filter(candidate=>agentState.capability.allowedActions.includes(candidate.action));if(validatedCandidates.length<2){log("error","CAPABILITY_REJECTED");break;}action={...action,candidates:validatedCandidates.slice(0,3)};agentState.pendingChoices=new Map(action.candidates.map(candidate=>[candidate.rid,candidate]));log("step","CANDIDATES_READY",undefined,undefined,action.reason,action.candidates);
+      }else if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:action.action})){log("error","CAPABILITY_REJECTED");break;}
       log("step","PLAN_MATCH",undefined,undefined,action.reason);
-      const result=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",action,sessionId});if(!result?.ok){log("error","TARGET_REJECTED");break;}if(!result.executed)break;agentState.history.push({action:action.action,rid:action.rid});await record(tab,"action",action.action,response.hitsByType);
-    }catch{log("error","LOCAL_LLM_UNAVAILABLE");break;}agentState.stepCount++;}
-  const finished=agentState;agentState.running=false;cancelCapability(finished.capability);try{await chrome.tabs.sendMessage(finished.tabId,{type:"END_SESSION",sessionId:finished.sessionId});}catch{};
+      const result=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",action,sessionId,context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal}});agentState.pendingChoices=null;
+      if(!result?.ok){log("error","TARGET_REJECTED",undefined,undefined,typeof result?.reason==="string"?result.reason:"TARGET_REJECTED");break;}if(!result.executed)break;
+      const executedAction=result.action||action,executedLabel=result.label||planningSnapshot.elements.find(element=>element.rid===executedAction.rid)?.accessibleName||"control";agentState.history.push({action:executedAction.action,rid:executedAction.rid,label:executedLabel});agentState.guidingSession=recordCompletedStep(agentState.guidingSession,executedLabel,currentTab.url);agentState.stepCount++;await persistGuidingSession();await record(currentTab,"action",executedAction.action,response.hitsByType);log("step","GUIDING_STEP_COMPLETE",agentState.guidingSession.stepNumber-1,undefined,`Completed step ${agentState.guidingSession.stepNumber-1}: ${redactText(executedLabel).slice(0,80)}`);
+      if(!agentState.guidingSession.active){log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
+      try{await chrome.tabs.sendMessage(tab.id,{type:"WAIT_FOR_SETTLE"});}catch{await new Promise(resolve=>setTimeout(resolve,1200));}
+    }catch{log("error","LOCAL_LLM_UNAVAILABLE");break;}
+  }
+  if(agentState.sessionId===sessionId){if(agentState.running&&agentState.guidingSession?.active){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");}agentState.running=false;agentState.pendingChoices=null;cancelCapability(agentState.capability);try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId});}catch{}}
 }
-function stopAgent(){agentState.running=false;cancelCapability(agentState.capability);if(agentState.tabId)chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId}).catch(()=>{});log("info","STOPPED_BY_USER");}
+function filterCompletedTargets(snapshot,completedSteps,url){return{...snapshot,elements:(snapshot.elements||[]).filter(element=>!wasStepCompleted(completedSteps,element.accessibleName||element.label||element.text||element.placeholder,url))};}
+async function persistGuidingSession(){if(agentState.guidingSession)await chrome.storage.session.set({[SESSION_KEY]:agentState.guidingSession});}
+function stopAgent(){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId}).catch(()=>{});log("info","STOPPED_BY_USER");}
 async function scanExposure(tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCAN_EXPOSURE"});}
 async function scrubExposure(ids,tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCRUB_EXPOSURE",ids});}
 async function record(tab,eventType,actionType,entityCounts){try{await appendReceipt(chrome.storage.local,{origin:new URL(tab.url).origin,eventType,actionType,entityCounts});}catch{log("warn","AUDIT_WRITE_FAILED");}}
-function log(type,code,count,detail,reason){const entry={type,code,ts:Date.now()};if(Number.isFinite(count))entry.count=count;if(detail&&typeof detail==="object")entry.detail=Object.fromEntries(Object.entries(detail).filter(([k,v])=>/^[A-Z_]+$/.test(k)&&Number.isFinite(v)));if(typeof reason==="string")entry.reason=redactText(reason).slice(0,180);chrome.runtime.sendMessage({type:"LOG",entry}).catch(()=>{});}
+function log(type,code,count,detail,reason,candidates){const entry={type,code,ts:Date.now()};if(Number.isFinite(count))entry.count=count;if(detail&&typeof detail==="object")entry.detail=Object.fromEntries(Object.entries(detail).filter(([k,v])=>/^[A-Z_]+$/.test(k)&&Number.isFinite(v)));if(typeof reason==="string")entry.reason=redactText(reason).slice(0,180);if(Array.isArray(candidates))entry.candidates=candidates.slice(0,3).map(({rid,label,action})=>({rid,label:redactText(String(label||"control")).slice(0,100),action}));if(agentState.sessionId)entry.sessionId=agentState.sessionId;chrome.runtime.sendMessage({type:"LOG",entry}).catch(()=>{});}
