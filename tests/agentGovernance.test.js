@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import { createCapability, authorizeCapability, cancelCapability } from "../src/capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "../src/auditLedger.js";
 import { createLocalOnlyFetch, createAllowlistedArtifactFetch, installLocalXhrGuard, blockNetworkChannels } from "../src/localNetworkGuard.js";
-import { buildUserPrompt, collectSensitiveTokens, deterministicPlan, parseAgentResponse, validateAgentProposal, validateDisambiguation, proposalFromScores } from "../src/agentLoop.js";
+import { buildUserPrompt, collectSensitiveTokens, decomposeGoal, getGuidePhase, deterministicPlan, parseAgentResponse, validateAgentProposal, validateDisambiguation, proposalFromScores } from "../src/agentLoop.js";
 import { scoreDescriptors } from "../src/semanticFallback.js";
 import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "../src/guidingSession.js";
 
@@ -92,8 +92,8 @@ describe("Phase 4 governance boundary", () => {
     expect(await source("models/llm-manifest.json")).toContain('"requiresUserDownload": true');
     const background=await source("src/background.js");
     expect(background).not.toMatch(/\bfetch\s*\(/);
-    expect(background).toContain("deterministicPlan(goal,planningSnapshot,sequenceContext)");
-    expect(background).toContain("proposalFromScores(goal,planningSnapshot,result.scores,sequenceContext)");
+    expect(background).toContain("deterministicPlan(phase.planningGoal,planningSnapshot,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic})");
+    expect(background).toContain("proposalFromScores(phase.planningGoal,planningSnapshot,result.scores,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic})");
     expect(background).toContain("chrome.storage.session.set");
     expect(background).toContain("WAIT_FOR_SETTLE");
     expect(background).toContain('if(local.ready)');
@@ -141,12 +141,39 @@ describe("Phase 4 governance boundary", () => {
   });
 
   it("persists guiding progress and prevents repeating the same control on the same route",()=>{
-    const session=createGuidingSession({tabId:7,goal:"create a project",maxSteps:10});
-    expect(session).toMatchObject({active:true,stepNumber:1,completedSteps:[],maxSteps:10,status:"guiding"});
-    const next=recordCompletedStep(session,"Projects","https://console.example.test/");
-    expect(next).toMatchObject({active:true,stepNumber:2,completedSteps:[{stepNumber:1,label:"Projects",url:"https://console.example.test/",pathname:"/"}],status:"guiding"});
+    const session=createGuidingSession({tabId:7,goal:"create a project"});
+    expect(session).toMatchObject({active:true,stepNumber:1,completedSteps:[],maxSteps:12,status:"guiding"});
+    const next=recordCompletedStep(session,"Projects","https://console.example.test/","r1");
+    expect(next).toMatchObject({active:true,stepNumber:2,completedSteps:[{stepNumber:1,rid:"r1",label:"Projects",url:"https://console.example.test/",pathname:"/"}],status:"guiding"});
     expect(wasStepCompleted(next.completedSteps,"Projects","https://console.example.test/")).toBe(true);
     expect(wasStepCompleted(next.completedSteps,"Projects","https://console.example.test/projects")).toBe(false);
+    expect(recordCompletedStep({...session,terminalIntent:"create"},"Launch instance","https://console.example.test/ec2","r2")).toMatchObject({active:false,status:"completed",stepNumber:2});
+  });
+
+  it("decomposes goals and switches from topic discovery to terminal action phase",()=>{
+    expect(decomposeGoal("how to create an ec2 instance")).toMatchObject({targetTopic:"ec2",terminalIntent:"create"});
+    expect(decomposeGoal("how to view liked songs")).toMatchObject({targetTopic:"liked songs",terminalIntent:"open"});
+    expect(decomposeGoal("generate new api keys")).toMatchObject({targetTopic:"api keys",terminalIntent:"create"});
+    const goal="how to create an ec2 instance";
+    expect(getGuidePhase(goal,{title:"Cloud Console",url:"https://console.example.test/",headings:[]},[])).toMatchObject({targetTopic:"ec2",terminalIntent:"create",phase:"discovery",planningGoal:"ec2"});
+    expect(getGuidePhase(goal,{title:"Cloud Console",url:"https://console.example.test/ec2",headings:["EC2"]},[])).toMatchObject({phase:"action",planningGoal:"create ec2"});
+    expect(decomposeGoal("play the song")).toMatchObject({targetTopic:"",terminalIntent:"play"});
+  });
+
+  it("uses a grounded visible search field as discovery fallback when no topic control matches",()=>{
+    const snapshot={elements:[
+      {rid:"r68",tag:"button",role:"button",accessibleName:"Billing",semanticDescriptor:"button: Billing",disabled:false},
+      {rid:"r69",tag:"input",type:"text",role:"textbox",accessibleName:"Search resources",placeholder:"Search resources",semanticDescriptor:"textbox: Search resources",disabled:false,readOnly:false},
+    ]};
+    expect(deterministicPlan("ec2",snapshot,{phase:"discovery",targetTopic:"ec2",pathname:"/",completedSteps:[]})).toMatchObject({action:"fill",rid:"r69",value:"ec2"});
+  });
+
+  it("prioritizes controls inside the active modal layer",()=>{
+    const snapshot={elements:[
+      {rid:"r65",tag:"a",role:"link",accessibleName:"EC2",semanticDescriptor:"link: EC2",disabled:false,inActiveLayer:false},
+      {rid:"r66",tag:"button",role:"button",accessibleName:"Continue",semanticDescriptor:"button: Continue",disabled:false,inActiveLayer:true},
+    ]};
+    expect(proposalFromScores("ec2",snapshot,[{rid:"r65",score:.85},{rid:"r66",score:.7}],{phase:"discovery",targetTopic:"ec2"})).toMatchObject({action:"click",rid:"r66"});
   });
 
   it("returns only strict grounded top-three choices for close local scores",()=>{
@@ -175,13 +202,27 @@ describe("Phase 4 governance boundary", () => {
     const attributes={role:"button","aria-label":"Liked Songs",tabindex:"0"};
     const node={tagName:"DIV",innerText:"",textContent:"",tabIndex:0,isContentEditable:false,disabled:false,type:"",parentElement:null,nodeType:1,isConnected:true,getAttribute:key=>attributes[key]??null,getBoundingClientRect:()=>({x:20,y:30,width:160,height:80,right:180,bottom:110,top:30,left:20})};
     const window={innerHeight:800,innerWidth:1200,Redactron:{},getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
-    const document={querySelectorAll:()=>[node],getElementById:()=>null};
+    const document={querySelectorAll:selector=>selector==="*"?[node]:selector.includes("a[href]")?[node]:[],getElementById:()=>null};
     runInNewContext(await source("src/pageStateExtractor.js"),{window,document,location:{origin:"https://example.test",pathname:"/"},Map,Array,Number,Math,Date});
     const snapshot=window.Redactron.extractSnapshot();
     expect(snapshot.elements).toHaveLength(1);
     expect(snapshot.elements[0].accessibleName).toBe("Liked Songs");
     expect(snapshot.elements[0].semanticDescriptor).toBe("button: Liked Songs");
     expect(snapshot.elements[0].rid).toBe("r0");
+  });
+
+  it("traverses open shadow roots and tags active modal controls",async()=>{
+    const sourceText=await source("src/pageStateExtractor.js"),rect={x:20,y:30,width:120,height:40,right:140,bottom:70,top:30,left:20};
+    const attrs=(values)=>key=>values[key]??null;
+    const shadowRoot={host:null,getElementById:()=>null,querySelectorAll(selector){if(selector==="*")return[dialog,modalButton];if(selector.includes("[role='dialog']"))return[dialog];if(selector.includes("a[href]"))return[modalButton];return[];}};
+    const host={tagName:"X-CONSOLE",nodeType:1,parentElement:null,shadowRoot,getAttribute:attrs({}),getBoundingClientRect:()=>rect};shadowRoot.host=host;
+    const dialog={tagName:"DIV",nodeType:1,parentElement:null,getRootNode:()=>shadowRoot,getAttribute:attrs({role:"dialog","aria-modal":"true","aria-label":"EC2 setup"}),matches:selector=>selector.includes("[role='region']"),querySelectorAll:()=>[],getBoundingClientRect:()=>rect};
+    const modalButton={tagName:"BUTTON",nodeType:1,parentElement:dialog,getRootNode:()=>shadowRoot,isConnected:true,tabIndex:0,disabled:false,type:"",isContentEditable:false,innerText:"Continue",textContent:"Continue",getAttribute:attrs({"aria-label":"Continue"}),getBoundingClientRect:()=>rect};
+    const pageButton={tagName:"BUTTON",nodeType:1,parentElement:null,isConnected:true,tabIndex:0,disabled:false,type:"",isContentEditable:false,innerText:"Background link",textContent:"Background link",getAttribute:attrs({role:"button","aria-label":"Background link"}),getBoundingClientRect:()=>rect};
+    const document={title:"Console",getElementById:()=>null,querySelectorAll(selector){if(selector==="*")return[host,pageButton];if(selector.includes("a[href]"))return[pageButton];return[];}};
+    const window={innerHeight:800,innerWidth:1200,Redactron:{},getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1",zIndex:"10"})};
+    runInNewContext(sourceText,{window,document,location:{origin:"https://console.example.test",pathname:"/"},Map,Array,Number,Math,Date,URL});
+    const elements=window.Redactron.extractSnapshot().elements;expect(elements.map(item=>item.accessibleName)).toEqual(["Background link","Continue"]);expect(elements[0].inActiveLayer).toBe(false);expect(elements[1].inActiveLayer).toBe(true);
   });
 
   it("proposes a strict rid-only deterministic click for an exact accessible-name token match", () => {
@@ -260,7 +301,7 @@ describe("Phase 4 governance boundary", () => {
     const attrs={href:"/collection/tracks",tabindex:"0"};
     const link={tagName:"A",nodeType:1,parentElement:parent,innerText:"",textContent:"",tabIndex:0,isContentEditable:false,disabled:false,type:"",isConnected:true,hasAttribute:key=>key==="href",getAttribute:key=>attrs[key]??null,getBoundingClientRect:()=>rect};
     const window={innerHeight:800,innerWidth:1200,Redactron:{},getComputedStyle:node=>node===link?{display:"block",visibility:"visible",opacity:"0",position:"absolute"}:{display:"block",visibility:"visible",opacity:"1",position:"relative"}};
-    const document={querySelectorAll:()=>[link],getElementById:()=>null};
+    const document={querySelectorAll:selector=>selector==="*"?[link]:selector.includes("a[href]")?[link]:[],getElementById:()=>null};
     runInNewContext(await source("src/pageStateExtractor.js"),{window,document,location:{origin:"https://open.spotify.com",pathname:"/"},Map,Array,Number,Math,Date});
     expect(window.Redactron.extractSnapshot().elements[0].accessibleName).toBe("Liked Songs");
     parent.getAttribute=key=>key==="aria-hidden"?"true":null;

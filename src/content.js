@@ -20,6 +20,7 @@
     const texts = [];
     if (raw.title) texts.push({ key: "title", text: raw.title.slice(0, 2000) });
     if (raw.url) texts.push({ key: "url", text: raw.url.slice(0, 2000) });
+    (raw.headings||[]).forEach((heading,index)=>{if(typeof heading==="string"&&heading)texts.push({key:`heading:${index}`,text:heading.slice(0,1000)});});
     raw.elements.forEach((element, index) => {
       for (const field of ["text", "accessibleName", "label", "value", "placeholder", "testId"]) {
         if (typeof element[field] === "string" && element[field]) texts.push({ key: `${index}:${field}`, text: element[field].slice(0, 2000) });
@@ -64,6 +65,7 @@
       case "EXTERNAL_CANDIDATE_SELECTED": {
         if(msg.sessionId!==activeSession){sendResponse({ok:false});return false;}window.Redactron.selectCandidate(msg.rid);sendResponse({ok:true});return false;
       }
+      case "UPDATE_GUIDE": if(msg.context?.sessionId===activeSession){window.Redactron.updateGuide(msg.context,msg.status||"Finding the next safe step…");sendResponse({ok:true});return false;}sendResponse({ok:false});return false;
 
       case "CLEAR_HIGHLIGHT": {
         window.Redactron.clearHighlight();
@@ -71,8 +73,8 @@
         return false;
       }
 
-      case "BEGIN_SESSION": activeSession = msg.sessionId; vault.wipe(); vault.remember(Array.isArray(msg.tokens)?msg.tokens:[]); sendResponse({ok:true}); return false;
-      case "END_SESSION": if (!msg.sessionId || activeSession === msg.sessionId) { activeSession = null; vault.wipe();window.Redactron.clearHighlight(); } sendResponse({ok:true}); return false;
+      case "BEGIN_SESSION": activeSession = msg.sessionId; vault.wipe(); vault.remember(Array.isArray(msg.tokens)?msg.tokens:[]);window.Redactron.showGuide(msg.context||{sessionId:msg.sessionId},"Finding topic and next safe action…");sendResponse({ok:true}); return false;
+      case "END_SESSION": if (!msg.sessionId || activeSession === msg.sessionId) { activeSession = null; vault.wipe();window.Redactron.hideGuide(); } sendResponse({ok:true}); return false;
       case "SCAN_EXPOSURE": {
         try { const findings = window.Redactron.findExposedStorage(window, text => window.Redactron.redactText(text));
           exposureEntries.clear(); findings.forEach(f => exposureEntries.set(f.id,{area:f.area,key:f.key}));

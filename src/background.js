@@ -1,9 +1,9 @@
-import { buildUserPrompt, validateAgentProposal, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText } from "./agentLoop.js";
+import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase } from "./agentLoop.js";
 import { createCapability, authorizeCapability, cancelCapability } from "./capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "./auditLedger.js";
 import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "./guidingSession.js";
 
-const MAX_STEPS=10;
+const MAX_STEPS=12;
 const SESSION_KEY="redactronGuidingSession";
 let agentState={running:false,sessionId:null,capability:null,goal:null,tabId:null,origin:null,history:[],stepCount:0,guidingSession:null,pendingChoices:null};
 const migration=(async()=>{
@@ -76,16 +76,19 @@ async function runModelDownloadWorkflow(sendResponse){
 async function startAgent(goal,tabId){
   await migration;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");return;}if(agentState.running)await stopAgent();
   const tab=await activeTab(tabId);if(!tab?.id||!tab.url){log("error","PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{log("error","PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}
-  const sessionId=crypto.randomUUID(),guidingSession=createGuidingSession({tabId:tab.id,goal:redactText(goal),maxSteps:MAX_STEPS}),capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});
+  const sessionId=crypto.randomUUID(),decomposition=decomposeGoal(goal),guidingSession=createGuidingSession({tabId:tab.id,goal:redactText(goal),targetTopic:decomposition.targetTopic,terminalIntent:decomposition.terminalIntent,maxSteps:MAX_STEPS}),capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});
   agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0,guidingSession,pendingChoices:null};await chrome.storage.session.set({[SESSION_KEY]:guidingSession});await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal)});
   while(agentState.running&&agentState.stepCount<MAX_STEPS){
     try{
       const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}
-      let response;try{response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}catch{await inject(tab.id);response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}
-      const planningSnapshot=filterCompletedTargets(response.snapshot,agentState.guidingSession.completedSteps,currentTab.url),sequenceContext={completedSteps:agentState.guidingSession.completedSteps,pathname:new URL(currentTab.url).pathname};log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});
+      try{await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal),context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal}});}catch{await inject(tab.id);await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal),context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal}});}
+      let response;try{response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}catch{await inject(tab.id);await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:collectSensitiveTokens(goal),context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal}});response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}
+      const planningSnapshot=filterCompletedTargets(response.snapshot,agentState.guidingSession.completedSteps,currentTab.url),phase=getGuidePhase(goal,planningSnapshot,agentState.guidingSession.completedSteps),sequenceContext={completedSteps:agentState.guidingSession.completedSteps,pathname:new URL(currentTab.url).pathname,phase:phase.phase,targetTopic:agentState.guidingSession.targetTopic};log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});
+      if(phase.phase==="action"&&phase.terminalIntent==="open"&&phase.targetTopic){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
       const local=await requestLlm("STATUS");let action;
-      if(local.ready){const prompt=JSON.parse(buildUserPrompt({goal,snapshot:planningSnapshot,history:agentState.history}));const result=await requestLlm("RANK_CANDIDATES",prompt);action=result.ready?proposalFromScores(goal,planningSnapshot,result.scores,sequenceContext):deterministicPlan(goal,planningSnapshot,sequenceContext);}
-      else{if(!["LOCAL_MODEL_NOT_INSTALLED","LOCAL_MODEL_NOT_READY"].includes(local.code))log("warn",/^[A-Z0-9_]+$/.test(local.code||"")?local.code:"LOCAL_SEMANTIC_MODEL_ERROR");action=deterministicPlan(goal,planningSnapshot,sequenceContext);}
+      if(local.ready){const prompt=JSON.parse(buildUserPrompt({goal:phase.planningGoal,snapshot:planningSnapshot,history:agentState.history}));const result=await requestLlm("RANK_CANDIDATES",prompt);action=result.ready?proposalFromScores(phase.planningGoal,planningSnapshot,result.scores,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic}):deterministicPlan(phase.planningGoal,planningSnapshot,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic});}
+      else{if(!["LOCAL_MODEL_NOT_INSTALLED","LOCAL_MODEL_NOT_READY"].includes(local.code))log("warn",/^[A-Z0-9_]+$/.test(local.code||"")?local.code:"LOCAL_SEMANTIC_MODEL_ERROR");action=deterministicPlan(phase.planningGoal,planningSnapshot,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic});}
+      if(!agentState.running)break;
       if(action.action==="unclear"||action.action==="done"){if(action.action==="unclear")log("info","NO_SAFE_ACTION",undefined,undefined,action.reason);agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
       if(action.action==="disambiguate"){
         action=validateDisambiguation(action,planningSnapshot,goal);if(action.action!=="disambiguate"){log("info","NO_SAFE_ACTION",undefined,undefined,action.reason);break;}
@@ -94,8 +97,9 @@ async function startAgent(goal,tabId){
       log("step","PLAN_MATCH",undefined,undefined,action.reason);
       const result=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",action,sessionId,context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal}});agentState.pendingChoices=null;
       if(!result?.ok){log("error","TARGET_REJECTED",undefined,undefined,typeof result?.reason==="string"?result.reason:"TARGET_REJECTED");break;}if(!result.executed)break;
-      const executedAction=result.action||action,executedLabel=result.label||planningSnapshot.elements.find(element=>element.rid===executedAction.rid)?.accessibleName||"control";agentState.history.push({action:executedAction.action,rid:executedAction.rid,label:executedLabel});agentState.guidingSession=recordCompletedStep(agentState.guidingSession,executedLabel,currentTab.url);agentState.stepCount++;await persistGuidingSession();await record(currentTab,"action",executedAction.action,response.hitsByType);log("step","GUIDING_STEP_COMPLETE",agentState.guidingSession.stepNumber-1,undefined,`Completed step ${agentState.guidingSession.stepNumber-1}: ${redactText(executedLabel).slice(0,80)}`);
+      const executedAction=result.action||action,executedLabel=result.label||planningSnapshot.elements.find(element=>element.rid===executedAction.rid)?.accessibleName||"control";agentState.history.push({action:executedAction.action,rid:executedAction.rid,label:executedLabel});agentState.guidingSession=recordCompletedStep(agentState.guidingSession,executedLabel,currentTab.url,executedAction.rid);agentState.stepCount++;await persistGuidingSession();await record(currentTab,"action",executedAction.action,response.hitsByType);log("step","GUIDING_STEP_COMPLETE",agentState.guidingSession.stepNumber-1,undefined,`Completed step ${agentState.guidingSession.stepNumber-1}: ${redactText(executedLabel).slice(0,80)}`);
       if(!agentState.guidingSession.active){log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
+      try{await chrome.tabs.sendMessage(tab.id,{type:"UPDATE_GUIDE",context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal},status:"Step confirmed · finding the next safe action…"});}catch{}
       try{await chrome.tabs.sendMessage(tab.id,{type:"WAIT_FOR_SETTLE"});}catch{await new Promise(resolve=>setTimeout(resolve,1200));}
     }catch{log("error","LOCAL_LLM_UNAVAILABLE");break;}
   }

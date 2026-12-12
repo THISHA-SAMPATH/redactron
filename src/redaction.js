@@ -85,9 +85,11 @@
     let title=snapshot.title,url=snapshot.url;
     if(title){const result=redactText(title,counters,nerByField.title||[]);title=result.redacted;allHits.push(...result.hits);}
     if(url){const result=redactText(url,counters,nerByField.url||[]);url=result.redacted;allHits.push(...result.hits);}
+    const headings=(snapshot.headings||[]).map((heading,index)=>{const result=redactText(heading,counters,nerByField[`heading:${index}`]||[]);allHits.push(...result.hits);return result.redacted;});
     const textFields=elements.flatMap(el=>[el.text,el.label,el.accessibleName,el.semanticDescriptor,el.value,el.placeholder,el.destination,el.testId]).filter(Boolean);
     if(title)textFields.push(title);if(url)textFields.push(url);
-    return {snapshot:{...snapshot,title,url,elements},hits:allHits,verified:textFields.every(value=>verifyRedaction(value).ok)};
+    textFields.push(...headings);
+    return {snapshot:{...snapshot,title,url,headings,elements},hits:allHits,verified:textFields.every(value=>verifyRedaction(value).ok)};
   }
 
   window.Redactron=window.Redactron||{};

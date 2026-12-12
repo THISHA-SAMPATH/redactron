@@ -5,6 +5,7 @@ import { buildUserPrompt, parseAgentResponse } from "../src/agentLoop.js";
 
 const root = new URL("../", import.meta.url);
 async function source(path) { return readFile(new URL(path, root), "utf8"); }
+function mockElement(){return{style:{},className:"",listeners:{},children:[],setAttribute(){},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(child){this.children.push(child);},append(...children){this.children.push(...children);},attachShadow(){const shadow={children:[],appendChild(child){this.children.push(child);},querySelectorAll(){return[];}};this.shadowRoot=shadow;return shadow;},set textContent(value){this._text=value;},get textContent(){return`${this._text||""}${(this.children||[]).map(child=>child.textContent||"").join(" ")}`;},remove(){}};}
 
 function loadContentScript(path, window, document, extra={}) {
   return readFile(new URL(path, root), "utf8").then(code => runInNewContext(code,{window,document,location:{origin:"https://example.test",pathname:"/path",search:"?private=1",hash:"#secret"},Date,Map,Number,Array,String,Math,URL,...extra}));
@@ -96,7 +97,7 @@ describe("local privacy boundary",()=>{
 
   it("rejects invalid and stale grounder targets without fuzzy matching",async()=>{
     const code=await source("src/actionGrounder.js");
-    const children=[];const document={documentElement:{appendChild:n=>children.push(n)},querySelectorAll:()=>[],createElement:()=>({style:{},className:"",set innerHTML(v){this._html=v;},get innerHTML(){return this._html;}})};
+    const children=[];const document={documentElement:{appendChild:n=>children.push(n)},querySelectorAll:()=>[],createElement:mockElement};
     const stale={isConnected:false};const window={Redactron:{resolveElement:()=>stale}};
     runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
     await expect(window.Redactron.proposeAction({action:"click",rid:"invalid"},[])).resolves.toMatchObject({ok:false,reason:"invalid_target"});
@@ -104,16 +105,15 @@ describe("local privacy boundary",()=>{
   });
 
   it("flags cross-origin form destinations and high-impact actions before confirmation",async()=>{
-    const code=await source("src/actionGrounder.js");const created=[];const handlers={};
-    const document={documentElement:{appendChild:n=>created.push(n)},querySelectorAll:()=>[],createElement:()=>({style:{},className:"",listeners:{},children:[],addEventListener(type,fn){this.listeners[type]=fn;},appendChild(child){this.children.push(child);},append(...children){this.children.push(...children);},set textContent(v){this._text=v;},get textContent(){return`${this._text||""}${this.children.map(child=>child.textContent||"").join(" ")}`;},get innerHTML(){return this.textContent;},remove(){}})};
+    const code=await source("src/actionGrounder.js");const created=[];
+    const document={documentElement:{appendChild:n=>created.push(n)},querySelectorAll:()=>[],createElement:mockElement};
     const node={isConnected:true,tagName:"BUTTON",type:"submit",innerText:"Delete account",parentElement:null,disabled:false,getBoundingClientRect:()=>({x:10,y:10,width:90,height:30,right:100,bottom:40,top:10,left:10}),getAttribute:()=>null,closest:selector=>selector==="form"?{action:"https://payments.example/transfer"}:null,scrollIntoView(){},click(){this.clicked=true;}};
     const window={Redactron:{resolveElement:()=>node}};
     runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
     const pending=window.Redactron.proposeAction({action:"click",rid:"r1",reason:"Delete this account"},[{rid:"r1"}]);
-    const tooltip=created.find(n=>n.className==="redactron-tooltip");
-    expect(tooltip.textContent).toContain("Cross-origin destination");expect(tooltip.textContent).toContain("High-impact action");
-    expect(tooltip.children.map(child=>child.className)).toEqual(["redactron-tooltip-text","redactron-btn redactron-btn-confirm","redactron-btn redactron-btn-skip"]);
-    const confirmButton=tooltip.children[1];confirmButton.listeners.click();
+    const hud=created.find(n=>n.id==="redactron-quick-guide"),panel=hud.shadowRoot.children.find(n=>n.className==="guide-panel");
+    expect(panel.textContent).toContain("Cross-origin destination");expect(panel.textContent).toContain("High-impact action");
+    const flatten=node=>[node,...(node.children||[]).flatMap(flatten)],confirmButton=flatten(panel).find(n=>n.className==="guide-button guide-primary");expect(confirmButton.textContent).toBe("Confirm & Continue");confirmButton.listeners.click();
     await expect(pending).resolves.toMatchObject({ok:true,executed:true,metadata:{crossOrigin:true,highRisk:true}});
   });
 });

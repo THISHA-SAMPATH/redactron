@@ -1,8 +1,8 @@
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
 
-export function createCapability({ sessionId, allowedOrigin, allowedActions = ["click", "fill", "focus"], maxSteps = 10, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
+export function createCapability({ sessionId, allowedOrigin, allowedActions = ["click", "fill", "focus"], maxSteps = 12, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
   if (typeof sessionId !== "string" || !sessionId || typeof allowedOrigin !== "string") throw new Error("INVALID_CAPABILITY");
-  return { sessionId, allowedOrigin, allowedActions: [...new Set(allowedActions)], maxSteps: Math.min(10, Math.max(1, maxSteps)), expiresAt: now + ttlMs, steps: 0, cancelled: false };
+  return { sessionId, allowedOrigin, allowedActions: [...new Set(allowedActions)], maxSteps: Math.min(12, Math.max(1, maxSteps)), expiresAt: now + ttlMs, steps: 0, cancelled: false };
 }
 
 export function authorizeCapability(capability, { sessionId, origin, action, now = Date.now() }) {
