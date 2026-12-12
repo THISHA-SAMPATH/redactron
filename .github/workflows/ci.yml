@@ -30,8 +30,10 @@ jobs:
         run: npm run build
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Install virtual display for extension E2E
+        run: sudo apt-get update && sudo apt-get install --yes xvfb
       - name: Browser boundary E2E
-        run: npm run test:e2e
+        run: xvfb-run -a env PW_HEADED=1 npm run test:e2e
       - name: Compile Python sources
         run: python -m py_compile ai/*.py datasets/*.py benchmarks/*.py
       - name: Verify deterministic evaluation corpus generation

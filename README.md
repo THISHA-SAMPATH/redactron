@@ -1,13 +1,13 @@
-# Redactron
+# Redactron v1.0
 
-**Local first AI privacy firewall and governed browser copilot for Chrome Manifest V3.** Redactron scans accessible page controls and browser page storage on-device, redacts sensitive values, and helps users find controls with local semantic ranking. Page content, goals, and credentials are not sent to cloud LLM APIs. Every proposed interaction remains grounded to a current visible control and requires explicit user confirmation.
+**100% Local-First AI Privacy Firewall & Governed Browser Copilot (Chrome MV3).** Redactron scans accessible page controls and `localStorage` / `sessionStorage` on-device, redacts sensitive values, and helps users find controls with local semantic ranking. Page content, goals, and credentials are not sent to cloud LLM APIs. Every proposed interaction remains grounded to a current visible control and requires explicit user confirmation.
 
 ## Core capabilities
 
-- **Local perception and redaction:** The content script extracts visible interactive controls and selected page context, redacts PII and secrets, and scans `localStorage` and `sessionStorage` locally. Redaction placeholders are resolved from a volatile session token vault and are not written to the audit ledger.
-- **CPU WASM semantic grounding:** The explicitly user-downloaded, pinned `Xenova/all-MiniLM-L6-v2` sentence embedding model runs with Transformers.js and ONNX Runtime Web on CPU WebAssembly. Before model setup, Redactron uses a domain-agnostic TF-IDF and character-trigram cosine ranker. Inference and scanning do not use WebGPU or cloud LLM endpoints.
+- **Zero-cloud PII and secret redaction:** The content script extracts visible interactive controls and selected page context, redacts PII and secrets, and scans `localStorage` and `sessionStorage` locally. Redaction placeholders are resolved from a volatile session token vault and are not written to the audit ledger.
+- **Local CPU WebAssembly semantic grounding:** The explicitly user-downloaded, pinned `Xenova/all-MiniLM-L6-v2` sentence embedding model runs with Transformers.js and ONNX Runtime Web on CPU WebAssembly. Before model setup, Redactron uses a domain-agnostic TF-IDF and character-trigram cosine ranker. Inference and scanning require no WebGPU and do not use cloud LLM endpoints.
 - **Anti-cloaking extraction:** Extraction checks ancestor visibility and viewport bounds, traverses open Shadow DOM roots, and recognizes visible modal, menu, and listbox layers. It filters hidden and off-screen content while retaining supported accessible overlays and stretched links. PII-redacted semantic descriptors combine role, accessible name, and landmark context.
-- **Governed Quick Guide:** Natural-language goals are split into a topic and terminal intent. Redactron discovers a topic, can use a visible search field when no relevant navigation control is found, then plans the requested action. Close matches are shown as explicit choices. A floating Shadow DOM guide shows progress and consequences; every click or fill requires confirmation.
+- **CapabilityBroker and Pre-Execution Consequence Confirmation:** Natural-language goals are split into a topic and terminal intent. Redactron discovers a topic, can use a visible search field when no relevant navigation control is found, then plans the requested action. Close matches are shown as explicit choices. A floating Shadow DOM guide shows progress and consequences; every click or fill requires CapabilityBroker authorization and explicit confirmation.
 - **Capability and audit controls:** `CapabilityBroker` authorizes actions for the active origin and bounded session. Approved actions are recorded in a local SHA-256 hash-chained receipt ledger that can be verified from the popup.
 
 ## Architecture and data flow
@@ -80,7 +80,7 @@ npm test
 npm run build
 ```
 
-The Playwright Chromium boundary test uses a synthetic local fixture and a temporary extension copy with loopback-only test access:
+The Playwright Chromium boundary test uses a synthetic local fixture and a temporary extension copy with loopback-only test access. CI installs Chromium with `npx playwright install --with-deps chromium`, then runs the extension in headed mode inside Xvfb because Chromium extension loading uses a persistent headed context on Linux:
 
 ```bash
 npx playwright install chromium
