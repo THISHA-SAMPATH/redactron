@@ -2,7 +2,7 @@
   let hudHost=null,hudRoot=null,pendingResolve=null,activeCandidateChooser=null,activeChoiceCancel=null,guideContext={};
   const colors={paper:"#191d23",ink:"#f7f4ec",accent:"#f2b705",border:"rgba(255,255,255,.18)"};
   function ensureHud(){
-    if(hudRoot)return hudRoot;hudHost=document.createElement("div");hudHost.id="redactron-quick-guide";hudHost.setAttribute("data-redactron-ui","true");hudHost.setAttribute("popover","manual");hudHost.style.position="fixed";hudHost.style.inset="0";hudHost.style.zIndex="2147483647";hudHost.style.pointerEvents="none";hudHost.style.contain="layout style";hudHost.style.margin="0";hudHost.style.padding="0";hudHost.style.border="0";hudHost.style.background="transparent";hudHost.style.maxWidth="none";hudHost.style.maxHeight="none";hudRoot=hudHost.attachShadow({mode:"open"});document.documentElement.appendChild(hudHost);try{hudHost.showPopover?.();}catch{}return hudRoot;
+    if(hudRoot)return hudRoot;hudHost=document.createElement("div");hudHost.id="redactron-quick-guide";hudHost.setAttribute("data-redactron-ui","true");hudHost.style.position="fixed";hudHost.style.inset="0";hudHost.style.zIndex="2147483647";hudHost.style.pointerEvents="none";hudHost.style.contain="layout style";hudHost.style.margin="0";hudHost.style.padding="0";hudHost.style.border="0";hudHost.style.background="transparent";hudHost.style.maxWidth="none";hudHost.style.maxHeight="none";hudRoot=hudHost.attachShadow({mode:"open"});document.documentElement.appendChild(hudHost);return hudRoot;
   }
   function style(node,values){Object.assign(node.style,values);}
   function el(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
