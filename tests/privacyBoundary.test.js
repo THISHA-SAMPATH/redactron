@@ -104,6 +104,24 @@ describe("local privacy boundary",()=>{
     await expect(window.Redactron.proposeAction({action:"click",rid:"r1"},[{rid:"r1"}])).resolves.toMatchObject({ok:false});
   });
 
+  it("recovers a stale RID only through one exact accessible-name and role match",async()=>{
+    const code=await source("src/actionGrounder.js"),created=[];
+    const element={isConnected:true,nodeType:1,tagName:"BUTTON",type:"button",innerText:"Continue",disabled:false,readOnly:false,tabIndex:0,parentElement:null,getAttribute:name=>name==="aria-label"?"Continue":null,getBoundingClientRect:()=>({x:10,y:10,width:100,height:30,right:110,bottom:40,top:10,left:10}),closest:()=>null,scrollIntoView(){},click(){this.clicked=true;}};
+    const document={documentElement:{appendChild:node=>created.push(node)},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:rid=>rid==="r0"?element:null}};
+    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
+    const pending=window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button",reason:"Continue setup"},[{rid:"r0",role:"button",accessibleName:"Continue",disabled:false}]);
+    const hud=created.find(node=>node.id==="redactron-quick-guide"),panel=hud.shadowRoot.children.find(node=>node.className==="guide-panel"),flatten=node=>[node,...(node.children||[]).flatMap(flatten)];
+    flatten(panel).find(node=>node.className==="guide-button guide-primary").listeners.click();
+    await expect(pending).resolves.toMatchObject({ok:true,executed:true,label:"Continue"});expect(element.clicked).toBe(true);
+  });
+
+  it("rejects stale RID recovery when the exact role and accessible name are ambiguous",async()=>{
+    const code=await source("src/actionGrounder.js"),document={documentElement:{appendChild(){}},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:()=>null}};
+    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
+    const elements=[{rid:"r1",role:"button",accessibleName:"Continue",disabled:false},{rid:"r2",role:"button",accessibleName:"Continue",disabled:false}];
+    await expect(window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button"},elements)).resolves.toMatchObject({ok:false,reason:"stale_element"});
+  });
+
   it("flags cross-origin form destinations and high-impact actions before confirmation",async()=>{
     const code=await source("src/actionGrounder.js");const created=[];
     const document={documentElement:{appendChild:n=>created.push(n)},querySelectorAll:()=>[],createElement:mockElement};

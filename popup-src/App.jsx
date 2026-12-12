@@ -112,14 +112,20 @@ export default function App() {
     setEntries([]);
     setRedactedCount(0);
     setRunning(true);
-    await chrome.runtime.sendMessage({ type: "START_AGENT", goal: goal.trim(), tabId: await targetTabId() });
+    try {
+      const response=await chrome.runtime.sendMessage({ type: "START_AGENT", goal: goal.trim(), tabId: await targetTabId() });
+      if(!response?.ok){setRunning(false);addLocalEntry({type:"error",text:"Could not start the guide; no action was taken."});}
+    } catch {
+      setRunning(false);addLocalEntry({type:"error",text:"Could not start the guide; no action was taken."});
+      chrome.runtime.sendMessage({type:"STOP_AGENT"}).catch(()=>{});
+    }
   };
 
   const stopAgent = async () => {
     await chrome.runtime.sendMessage({ type: "STOP_AGENT" });
     setRunning(false);
   };
-  const chooseCandidate = useCallback(async(sessionId,rid)=>{try{const result=await chrome.runtime.sendMessage({type:"AGENT_CANDIDATE_SELECTED",sessionId,rid});if(!result?.ok)addLocalEntry({type:"error",text:"That candidate is no longer available; no action was taken."});}catch{addLocalEntry({type:"error",text:"Could not confirm that candidate; no action was taken."});}},[addLocalEntry]);
+  const chooseCandidate = useCallback(async(sessionId,rid)=>{try{const result=await chrome.runtime.sendMessage({type:"AGENT_CANDIDATE_SELECTED",sessionId,rid});if(!result?.ok){setRunning(false);addLocalEntry({type:"error",text:"That candidate is no longer available; no action was taken."});chrome.runtime.sendMessage({type:"STOP_AGENT"}).catch(()=>{});}}catch{setRunning(false);addLocalEntry({type:"error",text:"Could not confirm that candidate; no action was taken."});chrome.runtime.sendMessage({type:"STOP_AGENT"}).catch(()=>{});}},[addLocalEntry]);
 
   const scanPage = async () => {
     setScanning(true);

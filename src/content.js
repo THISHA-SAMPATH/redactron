@@ -53,9 +53,9 @@
       }
 
       case "PROPOSE_ACTION": {
-        window.Redactron
-          .proposeAction(msg.action, lastRedactedElements, value => vault.hydrate(value),msg.context||{})
-          .then((result) => sendResponse(result));
+        buildRedactedSnapshot()
+          .then(({snapshot})=>window.Redactron.proposeAction(msg.action,snapshot.elements,value=>vault.hydrate(value),msg.context||{}))
+          .then((result) => sendResponse(result),()=>sendResponse({ok:false,reason:"snapshot_unavailable"}));
         return true; // async response
       }
 

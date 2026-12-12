@@ -63,10 +63,10 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"disambiguate",candidates:ranked.filter(row=>top.score-row.score<0.025).slice(0,3).map(row=>candidateChoice(row.element,action,modality.value)),reason:"Choose the control that best matches your goal."};
   let winner=top;
   if(same.length>1){winner=[...same].sort((a,b)=>Number(b.element.inMain)-Number(a.element.inMain)||b.area-a.area||a.element.rid.localeCompare(b.element.rid))[0];}
-  return{action,rid:winner.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),reason:`Matched '${redactText(winner.name||"control").slice(0,80)}'`};
+  return{action,rid:winner.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),targetName:redactText(String(winner.element.accessibleName||"")).slice(0,120),targetRole:String(winner.element.role||"").slice(0,40),reason:`Matched '${redactText(winner.name||"control").slice(0,80)}'`};
 }
 function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),type=String(element.type||"").toLowerCase(),role=String(element.role||"").toLowerCase();if(action==="fill")return((tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type))&&!element.disabled&&!element.readOnly)||element.contentEditable===true;if(action==="focus")return true;if((tag==="input"&&!/^(button|submit|reset|checkbox|radio|image)$/.test(type)||tag==="textarea"||element.contentEditable===true)&&!["button","link","menuitem","tab"].includes(role))return false;return["a","button","summary","select"].includes(tag)||["button","link","menuitem","tab"].includes(role)||Number(element.tabIndex)>=0;}
-function candidateChoice(element,action,value){return{rid:element.rid,action,...(value!==undefined?{value}:{}),label:redactText(String(element.accessibleName||element.label||element.text||element.placeholder||"control")).slice(0,100)};}
+function candidateChoice(element,action,value){return{rid:element.rid,action,...(value!==undefined?{value}:{}),label:redactText(String(element.accessibleName||element.label||element.text||element.placeholder||"control")).slice(0,100),targetName:redactText(String(element.accessibleName||"")).slice(0,120),targetRole:String(element.role||"").slice(0,40)};}
 function milestoneBoost(goal,snapshot,element,sequence){
   if(!/\b(create|set\s+up|configure|build|launch)\b/i.test(goal||""))return 0;
   const role=String(element.role||"").toLowerCase(),tag=String(element.tag||"").toLowerCase(),label=String(element.accessibleName||element.label||element.text||"");
@@ -108,9 +108,9 @@ function validateDisambiguation(proposal,snapshot,goal=""){
   if(proposal?.action!=="disambiguate"||!Array.isArray(proposal.candidates)||proposal.candidates.length<2||proposal.candidates.length>3)return{action:"unclear",reason:"Invalid candidate choice."};
   const seen=new Set(),candidates=[];
   for(const candidate of proposal.candidates){
-    if(!candidate||Object.keys(candidate).some(key=>!new Set(["rid","action","value","label"]).has(key))||!/^r\d{1,8}$/.test(candidate.rid||"")||seen.has(candidate.rid)||!["click","fill","focus"].includes(candidate.action))return{action:"unclear",reason:"Invalid candidate choice."};
+    if(!candidate||Object.keys(candidate).some(key=>!new Set(["rid","action","value","label","targetName","targetRole"]).has(key))||!/^r\d{1,8}$/.test(candidate.rid||"")||seen.has(candidate.rid)||!["click","fill","focus"].includes(candidate.action))return{action:"unclear",reason:"Invalid candidate choice."};
     const matches=(snapshot?.elements||[]).filter(item=>item.rid===candidate.rid),element=matches[0];
-    if(matches.length!==1||!element||element.disabled||!isCandidateType(element,candidate.action)||typeof candidate.label!=="string"||!candidate.label.trim()||candidate.label!==String(element.accessibleName||element.label||element.text||element.placeholder||"control").slice(0,100))return{action:"unclear",reason:"Candidate is not an active grounded target."};
+    if(matches.length!==1||!element||element.disabled||!isCandidateType(element,candidate.action)||typeof candidate.label!=="string"||!candidate.label.trim()||candidate.label!==String(element.accessibleName||element.label||element.text||element.placeholder||"control").slice(0,100)||candidate.targetName!==String(element.accessibleName||"").slice(0,120)||candidate.targetRole!==String(element.role||"").slice(0,40))return{action:"unclear",reason:"Candidate is not an active grounded target."};
     if(candidate.action==="fill"&&(typeof candidate.value!=="string"||candidate.value.length>500))return{action:"unclear",reason:"Invalid fill candidate."};
     if(candidate.action!=="fill"&&candidate.value!==undefined)return{action:"unclear",reason:"Invalid candidate action."};
     seen.add(candidate.rid);candidates.push(candidate);
@@ -123,7 +123,7 @@ function proposalFromScores(goal,snapshot,scores,sequence={}){
   const modality=inferModality(goal),eligible=getAgentCandidates(goal,snapshot),byRid=new Map(eligible.map(candidate=>[candidate.rid,candidate]));
   if(modality.action==="fill"&&modality.intent==="search"){
     const searchControls=(snapshot?.elements||[]).filter(element=>byRid.has(element.rid)&&!element.disabled&&!element.readOnly&&isCandidateType(element,"fill")&&(String(element.role||"").toLowerCase()==="searchbox"||(String(element.tag||"").toLowerCase()==="input"&&String(element.type||"").toLowerCase()==="search")));
-    if(searchControls.length===1)return{action:"fill",rid:searchControls[0].rid,value:modality.value,reason:"Selected the unique visible search control"};
+    if(searchControls.length===1)return{action:"fill",rid:searchControls[0].rid,value:modality.value,targetName:redactText(String(searchControls[0].accessibleName||"")).slice(0,120),targetRole:String(searchControls[0].role||"").slice(0,40),reason:"Selected the unique visible search control"};
   }
   const rows=scores.filter(row=>byRid.has(row?.rid)&&Number.isFinite(row.score)).map(row=>({row,element:(snapshot.elements||[]).find(el=>el.rid===row.rid)})).filter(item=>item.element&&!item.element.disabled&&isCandidateType(item.element,modality.action)).map(item=>({...item,adjustedScore:item.row.score+milestoneBoost(goal,snapshot,item.element,sequence)+(item.element.inActiveLayer?0.25:0)})).sort((a,b)=>b.adjustedScore-a.adjustedScore);
   if(!rows.length||rows[0].adjustedScore<0.2)return searchFirstFallback(goal,snapshot,sequence)||{action:"unclear",reason:"No semantically relevant control was found."};
@@ -139,7 +139,7 @@ function proposalFromScores(goal,snapshot,scores,sequence={}){
   }else if(same.length>1&&same.every(item=>sameDestination(item.element,same[0].element))){
     selected=[...same].sort((a,b)=>Number(b.element.inMain)-Number(a.element.inMain)||(Number(b.element.position?.w)||0)*(Number(b.element.position?.h)||0)-(Number(a.element.position?.w)||0)*(Number(a.element.position?.h)||0))[0];
   }
-  return{action:modality.action,rid:selected.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),reason:"Local semantic match"};
+  return{action:modality.action,rid:selected.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),targetName:redactText(String(selected.element.accessibleName||"")).slice(0,120),targetRole:String(selected.element.role||"").slice(0,40),reason:"Local semantic match"};
 }
 function sameDestination(a,b){return typeof a?.destination==="string"&&a.destination.length>0&&a.destination===b?.destination;}
 
@@ -149,7 +149,7 @@ function searchFirstFallback(goal,snapshot,sequence={}){
   const fields=(snapshot?.elements||[]).filter(el=>/^r\d{1,8}$/.test(el.rid||"")&&!el.disabled&&!el.readOnly&&isCandidateType(el,"fill")&&(String(el.role||"").toLowerCase()==="searchbox"||(String(el.tag||"").toLowerCase()==="input"&&String(el.type||"").toLowerCase()==="search")||(String(el.tag||"").toLowerCase()==="input"&&/\b(search|find)\b/i.test(`${el.accessibleName||""} ${el.placeholder||""}`)))&&!alreadyCompleted(el,sequence.completedSteps,pathname));
   if(!fields.length)return null;const scores=scoreDescriptors(topic,fields.map(el=>String(el.semanticDescriptor||`${el.role||el.tag}: ${el.accessibleName||el.placeholder||""}`))),ranked=fields.map((element,index)=>({element,score:scores[index]})).sort((a,b)=>b.score-a.score);
   if(ranked.length>1&&ranked[0].score-ranked[1].score<0.04)return{action:"disambiguate",candidates:ranked.slice(0,3).map(row=>candidateChoice(row.element,"fill",topic)),reason:"Choose the search field to find this topic."};
-  return{action:"fill",rid:ranked[0].element.rid,value:topic,reason:"Search the page for the requested topic"};
+  return{action:"fill",rid:ranked[0].element.rid,value:topic,targetName:redactText(String(ranked[0].element.accessibleName||"")).slice(0,120),targetRole:String(ranked[0].element.role||"").slice(0,40),reason:"Search the page for the requested topic"};
 }
 function alreadyCompleted(element,steps,pathname){const label=String(element.accessibleName||element.label||element.text||element.placeholder||"").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");return(steps||[]).some(step=>step.pathname===pathname&&step.normalizedLabel===label);}
 

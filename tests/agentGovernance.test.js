@@ -140,6 +140,14 @@ describe("Phase 4 governance boundary", () => {
     expect(grounder).not.toContain("fuzzyResolve");
   });
 
+  it("resets popup guiding state on start errors and stale candidate errors",async()=>{
+    const app=await source("popup-src/App.jsx"),grounder=await source("src/actionGrounder.js");
+    expect(app).toContain("if(!response?.ok){setRunning(false)");
+    expect(app).toContain("setRunning(false);addLocalEntry({type:\"error\",text:\"That candidate is no longer available");
+    expect(app).toContain("chrome.runtime.sendMessage({type:\"STOP_AGENT\"})");
+    expect(grounder).toContain('reason:"stale_candidate"');
+  });
+
   it("persists guiding progress and prevents repeating the same control on the same route",()=>{
     const session=createGuidingSession({tabId:7,goal:"create a project"});
     expect(session).toMatchObject({active:true,stepNumber:1,completedSteps:[],maxSteps:12,status:"guiding"});

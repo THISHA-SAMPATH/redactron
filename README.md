@@ -1,57 +1,111 @@
 # Redactron
 
-Redactron is a Manifest V3 browser extension for local PII scanning and confirmation-gated UI guidance. It requests the `activeTab` capability only after the user invokes the extension; it has no broad site host permission or declarative all-site content injection.
+**Local first AI privacy firewall and governed browser copilot for Chrome Manifest V3.** Redactron scans accessible page controls and browser page storage on-device, redacts sensitive values, and helps users find controls with local semantic ranking. Page content, goals, and credentials are not sent to cloud LLM APIs. Every proposed interaction remains grounded to a current visible control and requires explicit user confirmation.
 
-## Current state and limits
+## Core capabilities
 
-- Page scans use deterministic structured recognizers and optional local ONNX NER. The checked-in ONNX manifest is `fallback_rules_only`; no ONNX weights are included.
-- The semantic worker uses a pinned MiniLM sentence-embedding model on CPU WASM after explicit user download. Until it is downloaded and cached, the extension uses domain-agnostic TF-IDF + character-trigram ranking; ambiguous goals stop without an action.
-- The hybrid redactor checks Aadhaar Verhoeff and payment-card Luhn checksums. These and other rules do not guarantee complete PII detection. Obfuscations, unsupported languages, inaccessible DOM, shadow-root coverage, and free text can be missed.
-- The checked-in benchmark is synthetic-only. Its Presidio arm is measured in pattern-only mode (no local spaCy NLP model); Redactron NER arms use the explicitly labeled synthetic lexicon fallback because ONNX weights are absent. Do not cite fallback scores as model-quality results.
-- Browser E2E tests require Playwright's bundled Chromium. They exercise an unpacked extension against a local fixture, not real sites or all browser/driver combinations.
+- **Local perception and redaction:** The content script extracts visible interactive controls and selected page context, redacts PII and secrets, and scans `localStorage` and `sessionStorage` locally. Redaction placeholders are resolved from a volatile session token vault and are not written to the audit ledger.
+- **CPU WASM semantic grounding:** The explicitly user-downloaded, pinned `Xenova/all-MiniLM-L6-v2` sentence embedding model runs with Transformers.js and ONNX Runtime Web on CPU WebAssembly. Before model setup, Redactron uses a domain-agnostic TF-IDF and character-trigram cosine ranker. Inference and scanning do not use WebGPU or cloud LLM endpoints.
+- **Anti-cloaking extraction:** Extraction checks ancestor visibility and viewport bounds, traverses open Shadow DOM roots, and recognizes visible modal, menu, and listbox layers. It filters hidden and off-screen content while retaining supported accessible overlays and stretched links. PII-redacted semantic descriptors combine role, accessible name, and landmark context.
+- **Governed Quick Guide:** Natural-language goals are split into a topic and terminal intent. Redactron discovers a topic, can use a visible search field when no relevant navigation control is found, then plans the requested action. Close matches are shown as explicit choices. A floating Shadow DOM guide shows progress and consequences; every click or fill requires confirmation.
+- **Capability and audit controls:** `CapabilityBroker` authorizes actions for the active origin and bounded session. Approved actions are recorded in a local SHA-256 hash-chained receipt ledger that can be verified from the popup.
+
+## Architecture and data flow
+
+```text
+Popup goal / explicit scan request
+             │
+             ▼
+MV3 service worker ─── local session state, CapabilityBroker, SHA-256 receipts
+             │
+             ├── injects content modules into the user-invoked active tab
+             │
+             ▼
+Content script ─── open Shadow DOM extraction, visibility checks, redaction
+             │                         │
+             │                         └── local page-storage scan
+             ▼
+Offscreen inference host ─── CPU WASM MiniLM embeddings, or TF-IDF/trigram fallback
+             │
+             ▼
+Grounded candidate → consequence-aware Shadow DOM guide → user confirmation
+```
+
+The extension uses user-invoked `activeTab` and `scripting` access; it does not inject content scripts declaratively into every site. The extension CSP and inference worker constrain runtime inference to packaged extension assets. Network access to model hosts is requested only during the user-initiated model download. Page data and prompts are not included in that download.
 
 ## Install and build
 
-1. Install Node.js/npm and run `npm ci`.
-2. Run `npm test` for fast Vitest privacy and governance tests.
-3. Run `npm run build` to bundle the popup and local NER/semantic workers, including matching ONNX WASM assets.
-4. Open `chrome://extensions`, enable Developer mode, and select **Load unpacked** for this repository.
-5. Open the extension popup on a page to grant temporary `activeTab` access before scanning.
+### Requirements
 
-## Browser boundary E2E
+- Node.js 20 recommended, with npm.
+- Chrome or Chromium with Manifest V3 support.
+- Optional: enough browser storage for the local semantic model cache.
 
-Install Playwright's browser once during development setup, then run the suite:
+### Verify the repository
 
-```powershell
+```bash
+npm ci
+npm test
+npm run build
+```
+
+`npm test` runs the fast Vitest governance, privacy, extraction, and planning suite. `npm run build` rebuilds the popup and local inference workers, copies the ONNX Runtime WASM assets, and verifies runtime paths.
+
+### Load the unpacked extension
+
+1. Run `npm run build`.
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Select **Load unpacked** and choose the repository root containing `manifest.json`.
+4. Open the extension on a supported webpage and grant the tab access when prompted.
+5. Optionally open **Settings** and choose **Download & Initialize Local Semantic Model**. Chrome requests access to the model hosts for this explicit download. Once cached, inference runs locally; without weights, the deterministic TF-IDF/trigram fallback is available immediately.
+
+The `dist/` directory contains worker/runtime assets and the release archive; it is not the unpacked extension root.
+
+## Security boundaries and limitations
+
+- Redactron does not claim complete PII detection or universal DOM coverage. Rules and local NER can miss obfuscated values, unsupported formats, inaccessible or closed-shadow content, and text outside the extracted snapshot.
+- Open Shadow DOM is traversed; closed Shadow DOM cannot be inspected by page scripts.
+- The MiniLM model is optional and is not the PII redactor. Until installed, semantic ranking uses the local fallback. The checked-in NER manifest is rules-only unless separately trained ONNX weights are installed.
+- A page can change between scan and confirmation. Redactron re-extracts before grounding, checks visibility, role, action type, and exact accessible name when recovering a stale RID, and fails closed if recovery is not unique.
+- Confirmation reduces unintended actions but does not make a hostile webpage safe. Users should review the highlighted target and consequence badge, especially for submissions and cross-origin destinations.
+- The first model download requires explicit permission and network access to the approved artifact hosts. Redactron does not download weights during page scanning or inference. This describes the extension's code path, not a guarantee about Chrome, the operating system, or unrelated software.
+- No security system is guaranteed to be completely secure. See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for the disclosure policy, threat coverage, and non-guarantees.
+
+## Tests and browser verification
+
+The current Vitest suite covers redaction, local network boundaries, capability checks, semantic planning, Shadow DOM extraction, guide progress, and audit integrity:
+
+```bash
+npm test
+npm run build
+```
+
+The Playwright Chromium boundary test uses a synthetic local fixture and a temporary extension copy with loopback-only test access:
+
+```bash
 npx playwright install chromium
 npm run test:e2e
 ```
 
-The script rebuilds first, launches an isolated persistent Chromium context with a temporary copy of the unpacked extension, and serves only `tests/e2e/fixture.html` on loopback. That temporary test copy adds the single `http://127.0.0.1/*` host permission so Playwright can automate the extension without a physical toolbar click; the checked-in production manifest is not changed. E2E requests to remote origins fail the test. To run with a visible Chromium window, set `$env:PW_HEADED = "1"` before `npm run test:e2e`.
+The synthetic Presidio benchmark and Python training/export pipeline have separate prerequisites. Prepare their pinned wheels and model inputs before running offline. See [benchmarks/requirements.txt](benchmarks/requirements.txt), [ai/requirements.txt](ai/requirements.txt), and [ai/README.md](ai/README.md).
 
-## Synthetic benchmark and Microsoft Presidio
+## Benchmark and model development
 
-Prepare Python wheels and any NLP model before going offline. Presidio's default global recognizers do not cover every country-specific entity, so the harness explicitly enables/defines `IN_AADHAAR`, `IN_PAN`, and a narrow `SECRET_TOKEN` recognizer. A local spaCy model enables Presidio's learned person/location/entity arm; without it, the report labels Presidio as pattern-only. See [entity_mapping.json](benchmarks/entity_mapping.json) for exact canonical mappings.
+The benchmark corpus is synthetic and identity-isolated. Its Presidio arm is pattern-only unless a local spaCy model is provided; Redactron NER arms use a clearly labeled fallback when ONNX weights are absent. Do not treat fallback scores as trained-model quality measurements. Run the harness with:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --no-index --find-links D:\offline-wheelhouse -r benchmarks\requirements.txt
-# Optional, if this model has been prepared locally:
 python benchmarks\generate_eval_corpus.py --out benchmarks\data\eval_corpus.jsonl --seed 2027
-python benchmarks\run_benchmark.py --presidio-model en_core_web_sm
+python benchmarks\run_benchmark.py
 ```
 
-For the actual ONNX NER arm, also install the pinned local runtime/training dependencies from `ai/requirements.txt`, then train/export and install model/tokenizer assets as documented in [ai/README.md](ai/README.md). The benchmark verifies the ONNX manifest SHA-256 before loading weights. If no checkpoint is available, arm C reports a deterministic synthetic lexicon mock explicitly marked as not neural. Results are written to `benchmarks/results/latest_report.json` and `benchmarks/results/BENCHMARK_REPORT.md`.
+If the pinned English spaCy model has also been prepared locally, pass `--presidio-model en_core_web_sm` to enable Presidio's NLP recognizers; otherwise the benchmark labels that arm pattern-only.
 
-## Privacy and security documentation
+For synthetic training data and ONNX export, follow the exact offline setup and commands in [ai/README.md](ai/README.md). The extension stays in rules-only NER mode until a packaged ONNX artifact and tokenizer pass manifest verification.
 
-- [SECURITY.md](SECURITY.md) describes disclosure handling, model artifact integrity requirements, the extension egress boundary, and non-guarantees.
-- [Threat model](docs/THREAT_MODEL.md) maps STRIDE and agent-specific threats to source controls and tests.
-- [Architecture](docs/ARCHITECTURE.md) describes the MV3 lifecycle, local data flow, worker isolation, and hardware requirements.
+## Further documentation
 
-Scanning and inference stay local and the extension has no cloud provider configuration. The user may explicitly grant optional model-artifact hosts to download the configured public open-weight model into IndexedDB; this download sends no page contents, goals, or prompts. No model download occurs during scanning or inference. This is an implementation boundary, not a claim that the browser, host page, operating system, or every future dependency is incapable of network activity.
-
-## Offline NER training and export
-
-The Python training/export pipeline is local-input-only. Prepare the approved base checkpoint and a wheelhouse before disconnecting, then follow the exact Windows PowerShell setup and commands in [ai/README.md](ai/README.md). The extension stays in rules-only mode until a packaged ONNX artifact and tokenizer pass manifest verification.
+- [SECURITY.md](SECURITY.md) — reporting vulnerabilities, model integrity, network boundary, and non-guarantees.
+- [PRIVACY.md](PRIVACY.md) — permissions, local storage, telemetry, and Chrome Web Store disclosures.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — components, data lifecycle, worker isolation, and compatibility.
+- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) — STRIDE and agent-specific threats mapped to controls and tests.
+- [CHANGELOG.md](CHANGELOG.md) — release history.
