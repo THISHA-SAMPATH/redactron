@@ -42,7 +42,6 @@
     const parentText=isStretchedOverlay(el)?normalize(el.parentElement?.innerText):"";
     return [...new Set([el.getAttribute("aria-label"),labelled,el.getAttribute("title"),el.getAttribute("placeholder"),el.getAttribute("alt"),el.innerText,parentText].map(normalize).filter(Boolean))].join(" ").slice(0,120);
   }
-  function redact(value){const result=window.Redactron?.redactText?.(String(value||""));return result?.redacted||String(value||"");}
   function landmarkContext(el){
     const normalize=value=>String(value||"").replace(/\s+/g," ").trim();
     let landmark=null;for(let node=el;node&&!landmark;node=parentOrHost(node)){try{if(node.matches?.("main,nav,header,footer,aside,[role='main'],[role='navigation'],[role='region'],section"))landmark=node;}catch{}}
@@ -56,19 +55,32 @@
     const safeValue=isSensitive(el)?"":("value" in el?String(el.value||""):"");
     const role=el.getAttribute("role")||implicitRole(el),name=accessibleName(el),placeholder=el.getAttribute("placeholder")||"",context=landmarkContext(el);
     const label=[placeholder,safeValue].filter(Boolean).join(" ").slice(0,120);
-    const semanticDescriptor=redact(`${role}: ${name||""}${label?` (${label})`:""}${context?` (in ${context})`:""}`).slice(0,320);
+    const semanticDescriptor=`${role}: ${name||""}${label?` (${label})`:""}${context?` (in ${context})`:""}`.slice(0,320);
     let destination="";try{const raw=el.tagName.toLowerCase()==="a"?el.getAttribute("href"):el.closest?.("form")?.getAttribute("action");if(raw){const url=new URL(raw,location.href);destination=url.origin+url.pathname;}}catch{}
-    return {rid,tag:el.tagName.toLowerCase(),role,accessibleName:redact(name).slice(0,120),label:redact(name).slice(0,120),semanticDescriptor,text:redact((el.innerText||"").replace(/\s+/g," ").trim()).slice(0,200),value:redact(safeValue).slice(0,120),placeholder:redact(placeholder).slice(0,120),destination,type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled,readOnly:!!el.readOnly,inMain:typeof el.closest==="function"&&!!el.closest("main"),inActiveLayer:!!activeLayer&&isDescendantOf(el,activeLayer),position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
+    return {rid,tag:el.tagName.toLowerCase(),role,accessibleName:name.slice(0,120),label:name.slice(0,120),semanticDescriptor,text:(el.innerText||"").replace(/\s+/g," ").trim().slice(0,200),value:safeValue.slice(0,120),placeholder:placeholder.slice(0,120),destination,type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled,readOnly:!!el.readOnly,inMain:typeof el.closest==="function"&&!!el.closest("main"),inActiveLayer:!!activeLayer&&isDescendantOf(el,activeLayer),position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
   }
   function isDescendantOf(node,ancestor){for(let current=node;current;current=parentOrHost(current))if(current===ancestor)return true;return false;}
   function implicitRole(el){const t=el.tagName.toLowerCase();if(t==="a")return "link";if(t==="button")return "button";if(t==="input")return ["checkbox","radio"].includes(el.type)?el.type:"textbox";if(t==="select")return "combobox";if(t==="textarea")return "textbox";return "generic";}
-  function extractSnapshot(opts={}){
+  function extractRawSnapshot(opts={}){
     idCounter=0;registry.clear();
     const roots=collectOpenRoots(document),nodes=collectAcrossOpenRoots(INTERACTIVE_SELECTOR,roots),layers=collectAcrossOpenRoots(ACTIVE_LAYER_SELECTOR,roots).filter(layer=>isVisible(layer));
     activeLayer=layers.length?layers.reduce((top,layer)=>{let zi=0,topZi=0;try{zi=Number.parseInt(window.getComputedStyle(layer).zIndex,10)||0;topZi=Number.parseInt(window.getComputedStyle(top).zIndex,10)||0;}catch{}return zi>=topZi?layer:top;}):null;
     const elements=nodes.filter(el=>!isSensitive(el)&&isVisible(el)).slice(0,opts.maxElements||250).map(describeElement);
-    const headings=collectAcrossOpenRoots("h1,h2,h3,[role='heading']",roots).filter(isVisible).slice(0,30).map(node=>redact((node.innerText||node.textContent||"").replace(/\s+/g," ").trim()).slice(0,120)).filter(Boolean);
-    return {url:opts.includeUrl===false?undefined:location.origin+location.pathname,title:redact(document.title||"").slice(0,200),headings,elements,capturedAt:Date.now()};
+    const headings=collectAcrossOpenRoots("h1,h2,h3,[role='heading']",roots).filter(isVisible).slice(0,30).map(node=>(node.innerText||node.textContent||"").replace(/\s+/g," ").trim().slice(0,120)).filter(Boolean);
+    return {url:opts.includeUrl===false?undefined:location.origin+location.pathname,title:document.title||"",headings,elements,capturedAt:Date.now()};
+  }
+  async function extractSnapshot(opts={}){
+    const raw=extractRawSnapshot(opts),texts=[];
+    if(raw.title)texts.push({key:"title",text:raw.title.slice(0,2000)});
+    if(raw.url)texts.push({key:"url",text:raw.url.slice(0,2000)});
+    (raw.headings||[]).forEach((text,index)=>{if(text)texts.push({key:`heading:${index}`,text:text.slice(0,1000)});});
+    raw.elements.forEach((element,index)=>{for(const field of ["text","accessibleName","label","value","placeholder","testId"]){if(typeof element[field]==="string"&&element[field])texts.push({key:`${index}:${field}`,text:element[field].slice(0,2000)});}});
+    let ner={status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}};
+    if(texts.length&&typeof opts.detectSensitive==="function")try{ner=await opts.detectSensitive(texts)||ner;}catch{ner={status:"fallback_rules_only",code:"LOCAL_DETECTOR_UNAVAILABLE",spans:{}};}
+    const {snapshot,hits,verified}=window.Redactron.redactSnapshot(raw,ner?.status==="ready"?ner.spans:{});
+    if(opts.vault&&typeof opts.vault.replacePageValues==="function")opts.vault.replacePageValues(hits);
+    const hitsByType={};for(const hit of hits)hitsByType[hit.type]=(hitsByType[hit.type]||0)+1;
+    return {snapshot,hitCount:hits.length,hitsByType,verified,nerStatus:ner?.status==="ready"?"ready":"fallback_rules_only",nerCode:ner?.code||"MODEL_NOT_INSTALLED"};
   }
   function resolveElement(rid){return registry.get(rid)||null;}
   window.Redactron=window.Redactron||{};window.Redactron.extractSnapshot=extractSnapshot;window.Redactron.resolveElement=resolveElement;

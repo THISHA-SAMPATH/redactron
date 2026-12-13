@@ -134,7 +134,10 @@ describe("Phase 4 governance boundary", () => {
 
   it("keeps action confirmation consequence-aware and blocks stale action targets", async () => {
     const grounder=await source("src/actionGrounder.js");
-    expect(grounder).toContain('risk:crossOrigin||highRisk?"HIGH":form||anchor?"MEDIUM":"LOW"');
+    expect(grounder).toContain("execution_revalidation_unavailable");
+    expect(grounder).toContain("consequence_changed");
+    expect(grounder).toContain("cross_origin_blocked");
+    expect(grounder).toContain("form_submission_blocked");
     expect(grounder).toContain("formMethod");
     expect(grounder).toContain("visibleConnected(node)");
     expect(grounder).not.toContain("fuzzyResolve");
@@ -211,12 +214,13 @@ describe("Phase 4 governance boundary", () => {
     const node={tagName:"DIV",innerText:"",textContent:"",tabIndex:0,isContentEditable:false,disabled:false,type:"",parentElement:null,nodeType:1,isConnected:true,getAttribute:key=>attributes[key]??null,getBoundingClientRect:()=>({x:20,y:30,width:160,height:80,right:180,bottom:110,top:30,left:20})};
     const window={innerHeight:800,innerWidth:1200,Redactron:{},getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
     const document={querySelectorAll:selector=>selector==="*"?[node]:selector.includes("a[href]")?[node]:[],getElementById:()=>null};
-    runInNewContext(await source("src/pageStateExtractor.js"),{window,document,location:{origin:"https://example.test",pathname:"/"},Map,Array,Number,Math,Date});
-    const snapshot=window.Redactron.extractSnapshot();
-    expect(snapshot.elements).toHaveLength(1);
-    expect(snapshot.elements[0].accessibleName).toBe("Liked Songs");
-    expect(snapshot.elements[0].semanticDescriptor).toBe("button: Liked Songs");
-    expect(snapshot.elements[0].rid).toBe("r0");
+    const context={window,document,location:{origin:"https://example.test",pathname:"/"},Map,Array,Number,Math,Date,URL};
+    runInNewContext(await source("src/redaction.js"),context);runInNewContext(await source("src/pageStateExtractor.js"),context);
+    const snapshot=await window.Redactron.extractSnapshot();
+    expect(snapshot.snapshot.elements).toHaveLength(1);
+    expect(snapshot.snapshot.elements[0].accessibleName).toBe("Liked Songs");
+    expect(snapshot.snapshot.elements[0].semanticDescriptor).toBe("button: Liked Songs");
+    expect(snapshot.snapshot.elements[0].rid).toBe("r0");
   });
 
   it("traverses open shadow roots and tags active modal controls",async()=>{
@@ -229,8 +233,8 @@ describe("Phase 4 governance boundary", () => {
     const pageButton={tagName:"BUTTON",nodeType:1,parentElement:null,isConnected:true,tabIndex:0,disabled:false,type:"",isContentEditable:false,innerText:"Background link",textContent:"Background link",getAttribute:attrs({role:"button","aria-label":"Background link"}),getBoundingClientRect:()=>rect};
     const document={title:"Console",getElementById:()=>null,querySelectorAll(selector){if(selector==="*")return[host,pageButton];if(selector.includes("a[href]"))return[pageButton];return[];}};
     const window={innerHeight:800,innerWidth:1200,Redactron:{},getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1",zIndex:"10"})};
-    runInNewContext(sourceText,{window,document,location:{origin:"https://console.example.test",pathname:"/"},Map,Array,Number,Math,Date,URL});
-    const elements=window.Redactron.extractSnapshot().elements;expect(elements.map(item=>item.accessibleName)).toEqual(["Background link","Continue"]);expect(elements[0].inActiveLayer).toBe(false);expect(elements[1].inActiveLayer).toBe(true);
+    const context={window,document,location:{origin:"https://console.example.test",pathname:"/"},Map,Array,Number,Math,Date,URL};runInNewContext(await source("src/redaction.js"),context);runInNewContext(sourceText,context);
+    const elements=(await window.Redactron.extractSnapshot()).snapshot.elements;expect(elements.map(item=>item.accessibleName)).toEqual(["Background link","Continue"]);expect(elements[0].inActiveLayer).toBe(false);expect(elements[1].inActiveLayer).toBe(true);
   });
 
   it("proposes a strict rid-only deterministic click for an exact accessible-name token match", () => {
@@ -310,10 +314,10 @@ describe("Phase 4 governance boundary", () => {
     const link={tagName:"A",nodeType:1,parentElement:parent,innerText:"",textContent:"",tabIndex:0,isContentEditable:false,disabled:false,type:"",isConnected:true,hasAttribute:key=>key==="href",getAttribute:key=>attrs[key]??null,getBoundingClientRect:()=>rect};
     const window={innerHeight:800,innerWidth:1200,Redactron:{},getComputedStyle:node=>node===link?{display:"block",visibility:"visible",opacity:"0",position:"absolute"}:{display:"block",visibility:"visible",opacity:"1",position:"relative"}};
     const document={querySelectorAll:selector=>selector==="*"?[link]:selector.includes("a[href]")?[link]:[],getElementById:()=>null};
-    runInNewContext(await source("src/pageStateExtractor.js"),{window,document,location:{origin:"https://open.spotify.com",pathname:"/"},Map,Array,Number,Math,Date});
-    expect(window.Redactron.extractSnapshot().elements[0].accessibleName).toBe("Liked Songs");
+    const context={window,document,location:{origin:"https://open.spotify.com",pathname:"/"},Map,Array,Number,Math,Date,URL};runInNewContext(await source("src/redaction.js"),context);runInNewContext(await source("src/pageStateExtractor.js"),context);
+    expect((await window.Redactron.extractSnapshot()).snapshot.elements[0].accessibleName).toBe("Liked Songs");
     parent.getAttribute=key=>key==="aria-hidden"?"true":null;
-    expect(window.Redactron.extractSnapshot().elements).toHaveLength(0);
+    expect((await window.Redactron.extractSnapshot()).snapshot.elements).toHaveLength(0);
   });
 
   it("generalizes semantic matching while preserving the CPU WASM offline boundary",async()=>{

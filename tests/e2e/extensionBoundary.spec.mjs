@@ -88,9 +88,10 @@ test("unpacked MV3 extension stays local, excludes cloaked fields, confirms acti
   await popup.getByRole("button", { name: /start guiding/i }).click();
   const overlay = page.locator("#redactron-quick-guide");
   await expect(overlay).toBeVisible();
+  await overlay.getByRole("checkbox", { name: "Acknowledge the displayed action consequences" }).check();
+  await overlay.getByRole("button", { name: "Approve This Exact Action" }).click();
+  await expect(page).toHaveURL(/#confirmed$/);
   await expect(page.locator("#counter")).toHaveText("0");
-  await overlay.getByRole("button", { name: "Confirm & Continue" }).click();
-  await expect(page.locator("#counter")).toHaveText("1");
 
   const receipts = await serviceWorker.evaluate(async () => (await chrome.storage.local.get("redactronAuditLedger")).redactronAuditLedger || []);
   expect(receipts.length).toBeGreaterThan(0);

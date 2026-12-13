@@ -28,16 +28,16 @@ function collectSensitiveTokens(value){return redactTextWithTokens(value).tokens
 
 const GOAL_NOISE=new Set(["how","what","where","when","why","can","could","would","should","do","does","i","me","my","you","please","to","the","a","an","in","on","at","for","of","with","from","is","are","be","this","that","new","create","generate","add","build","launch","make","set","up","configure","open","view","show","find","locate","see","access","visit","navigate","go","click","select","tap","press","play","resume","edit","update","change","modify","delete","remove","fill","type","enter","write","input","search","instance","instances","item","items","resource","resources"]);
 export function decomposeGoal(goal){
-  const text=String(goal||"").toLocaleLowerCase(),terminalIntent=/\b(create|generate|add|build|launch|make)\b/.test(text)?"create":/\b(play|resume)\b/.test(text)?"play":/\b(edit|update|change|modify)\b/.test(text)?"edit":/\b(delete|remove)\b/.test(text)?"delete":/\b(fill|type|enter|write|input|search)\b/.test(text)?"fill":"open";
+  const text=redactText(String(goal||"")).toLocaleLowerCase(),terminalIntent=/\b(create|generate|add|build|launch|make)\b/.test(text)?"create":/\b(play|resume)\b/.test(text)?"play":/\b(edit|update|change|modify)\b/.test(text)?"edit":/\b(delete|remove)\b/.test(text)?"delete":/\b(fill|type|enter|write|input|search)\b/.test(text)?"fill":"open";
   const words=text.match(/[\p{L}\p{N}]+/gu)||[],topic=words.filter(word=>!GOAL_NOISE.has(word)&&!(terminalIntent==="play"&&["song","songs","track","tracks","music"].includes(word))).join(" ").slice(0,100).trim();
   return{targetTopic:redactText(topic||(terminalIntent==="play"?"":text)).slice(0,100),terminalIntent};
 }
 export function getGuidePhase(goal,snapshot,completedSteps=[]){
-  const {targetTopic,terminalIntent}=decomposeGoal(goal),topicTokens=targetTopic.toLocaleLowerCase().split(/\s+/).filter(Boolean),context=[snapshot?.title,snapshot?.url,...(snapshot?.headings||[]),...(snapshot?.elements||[]).filter(el=>el.inActiveLayer).map(el=>`${el.accessibleName||""} ${el.semanticDescriptor||""}`)].join(" ").toLocaleLowerCase();
+  const safeGoal=redactText(String(goal||"")),{targetTopic,terminalIntent}=decomposeGoal(safeGoal),topicTokens=targetTopic.toLocaleLowerCase().split(/\s+/).filter(Boolean),context=[snapshot?.title,snapshot?.url,...(snapshot?.headings||[]),...(snapshot?.elements||[]).filter(el=>el.inActiveLayer).map(el=>`${el.accessibleName||""} ${el.semanticDescriptor||""}`)].join(" ").toLocaleLowerCase();
   const pageMatches=topicTokens.length>0&&topicTokens.some(token=>context.includes(token));
   const progressMatches=(completedSteps||[]).some(step=>topicTokens.some(token=>String(step.label||"").toLocaleLowerCase().includes(token))||String(step.pathname||"").toLocaleLowerCase().includes(topicTokens[0]||"\u0000"));
   const phase=!targetTopic||pageMatches||progressMatches?"action":"discovery";
-  const planningGoal=phase==="discovery"?targetTopic:terminalIntent==="fill"?String(goal||""):terminalIntent==="open"?`open ${targetTopic}`:`${terminalIntent} ${targetTopic}`;
+  const planningGoal=terminalIntent==="fill"?safeGoal:phase==="discovery"?targetTopic:terminalIntent==="open"?`open ${targetTopic}`:`${terminalIntent} ${targetTopic}`;
   return{targetTopic,terminalIntent,phase,planningGoal};
 }
 
@@ -47,18 +47,18 @@ function buildUserPrompt({goal,snapshot,history=[]}) {
   return JSON.stringify({goal:safeGoal,candidates});
 }
 function getAgentCandidates(goal,snapshot){
-  const action=inferModality(goal).action;
+  const action=inferModality(redactText(String(goal||""))).action;
   return(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)).slice(0,250).map(el=>({rid:el.rid,role:String(el.role||"generic").slice(0,24),tag:String(el.tag||"").slice(0,16),descriptor:redactText(String(el.semanticDescriptor||`${el.role||el.tag||"control"}: ${el.accessibleName||el.label||el.text||el.placeholder||""}`).slice(0,500))}));
 }
 
 function deterministicPlan(goal,snapshot,sequence={}) {
-  const modality=inferModality(goal),action=modality.action;
+  const safeGoal=redactText(String(goal||"")),modality=inferModality(safeGoal),action=modality.action;
   const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action));
   const candidates=getAgentCandidates(goal,{elements:controls});
-  const scores=scoreDescriptors(redactText(String(goal||"").slice(0,1200)),candidates.map(item=>item.descriptor));
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):scores[index])+milestoneBoost(goal,snapshot,controls[index],sequence)+(controls[index].inActiveLayer?0.25:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const scores=scoreDescriptors(safeGoal.slice(0,1200),candidates.map(item=>item.descriptor));
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):scores[index])+milestoneBoost(safeGoal,snapshot,controls[index],sequence)+(controls[index].inActiveLayer?0.25:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
-  if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(goal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
+  if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   const top=ranked[0],same=ranked.filter(row=>row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase());
   if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"disambiguate",candidates:ranked.filter(row=>top.score-row.score<0.025).slice(0,3).map(row=>candidateChoice(row.element,action,modality.value)),reason:"Choose the control that best matches your goal."};
   let winner=top;
@@ -120,12 +120,12 @@ function validateDisambiguation(proposal,snapshot,goal=""){
 
 function proposalFromScores(goal,snapshot,scores,sequence={}){
   if(!Array.isArray(scores))return{action:"unclear",reason:"Invalid local ranking response."};
-  const modality=inferModality(goal),eligible=getAgentCandidates(goal,snapshot),byRid=new Map(eligible.map(candidate=>[candidate.rid,candidate]));
+  const safeGoal=redactText(String(goal||"")),modality=inferModality(safeGoal),eligible=getAgentCandidates(safeGoal,snapshot),byRid=new Map(eligible.map(candidate=>[candidate.rid,candidate]));
   if(modality.action==="fill"&&modality.intent==="search"){
     const searchControls=(snapshot?.elements||[]).filter(element=>byRid.has(element.rid)&&!element.disabled&&!element.readOnly&&isCandidateType(element,"fill")&&(String(element.role||"").toLowerCase()==="searchbox"||(String(element.tag||"").toLowerCase()==="input"&&String(element.type||"").toLowerCase()==="search")));
     if(searchControls.length===1)return{action:"fill",rid:searchControls[0].rid,value:modality.value,targetName:redactText(String(searchControls[0].accessibleName||"")).slice(0,120),targetRole:String(searchControls[0].role||"").slice(0,40),reason:"Selected the unique visible search control"};
   }
-  const rows=scores.filter(row=>byRid.has(row?.rid)&&Number.isFinite(row.score)).map(row=>({row,element:(snapshot.elements||[]).find(el=>el.rid===row.rid)})).filter(item=>item.element&&!item.element.disabled&&isCandidateType(item.element,modality.action)).map(item=>({...item,adjustedScore:item.row.score+milestoneBoost(goal,snapshot,item.element,sequence)+(item.element.inActiveLayer?0.25:0)})).sort((a,b)=>b.adjustedScore-a.adjustedScore);
+  const rows=scores.filter(row=>byRid.has(row?.rid)&&Number.isFinite(row.score)).map(row=>({row,element:(snapshot.elements||[]).find(el=>el.rid===row.rid)})).filter(item=>item.element&&!item.element.disabled&&isCandidateType(item.element,modality.action)).map(item=>({...item,adjustedScore:item.row.score+milestoneBoost(safeGoal,snapshot,item.element,sequence)+(item.element.inActiveLayer?0.25:0)})).sort((a,b)=>b.adjustedScore-a.adjustedScore);
   if(!rows.length||rows[0].adjustedScore<0.2)return searchFirstFallback(goal,snapshot,sequence)||{action:"unclear",reason:"No semantically relevant control was found."};
   const same=rows.filter(item=>String(item.element.accessibleName||item.element.label||"").toLocaleLowerCase()===String(rows[0].element.accessibleName||rows[0].element.label||"").toLocaleLowerCase());
   let selected=rows[0];
