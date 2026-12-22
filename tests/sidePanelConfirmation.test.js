@@ -107,20 +107,21 @@ function domNode(tag) {
 const flatten = node => [node, ...(node.children || []).flatMap(flatten)];
 
 async function loadPage() {
-  const created = [], sent = [];
+  const created = [], sent = [], ports = [];
   const target = { isConnected: true, nodeType: 1, tagName: "BUTTON", type: "button", innerText: "Continue", disabled: false, readOnly: false, tabIndex: 0, parentElement: null, getAttribute: name => name === "aria-label" ? "Continue" : null, getBoundingClientRect: () => ({ x: 10, y: 10, width: 100, height: 30, right: 110, bottom: 40, top: 10, left: 10 }), closest: () => null, scrollIntoView() {}, click() { this.clicks = (this.clicks || 0) + 1; } };
   const elements = [{ rid: "r1", tag: "button", type: "button", role: "button", accessibleName: "Continue", disabled: false }];
   const window = { Redactron: {} };
   const document = { documentElement: { appendChild: node => created.push(node) }, querySelectorAll: () => [], createElement: domNode };
   let listener;
-  const chrome = { runtime: { id: "ext", onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async message => { sent.push(message); return {}; } } };
-  const context = { window, document, chrome, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, MutationObserver: function () {}, setTimeout, clearTimeout };
+  const chrome = { runtime: { id: "ext", onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async message => { sent.push(message); return {}; },
+    connect: () => { const port = { posted: [], onDisconnect: { addListener(fn) { port.drop = fn; } }, postMessage(message) { port.posted.push(message); }, disconnect() { port.closed = true; } }; ports.push(port); return port; } } };
+  const context = { window, document, chrome, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, MutationObserver: function () {}, setTimeout, clearTimeout, setInterval, clearInterval };
   for (const file of ["src/tokenVault.js", "src/actionGrounder.js"]) runInNewContext(await source(file), context);
   window.Redactron.resolveElement = () => target;
   window.Redactron.extractSnapshot = async () => ({ snapshot: { elements } });
   runInNewContext(await source("src/content.js"), context);
   const call = message => new Promise(resolve => { if (listener(message, { id: "ext" }, resolve) === false) {} });
-  return { created, sent, target, call, window };
+  return { created, sent, ports, target, call, window };
 }
 
 describe("page HUD is display-only and cannot authorize", () => {

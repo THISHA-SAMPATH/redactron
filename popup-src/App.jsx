@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
 import Header from "./components/Header.jsx";
 import SettingsPanel from "./components/SettingsPanel.jsx";
 import GoalPanel from "./components/GoalPanel.jsx";
 import ActivityLog from "./components/ActivityLog.jsx";
+import { createGuideStarter } from "./lib/startGuide.js";
 
 let idSeq = 0;
 const nextId = () => `e${idSeq++}`;
@@ -107,29 +108,42 @@ export default function App() {
     setEntries((prev) => [{ ...entry, id: nextId() }, ...prev]);
   }, []);
 
-  // Approvals happen only in the side panel. sidePanel.open() needs the click's user
-  // gesture, so it is called synchronously, before any await, with a pre-fetched window id.
-  const [windowId, setWindowId] = useState(null);
-  useEffect(() => { chrome.windows?.getCurrent?.().then(win => setWindowId(win?.id ?? null)).catch(() => {}); }, []);
+  // Approvals happen only in the side panel. Target tab and window are resolved on mount so
+  // the click handler does no extra async work before the start request (see lib/startGuide.js).
+  const [target, setTarget] = useState({ tabId: null, windowId: null });
+  useEffect(() => {
+    targetTabId().then(tabId => chrome.tabs.get(tabId).then(tab => setTarget({ tabId, windowId: tab.windowId })))
+      .catch(() => chrome.windows?.getCurrent?.().then(win => setTarget({ tabId: null, windowId: win?.id ?? null })).catch(() => {}));
+  }, []);
+  const targetRef = useRef(target); targetRef.current = target;
   const openApprovalPanel = useCallback(() => {
+    const windowId = targetRef.current.windowId;
     if (!chrome.sidePanel?.open || !Number.isInteger(windowId)) return Promise.resolve(false);
     return chrome.sidePanel.open({ windowId }).then(() => true, () => false);
-  }, [windowId]);
+  }, []);
+  // A reopened popup reflects the worker's real state (e.g. to reopen a closed approval panel).
+  useEffect(() => { chrome.runtime.sendMessage({ type: "GET_AGENT_STATE" }).then(state => { if (state?.running === true) setRunning(true); }).catch(() => {}); }, []);
+  const starterRef = useRef(null);
+  if (!starterRef.current) starterRef.current = createGuideStarter({
+    sendStart: async goalText => chrome.runtime.sendMessage({ type: "START_AGENT", goal: goalText, tabId: targetRef.current.tabId ?? await targetTabId() }),
+    openPanel: () => openApprovalPanel(),
+  });
+  const [starting, setStarting] = useState(false);
 
   const startAgent = async () => {
-    if (!goal.trim()) return;
-    const panelOpening = openApprovalPanel();
+    if (!goal.trim() || starting || running) return;
+    setStarting(true);
     setEntries([]);
     setRedactedCount(0);
-    setRunning(true);
-    try {
-      const response=await chrome.runtime.sendMessage({ type: "START_AGENT", goal: goal.trim(), tabId: await targetTabId() });
-      if(!response?.ok){setRunning(false);addLocalEntry({type:"error",text:"Could not start the guide; no action was taken."});}
-      else if(!(await panelOpening))addLocalEntry({type:"warn",text:"Open the Redactron side panel to approve actions."});
-    } catch {
-      setRunning(false);addLocalEntry({type:"error",text:"Could not start the guide; no action was taken."});
-      chrome.runtime.sendMessage({type:"STOP_AGENT"}).catch(()=>{});
+    const result = await starterRef.current(goal);
+    setStarting(false);
+    if (!result.started) {
+      if (result.code === "START_IN_PROGRESS") return;
+      addLocalEntry({ type: "error", text: "Could not start the guide; no action was taken." });
+      return;
     }
+    setRunning(true);
+    if (!result.panelOpened) addLocalEntry({ type: "warn", text: "The guide started, but the approval side panel did not open. Click \"open approval side panel\" to review actions." });
   };
 
   const stopAgent = async () => {
@@ -175,7 +189,7 @@ export default function App() {
       <GoalPanel
         goal={goal}
         setGoal={setGoal}
-        running={running}
+        running={running || starting}
         onStart={startAgent}
         onOpenPanel={openApprovalPanel}
         onStop={stopAgent}

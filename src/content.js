@@ -14,8 +14,32 @@
   if (window.__redactronContentLoaded) return;
   window.__redactronContentLoaded = true;
   const vault = window.Redactron.createTokenVault();
-  let activeSession = null;
+  let activeSession = null, sessionPort = null, pingTimer = null;
   const exposureEntries = new Map();
+  const END_NOTICES = {
+    SESSION_LOST: "Guide stopped: the Redactron session ended. No action was taken. Start again from the Redactron popup.",
+    SESSION_INTERRUPTED: "Guide stopped because Redactron restarted. No action was taken. Start again from the Redactron popup.",
+  };
+
+  /* Liveness port to the service worker for the active session. If it disconnects while the
+   * session is active (worker terminated/restarted, or the worker rejected this session),
+   * every pending approval is gone with it: fail closed and say so. Pings keep the worker
+   * alive during long approvals. */
+  function openSessionPort(sessionId) {
+    closeSessionPort();
+    let port;
+    try { port = chrome.runtime.connect({ name: "redactron-session" }); } catch { endWithNotice("SESSION_LOST"); return; }
+    sessionPort = port;
+    port.onDisconnect.addListener(() => { if (sessionPort !== port) return; sessionPort = null; clearInterval(pingTimer); pingTimer = null; if (activeSession === sessionId) endWithNotice("SESSION_LOST"); });
+    try { port.postMessage({ type: "HELLO", sessionId }); } catch {}
+    pingTimer = setInterval(() => { try { port.postMessage({ type: "PING", sessionId }); } catch {} }, 20000);
+  }
+  function closeSessionPort() { clearInterval(pingTimer); pingTimer = null; const port = sessionPort; sessionPort = null; try { port?.disconnect(); } catch {} }
+  function endWithNotice(code) {
+    activeSession = null; vault.wipe(); closeSessionPort();
+    window.Redactron.cancelProposal();
+    window.Redactron.showEnded(END_NOTICES[code] || END_NOTICES.SESSION_LOST);
+  }
 
   async function buildRedactedSnapshot() {
     return window.Redactron.extractSnapshot({maxElements:250,detectSensitive:texts=>chrome.runtime.sendMessage({type:"NER_DETECT",texts}),vault:activeSession?vault:null});
@@ -68,11 +92,20 @@
 
       case "BEGIN_SESSION": {
         if (typeof msg.sessionId !== "string" || !msg.sessionId) { sendResponse({ok:false}); return false; }
-        if (activeSession !== msg.sessionId) vault.wipe();
-        activeSession = msg.sessionId;
+        if (activeSession !== msg.sessionId) {
+          vault.wipe(); activeSession = msg.sessionId; openSessionPort(msg.sessionId);
+          // Liveness port could not be opened: the session is already ended in this page.
+          if (activeSession !== msg.sessionId) { sendResponse({ok:false,code:"SESSION_LOST"}); return false; }
+        }
         window.Redactron.showGuide(guideContext(msg),"Finding the next safe step…");sendResponse({ok:true}); return false;
       }
-      case "END_SESSION": if (!msg.sessionId || activeSession === msg.sessionId) { activeSession = null; vault.wipe();window.Redactron.hideGuide(); } sendResponse({ok:true}); return false;
+      case "END_SESSION": {
+        if (!msg.sessionId || activeSession === msg.sessionId) {
+          if (msg.reason === "SESSION_INTERRUPTED") endWithNotice("SESSION_INTERRUPTED");
+          else { activeSession = null; vault.wipe(); closeSessionPort(); window.Redactron.cancelProposal(); window.Redactron.hideGuide(); }
+        }
+        sendResponse({ok:true}); return false;
+      }
       case "SCAN_EXPOSURE": {
         try { const findings = window.Redactron.findExposedStorage(window, text => window.Redactron.redactText(text));
           exposureEntries.clear(); findings.forEach(f => exposureEntries.set(f.id,{area:f.area,key:f.key}));
@@ -91,5 +124,5 @@
   });
 
   function waitForDomSettle(){return new Promise(resolve=>{let quietTimer,finished=false;const observer=new MutationObserver(()=>{clearTimeout(quietTimer);quietTimer=setTimeout(done,450);});function done(){if(finished)return;finished=true;observer.disconnect();clearTimeout(quietTimer);resolve();}observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true});quietTimer=setTimeout(done,450);setTimeout(done,1200);});}
-  addEventListener("pagehide", () => { vault.wipe(); activeSession = null; exposureEntries.clear(); });
+  addEventListener("pagehide", () => { vault.wipe(); activeSession = null; closeSessionPort(); exposureEntries.clear(); });
 })();

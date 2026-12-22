@@ -5,12 +5,13 @@ import { buildUserPrompt, parseAgentResponse } from "../src/agentLoop.js";
 
 const root = new URL("../", import.meta.url);
 const PID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b";
-const GROUNDER_ENV = {location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
+const TIMERS = {setTimeout,clearTimeout,setInterval,clearInterval};
+const GROUNDER_ENV = {...TIMERS,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
 async function source(path) { return readFile(new URL(path, root), "utf8"); }
 function mockElement(){return{style:{},className:"",listeners:{},children:[],setAttribute(){},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(child){this.children.push(child);},append(...children){this.children.push(...children);},attachShadow(){const shadow={children:[],appendChild(child){this.children.push(child);},querySelectorAll(){return[];}};this.shadowRoot=shadow;return shadow;},set textContent(value){this._text=value;},get textContent(){return`${this._text||""}${(this.children||[]).map(child=>child.textContent||"").join(" ")}`;},remove(){}};}
 
 function loadContentScript(path, window, document, extra={}) {
-  return readFile(new URL(path, root), "utf8").then(code => runInNewContext(code,{window,document,location:{origin:"https://example.test",pathname:"/path",search:"?private=1",hash:"#secret"},Date,Map,Number,Array,String,Math,URL,...extra}));
+  return readFile(new URL(path, root), "utf8").then(code => runInNewContext(code,{window,document,location:{origin:"https://example.test",pathname:"/path",search:"?private=1",hash:"#secret"},Date,Map,Number,Array,String,Math,URL,...TIMERS,...extra}));
 }
 function element({tag="INPUT",type="text",attrs={},rect={x:10,y:10,width:100,height:20},value="",parent=null}={}) {
   const e={tagName:tag,type,innerText:"",disabled:false,readOnly:false,parentElement:parent,nodeType:1,_value:value,getAttribute:n=>attrs[n]??(n==="type"?type:null),getBoundingClientRect:()=>({x:rect.x,y:rect.y,width:rect.width,height:rect.height,right:rect.x+rect.width,bottom:rect.y+rect.height,top:rect.y,left:rect.x}),get value(){e.valueRead=true;return e._value;}};
@@ -201,7 +202,7 @@ describe("local privacy boundary",()=>{
     window.Redactron.extractSnapshot=async options=>{activeVault=options.vault;options.vault.replacePageValues([{token:"[EMAIL_1]",original:"alice@example.test"}]);return{snapshot:{elements:[]}};};
     window.Redactron.proposeAction=async()=>({ok:true,proposal:{proposalId:PID}});
     window.Redactron.executeProposal=async(_id,{hydratePage})=>{expect(hydratePage("[EMAIL_1]")).toBe("alice@example.test");return{ok:outcome.reason==="cancelled",...outcome};};
-    const chromeMock={runtime:{id:"unit-extension",onMessage:{addListener:fn=>{listener=fn;}},sendMessage:async()=>({})}};
+    const chromeMock={runtime:{id:"unit-extension",onMessage:{addListener:fn=>{listener=fn;}},sendMessage:async()=>({}),connect:()=>({onDisconnect:{addListener(){}},postMessage(){},disconnect(){}})}};
     await loadContentScript("src/content.js",window,{}, {chrome:chromeMock,addEventListener(){},MutationObserver:function(){}});
     listener({type:"BEGIN_SESSION",sessionId:"s1"},{},()=>{});
     listener({type:"PROPOSE_ACTION",sessionId:"s1",proposalId:PID,action:{action:"fill",rid:"r1"}},{},()=>{});

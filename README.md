@@ -67,6 +67,7 @@ The `dist/` directory contains worker/runtime assets and the release archive; it
 - Open Shadow DOM is traversed; closed Shadow DOM cannot be inspected by page scripts.
 - The MiniLM model is optional and is not the PII redactor. Until installed, semantic ranking uses the local fallback. The checked-in NER manifest is rules-only unless separately trained ONNX weights are installed.
 - A page can change between scan and confirmation. Redactron re-extracts before grounding, checks visibility, role, action type, and exact accessible name when recovering a stale RID, and fails closed if recovery is not unique.
+- Guide sessions are bounded: a 30-minute hard limit, 15 minutes without a decision, and 10 minutes per pending approval. Stop revokes immediately. If Chrome restarts the extension's service worker, the session ends with no action taken, and the page and side panel say so. Start again from the popup; sessions do not resume.
 - Confirmation reduces unintended actions but does not make a hostile webpage safe. Users should review the target and consequences shown in the side panel, especially for submissions and cross-origin destinations.
 - The first model download requires explicit permission and network access to the approved artifact hosts. Redactron does not download weights during page scanning or inference. This describes the extension's code path, not a guarantee about Chrome, the operating system, or unrelated software.
 - No security system is guaranteed to be completely secure. See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for the disclosure policy, threat coverage, and non-guarantees.
@@ -85,6 +86,12 @@ The Playwright Chromium boundary test uses a synthetic local fixture and a tempo
 ```bash
 npx playwright install chromium
 npm run test:e2e
+```
+
+The E2E test opens the side panel page as a tab. To check the real Chrome action popup and native side panel (start, approve, decline, close/reopen, service-worker restart), run the headed native check on a desktop session:
+
+```bash
+npm run test:native
 ```
 
 The synthetic Presidio benchmark and Python training/export pipeline have separate prerequisites. Prepare their pinned wheels and model inputs before running offline. See [benchmarks/requirements.txt](benchmarks/requirements.txt), [ai/requirements.txt](ai/requirements.txt), and [ai/README.md](ai/README.md).

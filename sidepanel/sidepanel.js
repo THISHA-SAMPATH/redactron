@@ -5,7 +5,7 @@
   const PORT_NAME = "redactron-sidepanel";
   const $ = id => document.getElementById(id);
   const FLAG_TEXT = { crossOrigin: "Cross-origin destination", highRisk: "High-impact action", navigation: "Same-origin navigation", formSubmission: "Form submission", sensitiveField: "Sensitive field", sensitiveValue: "A sensitive value from your goal will be entered", unknownEffect: "Page-side effect cannot be fully inspected" };
-  const EVENT_TEXT = { ACKNOWLEDGEMENT_REQUIRED: "Tick the acknowledgement box before approving.", CONFIRMATION_EXPIRED: "That approval request expired; no action was taken.", PROPOSAL_MISMATCH: "That request is no longer current; no action was taken.", NO_PENDING_CONFIRMATION: "Nothing is waiting for approval.", ACTION_BLOCKED: "This action was blocked by safety policy.", INVALID_CHOICE: "That option is no longer available." };
+  const EVENT_TEXT = { ACKNOWLEDGEMENT_REQUIRED: "Tick the acknowledgement box before approving.", CONFIRMATION_EXPIRED: "That approval request expired; no action was taken.", PROPOSAL_MISMATCH: "That request is no longer current; no action was taken.", NO_PENDING_CONFIRMATION: "Nothing is waiting for approval.", ACTION_BLOCKED: "This action was blocked by safety policy.", INVALID_CHOICE: "That option is no longer available.", CHOICE_EXPIRED: "That choice request expired; no action was taken.", SESSION_INTERRUPTED: "Redactron restarted, so the guide was ended. No action was taken. Start again from the popup.", SESSION_EXPIRED: "The guide reached its 30-minute limit. Start again from the popup.", SESSION_IDLE_EXPIRED: "The guide timed out without a decision. Start again from the popup.", CAPABILITY_REVOKED: "The guide was stopped; no further actions are authorized." };
   let port = null, state = null, pingTimer = null, reconnectTimer = null;
 
   function el(tag, className, text) { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; }
@@ -24,6 +24,10 @@
     send({ type: "GET_STATE" });
   }
 
+  function expiryLine(pending) {
+    if (!Number.isFinite(pending.expiresAt)) return null;
+    return el("div", "sp-expiry", `Waiting for your decision · expires at ${new Date(pending.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
+  }
   function renderConfirm(container, pending) {
     const s = pending.summary || {};
     container.appendChild(el("h2", "", "Approve this exact action?"));
@@ -46,6 +50,7 @@
     approve.addEventListener("click", trusted(() => { approve.disabled = decline.disabled = true; decide(true); }));
     decline.addEventListener("click", trusted(() => { approve.disabled = decline.disabled = true; decide(false); }));
     row.append(decline, approve); container.appendChild(row);
+    const expiry = expiryLine(pending); if (expiry) container.appendChild(expiry);
   }
 
   function renderChoice(container, pending) {
@@ -59,6 +64,7 @@
     const cancel = el("button", "sp-button sp-secondary", "None of these"); cancel.type = "button";
     cancel.addEventListener("click", trusted(() => send({ type: "CHOOSE", sessionId: pending.sessionId, choiceId: pending.choiceId, cancel: true })));
     row.appendChild(cancel); container.appendChild(row);
+    const expiry = expiryLine(pending); if (expiry) container.appendChild(expiry);
   }
 
   function render(next) {

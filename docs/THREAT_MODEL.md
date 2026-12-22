@@ -13,13 +13,52 @@ Two defects found in the Phase 0 audit are addressed by this revision. Each is c
 1. **Page-forgeable confirmation (was Critical).** The confirmation UI used to live in an *open* shadow root inside the page, and its handlers did not check `event.isTrusted`. Any page script could locate the "Approve" button and acknowledgement checkbox and click them. **Now:** approval and candidate choice exist only in the extension side panel (`sidepanel/`), an extension-origin document that page scripts cannot script or message. The page HUD is display-only in a *closed* shadow root. Its only control is "Stop guide", which ignores synthetic clicks and can only reduce capability. Decisions travel over a sender-checked runtime port and are bound to `sessionId` + a random `proposalId`. They are single-use, expire after 2 minutes, and require the acknowledgement for elevated/high-risk actions (fail-closed when unspecified).
 2. **Goal leakage through a weaker duplicate redactor (was High).** `src/agentLoop.js` had its own pattern list without JWT, Google API key, PEM private key or checksum rules. Its output was written into the page HUD, session storage and logs. **Now:** goals are redacted with the single rule set in `src/redaction.js` (imported by the service worker). The page receives only a session ID and step number, never the goal text or goal originals. Originals are hydrated in the service worker and sent to the tab only inside an approved `EXECUTE_PROPOSAL` fill.
 
+## Phase 1.5b corrections (2026-12-22)
+
+Each item has regression tests in `tests/sessionLifecycle.test.js` that fail when the defect is reintroduced (checked by re-introducing each one), and the end-to-end behaviour was checked in a real Chromium side panel (see "Native verification" below).
+
+1. **Start could be lost when the popup closed.** Measured on Chromium 160: opening the side panel from the action popup closes the popup about 0.4 s later. The popup used to open the panel first and send `START_AGENT` only after an `await`. **Now:** `popup-src/lib/startGuide.js` sends `START_AGENT`, and the service worker replies only after the session exists (`{ok:true, sessionId}`) or has failed (`{ok:false, code}`). Only then does the popup open the panel. A rejected start never opens the panel and never shows success. Duplicate starts are refused in both the popup and the worker (`START_IN_PROGRESS`). If the panel fails to open, the popup says so and offers a reopen button.
+2. **Stale page overlay after the service worker was lost.** All approval state lives in worker memory and cannot safely survive a restart, so it is not persisted. **Now:**
+   - Each active session holds a `redactron-session` liveness port from the content script, accepted only from the session's own tab, top frame and session ID. When that port disconnects (worker terminated or restarted), the page destroys its parked proposal, wipes its vault and replaces the overlay with a "Guide stopped… No action was taken" notice that has no controls.
+   - On boot the worker finds any session that `storage.session` still marks active, removes it, sends that tab `END_SESSION` (reason `SESSION_INTERRUPTED`), and tells any connected or reopened side panel that the guide was ended. Decisions for the old session get `NO_PENDING_CONFIRMATION`.
+   - A reopened popup asks `GET_AGENT_STATE` (popup-only, no goal text) so it can offer to reopen the panel.
+3. **Capability timed out during human review.** The capability had a single 5-minute TTL and approvals 2 minutes. **Now** the lifetimes are separate and none of them is extended silently (`src/capabilityBroker.js`):
+
+   | Limit | Value | Refreshed by | On expiry |
+   |---|---|---|---|
+   | Session hard cap (`expiresAt`) | 30 min from start | never | session ends `SESSION_EXPIRED` |
+   | Inactivity (`idleExpiresAt`) | 15 min | an explicit user decision in extension UI (start, approve, choose), only while the capability is still active, never past the hard cap | session ends `SESSION_IDLE_EXPIRED` |
+   | Pending approval/choice | 10 min, clipped to the capability's remaining lifetime | never | `CONFIRMATION_EXPIRED` / `CHOICE_EXPIRED`; the page proposal is cancelled |
+   | Explicit stop / revocation | immediate and permanent | — | `CAPABILITY_REVOKED`; pending decision settled, page proposal cancelled, liveness ports closed |
+   | Step budget | 12 authorized actions | — | no further actions |
+
+   `recordUserActivity` refuses to act on a capability that is expired, idle-expired, revoked or mismatched, so an approval can never revive one. After approval, the worker records the activity (which re-checks the capability) and the tab origin before execution. A late Approve on an expired request is refused and the request is settled immediately.
+
+### Native verification (Phase 1.5b)
+
+`npm run test:native` (`scripts/native/verify-native-chrome.mjs`) runs headed Playwright Chromium with the unpacked extension. It drives the real action popup and the real Chrome side panel over CDP with trusted input; `sidepanel.html` is not opened as a tab. On 2026-12-22 (Chromium 160.0.8195.19, Windows 11) it passed 16/16 checks in four consecutive runs:
+- popup start opens the native panel
+- the agent starts
+- the page overlay has no approval control
+- page script cannot approve
+- decline executes nothing
+- approve executes exactly the approved click (one ledger receipt)
+- closing the panel mid-approval and reopening it from the popup restores the same request
+- `ServiceWorker.stopAllWorkers` with an approval pending changes the overlay to "Guide stopped… No action was taken", the panel reports the restart, a forged late `DECIDE` gets `NO_PENDING_CONFIRMATION`, and the orphaned session record is removed
+
+Not verified natively:
+- Google Chrome stable (only Playwright Chromium)
+- Chrome's own idle termination after 30 s (only the forced stop)
+- an approval left open for more than a few seconds
+- the timeout paths, which are covered by unit tests with a mocked clock
+
 ### Approval flow
 
 1. Service worker plans on redacted data and authorizes the action against `src/capabilityBroker.js`.
 2. `PROPOSE_ACTION` → the content script grounds the target, inspects consequences and **parks** the action under the extension-issued `proposalId`. Nothing executes. A redacted summary returns.
 3. The service worker re-redacts and bounds the summary (`sanitizeSummary`). Blocked actions stop here.
 4. The side panel shows the summary; the user approves or declines (`src/confirmationBroker.js` validates).
-5. Immediately before execution the service worker re-checks the tab origin and that the capability is still active.
+5. Immediately before execution the service worker re-checks the tab origin and records the approval against the capability, which fails unless the capability is still active (never revived).
 6. `EXECUTE_PROPOSAL` (with the hydrated fill value, if any) → the content script executes only the parked proposal with that ID, once, after re-extracting the DOM and re-checking target identity, visibility, type and consequence key.
 
 ## STRIDE and agent-specific threat matrix
@@ -36,7 +75,7 @@ Two defects found in the Phase 0 audit are addressed by this revision. Each is c
 | Storage exposure | Sensitive values remain in origin local/session storage (Information disclosure) | `src/exposureScanner.js` scans only the active page's origin storage; content keeps key mapping in RAM; popup displays counts/area, not keys or values | `tests/agentGovernance.test.js`; E2E page fixture | Scrubbing deletes selected keys and can remove application state; scans do not cover IndexedDB, cookies, Cache API, server state, or cross-origin frames |
 | Model supply-chain tampering | Replaced ONNX or LLM weights execute locally (Tampering/Elevation) | NER: `src/workers/nerEngine.js` verifies SHA-256 before ONNX session creation. LLM: `src/workers/llmWorker.js` pins a model revision and confines explicit downloads to manifest paths, but does not hash every model shard | `tests/hybridRedaction.test.js`; `tests/agentGovernance.test.js` validates URL allowlisting | LLM artifact digests remain a release hardening gap; the configured source and transport are trusted without full per-shard integrity verification |
 | Cloud egress | Page or prompt data sent to a cloud endpoint (Information disclosure) | `manifest.json` declares optional artifact hosts only; `src/localNetworkGuard.js` allows exact model paths only during the explicit download operation and inference returns to extension-origin-only fetch | `tests/agentGovernance.test.js`; E2E observes requests during scan and planning | Model weights are downloaded only after explicit action/permission; browser/host page traffic is outside extension control |
-| Capability replay/overreach | Reuse after stop, another origin or too many actions (Elevation) | `src/capabilityBroker.js` binds session ID, origin, actions, expiry, and a maximum of 12 steps; `src/background.js` rechecks current tab origin | `tests/agentGovernance.test.js` | Browser lifecycle/navigation races and compromised extension context remain relevant |
+| Capability replay/overreach | Reuse after stop, another origin or too many actions (Elevation) | `src/capabilityBroker.js` binds session ID, origin, actions, a 30-minute hard cap, a 15-minute inactivity limit, permanent revocation and a maximum of 12 steps; approval cannot revive it; `src/background.js` rechecks current tab origin | `tests/agentGovernance.test.js`, `tests/sessionLifecycle.test.js` | Browser lifecycle/navigation races and compromised extension context remain relevant |
 | Audit modification | Local storage receipt changed or reordered (Repudiation/Tampering) | `src/auditLedger.js` chains canonical JSON receipts with SHA-256; receipts omit raw text and values | `tests/agentGovernance.test.js`; E2E recomputes receipt chain and checks raw synthetic values absent | Local storage is not a hardware-protected or signed append-only store; an attacker able to rewrite the entire chain can recompute it |
 
 ## Trust boundaries
@@ -44,6 +83,7 @@ Two defects found in the Phase 0 audit are addressed by this revision. Each is c
 1. **Page DOM → isolated content script:** page is hostile input. Extraction is bounded to visible interactive nodes, but the page can mutate during reads.
 2. **Content script ↔ service worker:** only redacted snapshots, entity counts, and redacted proposal summaries go up. Down: session ID, step number, redacted proposed actions, and — only after side-panel approval — the hydrated value for that single fill. The goal text and goal originals never go down.
 3. **Side panel ↔ service worker:** the only channel that can approve or choose. Port sender must be the extension's own `sidepanel/sidepanel.html`. The panel receives only redacted summaries.
+   **Content script → service worker liveness port (`redactron-session`):** carries only the session ID; it cannot approve or choose anything. It is accepted only from the session's tab and top frame, and its disconnect makes the page fail closed.
 4. **Service worker → offscreen worker:** messages contain redacted prompts or bounded scan text. The worker accepts only extension-local assets. Model output is untrusted and strictly parsed.
 5. **Extension → origin storage:** the exposure scanner intentionally reads and deletes selected keys only after a user action. Audit receipts are local metadata, not remote telemetry.
 6. **Build-time model supply chain:** downloaded checkpoints and npm/pip packages are trusted inputs and require provenance, lock/pin review, checksums, and offline packaging controls.
@@ -51,15 +91,19 @@ Two defects found in the Phase 0 audit are addressed by this revision. Each is c
 ## Security test inventory
 
 - Fast tests: `tests/privacyBoundary.test.js`, `tests/hybridRedaction.test.js`, `tests/agentGovernance.test.js`, `tests/sidePanelConfirmation.test.js` via `npm test`.
-- Browser boundary: `tests/e2e/extensionBoundary.spec.mjs` via `npm run test:e2e`.
+- Lifecycle: `tests/sessionLifecycle.test.js` (popup start order, duplicate start, worker restart, overlay cleanup, expiry, revocation, panel reopen).
+- Browser boundary: `tests/e2e/extensionBoundary.spec.mjs` via `npm run test:e2e` (side panel opened as a tab; not native).
+- Native Chrome UI: `scripts/native/verify-native-chrome.mjs` via `npm run test:native` (headed; real popup and side panel).
 - Static Python syntax check: `python -m py_compile benchmarks/generate_eval_corpus.py benchmarks/run_benchmark.py`.
 
-## Known open issues (not addressed in Phase 1.5)
+## Known open issues (not addressed in Phase 1.5/1.5b)
 
 - `inspectConsequence` cannot see `addEventListener` handlers, so most SPA buttons are rated LOW and need no acknowledgement. The approval is still required, but the risk label can understate impact.
 - Ranking can be steered by 1×1 px or `aria-label`-only decoys; the side panel now shows what will be clicked, but the label itself is page-controlled.
 - Regex false positives (bare 10–19 digit runs as PHONE/NUMERIC_ID, case-insensitive IBAN/PAN) and no detection of names, addresses or free-form passwords.
 - The audit ledger stores plaintext origins without a size cap; its hash chain is unkeyed.
-- The service worker holds goal originals in memory for the session; MV3 may terminate it while idle (the side-panel port keeps it alive while open), which ends the session fail-closed.
+- The service worker holds goal originals in memory for the session. If Chrome terminates it, the session ends fail-closed and must be restarted; there is no resume.
+- The session-port and side-panel pings are expected to keep the worker alive during a long review. This has not been verified natively over minutes.
+- A compromised renderer for the session's own tab could hold or drop the liveness port. That can only end the session early; it cannot approve anything.
 
 Passing these tests demonstrates only the covered cases. It is not a penetration test or a proof of complete detection/security.

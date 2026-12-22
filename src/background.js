@@ -1,6 +1,6 @@
 import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase, hydrateGoalValue } from "./agentLoop.js";
-import { createCapability, authorizeCapability, cancelCapability, isCapabilityActive } from "./capabilityBroker.js";
-import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary } from "./confirmationBroker.js";
+import { createCapability, authorizeCapability, cancelCapability, capabilityStatus, recordUserActivity, remainingCapabilityMs } from "./capabilityBroker.js";
+import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary, DECISION_TTL_MS } from "./confirmationBroker.js";
 import { appendReceipt, verifyLedger } from "./auditLedger.js";
 import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "./guidingSession.js";
 
@@ -21,17 +21,46 @@ let modelDownloadTask=null,modelDownloadCancelled=false;
 /* ---- Side panel: the only context that can approve an action or pick a candidate ---- */
 const SIDE_PANEL_PATH="sidepanel/sidepanel.html",SIDE_PANEL_PORT="redactron-sidepanel";
 const panelPorts=new Set();
-let pendingDecision=null,lastPanelEvent=null;
+let pendingDecision=null,lastPanelEvent=null,startInFlight=false;
+const SESSION_PORT="redactron-session",sessionPorts=new Set();
+const INTERRUPTED_REASON="Redactron restarted, so the guide was ended. No action was taken. Start again from the Redactron popup.";
+/* MV3 may terminate this worker. All approval state lives in memory, so it cannot safely
+ * survive a restart: on boot, any session that storage.session still marks active is
+ * orphaned. End it in its tab (clears the parked proposal and overlay) and tell the panel. */
+const recovery=(async()=>{
+  try{
+    const stored=await chrome.storage.session.get(SESSION_KEY),orphan=stored?.[SESSION_KEY];
+    if(!orphan?.active)return;
+    await chrome.storage.session.remove(SESSION_KEY);
+    lastPanelEvent={kind:"error",code:"SESSION_INTERRUPTED",reason:INTERRUPTED_REASON,ts:Date.now()};
+    if(Number.isInteger(orphan.tabId)&&typeof orphan.sessionId==="string")await chrome.tabs.sendMessage(orphan.tabId,{type:"END_SESSION",sessionId:orphan.sessionId,reason:"SESSION_INTERRUPTED"}).catch(()=>{});
+  }catch{}
+})();
 // Content scripts report the *page* URL as sender.url, and sidepanel.html is not web-accessible,
 // so only an extension-origin document at this exact path can pass.
 function isSidePanelSender(sender){return !!sender&&sender.id===chrome.runtime.id&&typeof sender.url==="string"&&sender.url.startsWith(chrome.runtime.getURL(SIDE_PANEL_PATH));}
 chrome.runtime.onConnect?.addListener(port=>{
+  if(port.name===SESSION_PORT){acceptSessionPort(port);return;}
   if(port.name!==SIDE_PANEL_PORT||!isSidePanelSender(port.sender)){try{port.disconnect();}catch{}return;}
   panelPorts.add(port);
   port.onDisconnect.addListener(()=>panelPorts.delete(port));
-  port.onMessage.addListener(message=>handlePanelMessage(message));
-  try{port.postMessage(panelState());}catch{}
+  port.onMessage.addListener(message=>{recovery.then(()=>handlePanelMessage(message));});
+  recovery.then(()=>{try{port.postMessage(panelState());}catch{}});
 });
+/* Content-script liveness port for the active session. Its disconnect is how the page learns
+ * that this worker (and therefore every pending approval) is gone; its pings keep the worker
+ * alive while a session is active. Only the session's own tab, top frame, may hold one. */
+function acceptSessionPort(port){
+  const sender=port.sender||{},extensionPage=typeof sender.url==="string"&&sender.url.startsWith(chrome.runtime.getURL(""));
+  if(sender.id!==chrome.runtime.id||extensionPage||!agentState.running||sender.tab?.id!==agentState.tabId||(sender.frameId!==undefined&&sender.frameId!==0)){try{port.disconnect();}catch{}return;}
+  let bound=false;
+  port.onMessage.addListener(message=>{
+    if(message?.sessionId!==agentState.sessionId||!agentState.running){try{port.disconnect();}catch{}sessionPorts.delete(port);return;}
+    if(!bound){bound=true;sessionPorts.add(port);}
+  });
+  port.onDisconnect.addListener(()=>sessionPorts.delete(port));
+}
+function closeSessionPorts(){for(const port of sessionPorts){try{port.disconnect();}catch{}}sessionPorts.clear();}
 function panelState(){return{type:"STATE",running:!!agentState.running,sessionId:agentState.sessionId,goal:agentState.goal?redactText(String(agentState.goal)).slice(0,200):"",stepNumber:agentState.guidingSession?.stepNumber||0,pending:panelView(pendingDecision?.state),last:lastPanelEvent};}
 function broadcastPanel(){const state=panelState();for(const port of panelPorts){try{port.postMessage(state);}catch{panelPorts.delete(port);}}}
 function panelEvent(kind,code,reason){lastPanelEvent={kind,code,...(typeof reason==="string"?{reason:redactText(reason).slice(0,160)}:{}),ts:Date.now()};broadcastPanel();}
@@ -39,8 +68,8 @@ function handlePanelMessage(message){
   if(!message||typeof message.type!=="string")return;
   if(message.type==="PING"||message.type==="GET_STATE"){broadcastPanel();return;}
   if(message.type==="STOP"){stopAgent();return;}
-  if(message.type==="DECIDE"){const verdict=evaluateDecision(pendingDecision?.state,message);if(!verdict.ok){panelEvent("error",verdict.code);return;}settlePending({approved:verdict.approved});return;}
-  if(message.type==="CHOOSE"){const verdict=evaluateChoice(pendingDecision?.state,message);if(!verdict.ok){panelEvent("error",verdict.code);return;}settlePending({candidate:verdict.candidate});}
+  if(message.type==="DECIDE"){const verdict=evaluateDecision(pendingDecision?.state,message);if(!verdict.ok){if(verdict.code==="CONFIRMATION_EXPIRED")settlePending({approved:false,code:verdict.code});panelEvent("error",verdict.code);return;}settlePending({approved:verdict.approved});return;}
+  if(message.type==="CHOOSE"){const verdict=evaluateChoice(pendingDecision?.state,message);if(!verdict.ok){if(verdict.code==="CHOICE_EXPIRED")settlePending({candidate:null,code:verdict.code});panelEvent("error",verdict.code);return;}settlePending({candidate:verdict.candidate});}
 }
 function awaitDecision(state){
   settlePending({approved:false,candidate:null,code:"SUPERSEDED"});
@@ -58,7 +87,16 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
     const item=pending.get(msg.id);if(!item)return false;clearTimeout(item.timer);pending.delete(msg.id);item.resolve(msg);return false;
   }
   switch(msg.type){
-    case"START_AGENT":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}startAgent(msg.goal,msg.tabId).catch(()=>log("error","LOCAL_LLM_UNAVAILABLE"));sendResponse({ok:true});return false;
+    case"START_AGENT":{
+      if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}
+      // Reply only once the session really exists (or failed), so the popup never reports a start
+      // that did not happen. Concurrent starts are rejected rather than queued.
+      if(startInFlight){sendResponse({ok:false,code:"START_IN_PROGRESS"});return false;}
+      startInFlight=true;
+      new Promise(resolve=>{startAgent(msg.goal,msg.tabId,resolve).then(()=>resolve({ok:false,code:"START_FAILED"}),()=>{log("error","LOCAL_LLM_UNAVAILABLE");resolve({ok:false,code:"START_FAILED"});});})
+        .then(result=>{startInFlight=false;sendResponse(result);});
+      return true;
+    }
     case"STOP_AGENT":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}stopAgent();sendResponse({ok:true});return false;
     case"STOP_GUIDING_FROM_PAGE":if(!sender.tab?.id||sender.tab.id!==agentState.tabId||msg.sessionId!==agentState.sessionId){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}stopAgent();sendResponse({ok:true});return false;
     case"AGENT_CANDIDATE_SELECTED":{
@@ -71,6 +109,8 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
     case"SCAN_PAGE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}relayScan(msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"SCAN_EXPOSURE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}scanExposure(msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"SCRUB_EXPOSURE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}scrubExposure(msg.ids,msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
+    // Popup-only: whether a guide is running, so a reopened popup can offer to reopen the approval panel. No goal text.
+    case"GET_AGENT_STATE":if(!isPopupSender(sender)){sendResponse({running:false,code:"UNAUTHORIZED_CALLER"});return false;}recovery.then(()=>sendResponse({running:agentState.running===true}));return true;
     case"GET_DETECTION_STATUS":if(!isPopupSender(sender)){sendResponse({status:"fallback_rules_only",code:"UNAUTHORIZED_CALLER"});return false;}requestNer("STATUS").then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED"}));return true;
     case"GET_GOVERNANCE_STATUS":if(!isPopupSender(sender)){sendResponse({llmReady:false,llmCode:"UNAUTHORIZED_CALLER",audit:{valid:false,count:0}});return false;}migration.then(()=>Promise.all([requestLlm("STATUS"),verifyLedger(chrome.storage.local)])).then(([llm,audit])=>sendResponse({llmReady:!!llm.ready,llmCode:llm.code||"LOCAL_SEMANTIC_MODEL_ERROR",audit}));return true;
     case"PREPARE_LOCAL_MODEL_DOWNLOAD":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}if(modelDownloadTask){sendResponse({ok:false,code:"LOCAL_MODEL_SETUP_BUSY"});return false;}modelDownloadCancelled=false;modelDownloadTask=runModelDownloadWorkflow(sendResponse).finally(()=>{modelDownloadTask=null;});return true;
@@ -106,16 +146,21 @@ async function runModelDownloadWorkflow(sendResponse){
   }catch{const result={ok:false,code:"LOCAL_SEMANTIC_MODEL_ERROR"};reply(result);announce(false,result.code);}
 }
 
-async function startAgent(goal,tabId){
-  await migration;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");return;}if(agentState.running)await stopAgent();
-  const tab=await activeTab(tabId);if(!tab?.id||!tab.url){log("error","PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{log("error","PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}
+async function startAgent(goal,tabId,onStarted=()=>{}){
+  await migration;await recovery;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");onStarted({ok:false,code:"INVALID_GOAL"});return;}if(agentState.running)await stopAgent();
+  const fail=code=>{log("error",code);onStarted({ok:false,code});};
+  const tab=await activeTab(tabId);if(!tab?.id||!tab.url){fail("PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{fail("PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{fail("PAGE_UNAVAILABLE");return;}
   const goalTokens=collectSensitiveTokens(goal);goal=redactText(goal);
   const sessionId=crypto.randomUUID(),decomposition=decomposeGoal(goal),guidingSession=createGuidingSession({tabId:tab.id,goal,targetTopic:decomposition.targetTopic,terminalIntent:decomposition.terminalIntent,maxSteps:MAX_STEPS}),capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});
-  agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0,guidingSession,pendingChoices:null};lastPanelEvent=null;broadcastPanel();await chrome.storage.session.set({[SESSION_KEY]:guidingSession});
+  agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0,guidingSession,pendingChoices:null};await chrome.storage.session.set({[SESSION_KEY]:{...guidingSession,sessionId}});
   // The page receives only the session ID and step number: never the goal or its original values.
   const pageContext=()=>({stepNumber:agentState.guidingSession.stepNumber});
   const beginSession=()=>chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,context:pageContext()});
-  await beginSession();
+  // Decision windows never outlive the capability (hard cap and idle limit).
+  const decisionTtl=()=>Math.min(DECISION_TTL_MS,remainingCapabilityMs(agentState.capability));
+  const endForCapability=()=>{const status=capabilityStatus(agentState.capability,{sessionId,origin:agentState.origin});const code=status==="revoked"?"CAPABILITY_REVOKED":status==="expired"?"SESSION_EXPIRED":status==="idle_expired"?"SESSION_IDLE_EXPIRED":"CAPABILITY_REJECTED";panelEvent("error",code,code==="SESSION_EXPIRED"?"The guide reached its 30-minute limit. No action was taken. Start again from the popup.":code==="SESSION_IDLE_EXPIRED"?"The guide timed out after 15 minutes without a decision. No action was taken.":undefined);log("error",code);};
+  try{await beginSession();}catch{agentState.running=false;cancelCapability(capability);await chrome.storage.session.remove(SESSION_KEY).catch(()=>{});fail("PAGE_UNAVAILABLE");return;}
+  onStarted({ok:true,sessionId});lastPanelEvent=null;broadcastPanel();
   while(agentState.running&&agentState.stepCount<MAX_STEPS){
     try{
       const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}
@@ -133,9 +178,11 @@ async function startAgent(goal,tabId){
         const validatedCandidates=action.candidates.filter(candidate=>agentState.capability.allowedActions.includes(candidate.action));if(validatedCandidates.length<2){log("error","CAPABILITY_REJECTED");break;}
         const candidates=validatedCandidates.slice(0,3);log("step","CANDIDATES_READY",undefined,undefined,action.reason,candidates);
         try{await chrome.tabs.sendMessage(tab.id,{type:"UPDATE_GUIDE",sessionId,context:pageContext(),status:"Choose the matching control in the Redactron side panel."});}catch{}
-        const choice=await awaitDecision(createPendingChoice({sessionId,choiceId:crypto.randomUUID(),candidates}));
+        const choiceTtl=decisionTtl();if(!choiceTtl){endForCapability();break;}
+        const choice=await awaitDecision(createPendingChoice({sessionId,choiceId:crypto.randomUUID(),candidates,ttlMs:choiceTtl}));
         if(!agentState.running||agentState.sessionId!==sessionId)break;
-        if(!choice?.candidate){log("info",choice?.code==="CHOICE_EXPIRED"?"CHOICE_EXPIRED":"CHOICE_CANCELLED");break;}
+        if(!choice?.candidate){const code=choice?.code==="CHOICE_EXPIRED"?"CHOICE_EXPIRED":"CHOICE_CANCELLED";if(code==="CHOICE_EXPIRED")panelEvent("error",code,"The choice request expired. No action was taken.");log("info",code);break;}
+        if(!recordUserActivity(agentState.capability,{sessionId,origin:agentState.origin})){endForCapability();break;}
         if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:choice.candidate.action})){log("error","CAPABILITY_REJECTED");break;}
         action=choice.candidate;
       }else if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:action.action})){log("error","CAPABILITY_REJECTED");break;}
@@ -149,13 +196,15 @@ async function startAgent(goal,tabId){
       const cancelInPage=()=>chrome.tabs.sendMessage(tab.id,{type:"CANCEL_PROPOSAL",sessionId,proposalId}).catch(()=>{});
       if(summary.blockedReason){panelEvent("blocked","ACTION_BLOCKED",`Blocked: ${summary.blockedReason.replaceAll("_"," ")} (${summary.action} · ${summary.label})`);log("error","ACTION_BLOCKED",undefined,undefined,summary.blockedReason);await cancelInPage();break;}
       // 2) Only the side panel can approve. The decision is bound to sessionId + proposalId and single-use.
-      const decision=await awaitDecision(createPendingConfirmation({sessionId,proposalId,summary,requiresAcknowledgement:proposed.proposal.requiresAcknowledgement}));
+      const approvalTtl=decisionTtl();if(!approvalTtl){await cancelInPage();endForCapability();break;}
+      const decision=await awaitDecision(createPendingConfirmation({sessionId,proposalId,summary,requiresAcknowledgement:proposed.proposal.requiresAcknowledgement,ttlMs:approvalTtl}));
       if(!agentState.running||agentState.sessionId!==sessionId){await cancelInPage();break;}
-      if(!decision?.approved){await cancelInPage();log("info",decision?.code==="CONFIRMATION_EXPIRED"?"CONFIRMATION_EXPIRED":"DECLINED_BY_USER");break;}
+      if(!decision?.approved){await cancelInPage();const code=decision?.code==="CONFIRMATION_EXPIRED"?"CONFIRMATION_EXPIRED":"DECLINED_BY_USER";if(code==="CONFIRMATION_EXPIRED")panelEvent("error",code,"The approval request expired. No action was taken.");log("info",code);break;}
       // 3) Re-check origin and capability immediately before execution.
       const execTab=await chrome.tabs.get(tab.id);let execOrigin="";try{execOrigin=new URL(execTab.url).origin;}catch{}
       if(execOrigin!==agentState.origin){await cancelInPage();log("error","ORIGIN_CHANGED");break;}
-      if(!isCapabilityActive(agentState.capability,{sessionId,origin:agentState.origin})){await cancelInPage();log("error","CAPABILITY_REJECTED");break;}
+      // An approval never revives the capability: it must still be active *now*, and only then is the decision recorded as activity.
+      if(!recordUserActivity(agentState.capability,{sessionId,origin:agentState.origin})){await cancelInPage();endForCapability();break;}
       // 4) Goal originals are hydrated here (service worker) and sent only to this tab, only for an approved fill.
       const fillValue=action.action==="fill"?hydrateGoalValue(String(action.value??""),goalTokens):undefined;
       const result=await chrome.tabs.sendMessage(tab.id,{type:"EXECUTE_PROPOSAL",sessionId,proposalId,...(fillValue!==undefined?{fillValue}:{})});
@@ -167,11 +216,12 @@ async function startAgent(goal,tabId){
       try{await chrome.tabs.sendMessage(tab.id,{type:"WAIT_FOR_SETTLE"});}catch{await new Promise(resolve=>setTimeout(resolve,1200));}
     }catch{log("error","LOCAL_LLM_UNAVAILABLE");break;}
   }
-  if(agentState.sessionId===sessionId){if(agentState.running&&agentState.guidingSession?.active){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");}agentState.running=false;agentState.pendingChoices=null;cancelCapability(agentState.capability);settlePending({approved:false,candidate:null,code:"SESSION_ENDED"});try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId});}catch{}broadcastPanel();}goalTokens.length=0;
+  if(agentState.sessionId===sessionId){if(agentState.running&&agentState.guidingSession?.active){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");}agentState.running=false;agentState.pendingChoices=null;cancelCapability(agentState.capability);settlePending({approved:false,candidate:null,code:"SESSION_ENDED"});try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId});}catch{}closeSessionPorts();broadcastPanel();}goalTokens.length=0;
 }
 function filterCompletedTargets(snapshot,completedSteps,url){return{...snapshot,elements:(snapshot.elements||[]).filter(element=>!wasStepCompleted(completedSteps,element.accessibleName||element.label||element.text||element.placeholder,url))};}
-async function persistGuidingSession(){if(agentState.guidingSession)await chrome.storage.session.set({[SESSION_KEY]:agentState.guidingSession});}
-function stopAgent(){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;settlePending({approved:false,candidate:null,code:"STOPPED_BY_USER"});agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId}).catch(()=>{});log("info","STOPPED_BY_USER");}
+// Persisted record holds only redacted, non-secret fields; sessionId/tabId let a restarted worker end an orphaned session.
+async function persistGuidingSession(){if(agentState.guidingSession)await chrome.storage.session.set({[SESSION_KEY]:{...agentState.guidingSession,sessionId:agentState.sessionId}});}
+function stopAgent(){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;settlePending({approved:false,candidate:null,code:"STOPPED_BY_USER"});agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId}).catch(()=>{}).finally(closeSessionPorts);else closeSessionPorts();log("info","STOPPED_BY_USER");}
 async function scanExposure(tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCAN_EXPOSURE"});}
 async function scrubExposure(ids,tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCRUB_EXPOSURE",ids});}
 async function record(tab,eventType,actionType,entityCounts){try{await appendReceipt(chrome.storage.local,{origin:new URL(tab.url).origin,eventType,actionType,entityCounts});}catch{log("warn","AUDIT_WRITE_FAILED");}}

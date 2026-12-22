@@ -2,7 +2,10 @@
 // never sees proposal IDs, acknowledgement state or decision messages. Decisions
 // are accepted only from the side panel port (sender-checked in background.js).
 
-const DEFAULT_DECISION_TTL_MS = 2 * 60 * 1000;
+// A pending approval/choice waits at most 10 minutes. background.js additionally clips it to
+// the capability's remaining lifetime, so a decision can never outlive its authorization.
+export const DECISION_TTL_MS = 10 * 60 * 1000;
+const DEFAULT_DECISION_TTL_MS = DECISION_TTL_MS;
 const PROPOSAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RID = /^r\d{1,8}$/;
 const RISKS = new Set(["LOW", "MEDIUM", "ELEVATED", "HIGH"]);

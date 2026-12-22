@@ -37,10 +37,14 @@ flowchart TD
 
 ## MV3 worker isolation
 
-- `src/background.js` is an MV3 module service worker and should be treated as restartable; long-lived UI/session state is volatile. A stop/restart means no durable action capability should be inferred from old memory.
+- `src/background.js` is an MV3 module service worker and should be treated as restartable; long-lived UI/session state is volatile. A stop/restart means no durable action capability should be inferred from old memory. The worker persists only a redacted session record (`storage.session`, including `sessionId`/`tabId`). On boot, an active record means an orphaned session: the worker ends it in its tab (`END_SESSION`, reason `SESSION_INTERRUPTED`) and reports it to the side panel. Nothing resumes.
+- Session lifecycle:
+  - **Start:** the popup sends `START_AGENT`; the worker replies only once the session exists or has failed, and only then does the popup open the side panel (`popup-src/lib/startGuide.js`).
+  - **Liveness:** during a session the content script holds a `redactron-session` port. Its disconnect clears the parked proposal and shows a no-control "Guide stopped" notice.
+  - **Limits:** capability limits are a 30-minute hard cap and 15-minute inactivity, and only explicit user decisions refresh the inactivity limit. Pending decisions wait up to 10 minutes, clipped to the capability's remaining time. See the table in `docs/THREAT_MODEL.md`.
 - `src/nerHost.html` is an extension-owned offscreen document used to host Web Workers while the page DOM remains in the isolated content script. It is not a remote page and does not grant host permissions.
 - `dist/nerWorker.bundle.js` packages the NER worker with ONNX Runtime Web 1.31 assets in `dist/`. `dist/semantic/llmWorker.bundle.js` packages Transformers.js and its matching ONNX Runtime Web 1.22 assets in `dist/semantic/`. The separate asset directories prevent version-mismatched WASM loading.
-- `manifest.json` grants `activeTab`, `scripting`, `storage`, and `offscreen`. It has no `host_permissions` or content-script match patterns. Extension CSP allows local scripts plus `wasm-unsafe-eval` for WebAssembly; remote script execution is not permitted.
+- `manifest.json` grants `activeTab`, `scripting`, `storage`, `offscreen`, and `sidePanel`. It has no `host_permissions` or content-script match patterns. Extension CSP allows local scripts plus `wasm-unsafe-eval` for WebAssembly; remote script execution is not permitted.
 - `src/localNetworkGuard.js` constrains fetch/XHR to the extension origin outside the user-initiated model download and blocks WebSocket/EventSource/WebTransport channels. Download fetch is limited to the pinned model repository and `hf.co` redirects; inference has remote models disabled. Egress tests do not constrain or certify browser/OS/page-owned networking.
 
 ## Runtime and hardware compatibility
@@ -51,6 +55,7 @@ flowchart TD
 | ONNX NER | Packaged ONNX + vocabulary, matching SHA-256 manifest, ONNX Runtime Web WASM assets | `fallback_rules_only`; no weight download |
 | Semantic agent | MV3 Chromium with WebAssembly support; cached MiniLM ONNX model for embeddings, or no model for TF-IDF/trigram fallback | Rules-only CPU planner; ambiguous or weak matches produce no action |
 | Playwright E2E | Playwright-bundled Chromium, temporary unpacked extension copy, local loopback server | Suite fails/does not run; it never falls back to a remote site |
+| Native UI check | Desktop session; headed Playwright Chromium; CDP to the real action popup and side panel | `npm run test:native` exits non-zero |
 
 The checked-in semantic manifest is `uninstalled`; model setup is user initiated and requires optional Hugging Face host permission. Scanning and inference use local files/cache only, with a SHA-256 check of the quantized ONNX model before it is accepted from IndexedDB. The fallback scorer is lexical and does not provide neural-level semantic equivalence.
 
@@ -64,6 +69,7 @@ npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e
+npm run test:native   # headed; real popup + side panel
 python benchmarks\generate_eval_corpus.py --out benchmarks\data\eval_corpus.jsonl --seed 2027
 python benchmarks\run_benchmark.py
 ```

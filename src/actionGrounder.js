@@ -10,7 +10,7 @@
  *    approved decision, after re-validating the target and its consequences.
  */
 (function(){
-  let hudHost=null,hudRoot=null,guideContext={},pending=null;
+  let hudHost=null,hudRoot=null,guideContext={},pending=null,endTimer=null;
   const colors={paper:"#191d23",ink:"#f7f4ec",accent:"#f2b705",border:"rgba(255,255,255,.18)"};
   const PROPOSAL_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const SECRET_ATTR=/(?:otp|totp|one.?time|verification.?code|pin|cvv|cvc|secret|token|password|passwd|auth.?code)/i;
@@ -24,7 +24,7 @@
   function removeSpotlights(){if(!hudRoot)return;hudRoot.querySelectorAll(".guide-spotlight").forEach(node=>node.remove());}
   function removePanels(){if(!hudRoot)return;hudRoot.querySelectorAll(".guide-panel,.guide-spotlight").forEach(node=>node.remove());}
   function clearHighlight(){removePanels();pending=null;}
-  function hideGuide(){pending=null;removePanels();hudHost?.remove();hudHost=null;hudRoot=null;}
+  function hideGuide(){clearTimeout(endTimer);endTimer=null;pending=null;removePanels();hudHost?.remove();hudHost=null;hudRoot=null;}
   function visibleConnected(node){if(!node?.isConnected)return false;const r=node.getBoundingClientRect();if(r.width<=0||r.height<=0||r.bottom<=0||r.right<=0||r.top>=innerHeight||r.left>=innerWidth)return false;for(let n=node;n&&n.nodeType===1;n=n.parentElement||n.getRootNode?.().host){const s=getComputedStyle(n);if(s.display==="none"||s.visibility==="hidden"||Number.parseFloat(s.opacity)<.1||n.getAttribute?.("aria-hidden")==="true")return false;}return true;}
   function typeAllowed(node,action){const tag=node.tagName.toLowerCase(),type=(node.getAttribute("type")||"").toLowerCase();if(action==="fill")return(tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type)||node.isContentEditable)&&!node.disabled&&!node.readOnly&&!(["name","id","autocomplete","aria-label"].some(key=>SECRET_ATTR.test(node.getAttribute?.(key)||"")));if(action==="focus")return typeof node.focus==="function";return["a","button","input","select","textarea","summary"].includes(tag)||["button","link","menuitem","tab"].includes(node.getAttribute("role"))||node.tabIndex>=0;}
   function resolveGroundedTarget(action,elements){
@@ -56,14 +56,16 @@
   }
   function getConsequence(node,action){return inspectConsequence(node,action).display;}
   function stepTitle(context){const step=Number.isSafeInteger(context?.stepNumber)&&context.stepNumber>0?context.stepNumber:1;return`Redactron guide · Step ${step}`;}
-  function createPanel(context=guideContext){const root=ensureHud();removePanels();const panel=el("section","guide-panel");style(panel,{position:"fixed",left:"50%",bottom:"18px",transform:"translateX(-50%)",width:"min(480px,calc(100vw - 24px))",boxSizing:"border-box",padding:"10px 14px",border:`1px solid ${colors.border}`,borderRadius:"12px",background:colors.paper,color:colors.ink,boxShadow:"0 8px 32px rgba(0,0,0,.48)",font:"13px/1.4 system-ui,sans-serif",display:"flex",flexDirection:"column",gap:"6px",pointerEvents:"auto"});
+  function createPanel(context=guideContext,{withStop=true}={}){const root=ensureHud();removePanels();const panel=el("section","guide-panel");style(panel,{position:"fixed",left:"50%",bottom:"18px",transform:"translateX(-50%)",width:"min(480px,calc(100vw - 24px))",boxSizing:"border-box",padding:"10px 14px",border:`1px solid ${colors.border}`,borderRadius:"12px",background:colors.paper,color:colors.ink,boxShadow:"0 8px 32px rgba(0,0,0,.48)",font:"13px/1.4 system-ui,sans-serif",display:"flex",flexDirection:"column",gap:"6px",pointerEvents:"auto"});
     const header=el("div","guide-header");style(header,{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"10px"});header.appendChild(el("strong","guide-heading",stepTitle(context)));
     // Stop is the only control and only ever reduces capability. Synthetic (page-dispatched) clicks are ignored.
     const stop=el("button","guide-button guide-stop","Stop guide");style(stop,{appearance:"none",border:`1px solid ${colors.border}`,borderRadius:"7px",padding:"6px 10px",font:"600 12px system-ui,sans-serif",color:colors.ink,background:"#303640",cursor:"pointer",pointerEvents:"auto"});
     stop.addEventListener("click",event=>{if(!event?.isTrusted)return;chrome.runtime.sendMessage({type:"STOP_GUIDING_FROM_PAGE",sessionId:context.sessionId}).catch(()=>{});hideGuide();});
-    header.appendChild(stop);panel.appendChild(header);root.appendChild(panel);return panel;
+    if(withStop)header.appendChild(stop);panel.appendChild(header);root.appendChild(panel);return panel;
   }
-  function showGuide(context,status="Finding the next safe step…"){guideContext={sessionId:typeof context?.sessionId==="string"?context.sessionId:guideContext.sessionId,stepNumber:Number.isSafeInteger(context?.stepNumber)?context.stepNumber:guideContext.stepNumber};const panel=createPanel(guideContext);const message=el("div","guide-status",String(status).slice(0,160));style(message,{color:"#d3d7df",font:"12px/1.45 system-ui,sans-serif"});panel.appendChild(message);}
+  // Terminal notice: no controls, any parked proposal is destroyed, overlay removes itself.
+  function showEnded(status){pending=null;clearTimeout(endTimer);const panel=createPanel(guideContext,{withStop:false});const message=el("div","guide-status",String(status).slice(0,200));style(message,{color:"#d3d7df",font:"12px/1.45 system-ui,sans-serif"});panel.appendChild(message);endTimer=setTimeout(hideGuide,8000);}
+  function showGuide(context,status="Finding the next safe step…"){clearTimeout(endTimer);endTimer=null;guideContext={sessionId:typeof context?.sessionId==="string"?context.sessionId:guideContext.sessionId,stepNumber:Number.isSafeInteger(context?.stepNumber)?context.stepNumber:guideContext.stepNumber};const panel=createPanel(guideContext);const message=el("div","guide-status",String(status).slice(0,160));style(message,{color:"#d3d7df",font:"12px/1.45 system-ui,sans-serif"});panel.appendChild(message);}
   function addSpotlight(node){node.scrollIntoView({behavior:"smooth",block:"center",inline:"center"});const rect=node.getBoundingClientRect(),root=ensureHud(),ring=el("div","guide-spotlight");style(ring,{position:"fixed",top:`${rect.top}px`,left:`${rect.left}px`,width:`${rect.width}px`,height:`${rect.height}px`,boxSizing:"border-box",border:`3px solid ${colors.accent}`,borderRadius:"7px",boxShadow:"0 0 0 5px rgba(242,183,5,.2),0 0 18px rgba(242,183,5,.65)",pointerEvents:"none"});root.appendChild(ring);}
   function targetIdentity(record){return JSON.stringify({tag:String(record?.tag||""),role:String(record?.role||""),name:String(record?.accessibleName||""),type:String(record?.type||""),destination:String(record?.destination||"")});}
   function recordLabel(record){return String(record?.accessibleName||record?.label||record?.text||record?.placeholder||"control").slice(0,120);}
@@ -107,5 +109,5 @@
   function executeAction(node,action){node.scrollIntoView({behavior:"smooth",block:"center"});switch(action.action){case"click":node.click();break;case"fill":if("value"in node){const proto=node.tagName.toLowerCase()==="textarea"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;const setter=Object.getOwnPropertyDescriptor(proto,"value")?.set;if(setter)setter.call(node,action.value);node.dispatchEvent(new Event("input",{bubbles:true}));node.dispatchEvent(new Event("change",{bubbles:true}));}else if(node.isContentEditable)node.textContent=action.value;break;case"focus":node.focus();break;}}
   function updateGuide(context,status){showGuide({...guideContext,...context},status);}
   window.Redactron=window.Redactron||{};
-  Object.assign(window.Redactron,{proposeAction,executeProposal,cancelProposal,getConsequence,clearHighlight,hideGuide,showGuide,updateGuide});
+  Object.assign(window.Redactron,{proposeAction,executeProposal,cancelProposal,getConsequence,clearHighlight,hideGuide,showGuide,showEnded,updateGuide});
 })();

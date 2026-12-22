@@ -145,7 +145,8 @@ describe("Phase 4 governance boundary", () => {
 
   it("resets popup guiding state on start errors and stale candidate errors",async()=>{
     const app=await source("popup-src/App.jsx"),grounder=await source("src/actionGrounder.js");
-    expect(app).toContain("if(!response?.ok){setRunning(false)");
+    expect(app).toContain("createGuideStarter");expect(app).toContain("Could not start the guide; no action was taken.");
+    // Behaviour of the start sequence itself is covered in tests/sessionLifecycle.test.js.
     expect(app).toContain("setRunning(false);addLocalEntry({type:\"error\",text:\"That candidate is no longer available");
     expect(app).toContain("chrome.runtime.sendMessage({type:\"STOP_AGENT\"})");
     // Candidate choice moved out of the page: the grounder has no chooser; stale choices are rejected by the broker.
