@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "npm run build:popup && npm run build:workers && node scripts/copy-ort-assets.js && node scripts/verify-runtime-build.mjs",
-    "build:popup": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic",
-    "build:workers": "esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js && esbuild src/workers/llmWorker.js --bundle --format=esm --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/semantic/llmWorker.bundle.js",
+    "build": "npm run build:popup && npm run build:workers && node scripts/copy-ort-assets.js && node scripts/verify-runtime-build.mjs && node scripts/build-notices.mjs",
+    "build:popup": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic --metafile=dist/meta/popup.json",
+    "build:workers": "esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js && esbuild src/workers/llmWorker.js --bundle --format=esm --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/semantic/llmWorker.bundle.js --metafile=dist/meta/semanticWorker.json",
     "test": "vitest run --exclude \"tests/e2e/**\"",
     "test:e2e": "npm run build && playwright test --config tests/e2e/playwright.config.js",
     "test:native": "npm run build && node scripts/native/verify-native-chrome.mjs",
@@ -22,7 +22,6 @@
   },
   "dependencies": {
     "@huggingface/transformers": "3.8.1",
-    "clsx": "^2.1.1",
     "framer-motion": "^13.1.0",
     "lucide-react": "^1.31.0",
     "onnxruntime-web": "1.31.1",

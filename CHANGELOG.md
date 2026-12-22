@@ -1,5 +1,46 @@
 # Changelog
 
+## Unreleased — Phase 13 dependency, licence and supply-chain review
+
+**New `docs/SUPPLY_CHAIN.md`**
+- An inventory of:
+  - shipped components (taken from esbuild metafiles) and models;
+  - dev, research and dataset dependencies;
+  - install scripts, advisories with exposure analysis, and secrets.
+
+**Third-party notices now ship**
+- Before Phase 13, the extension zip redistributed React, Transformers.js and ONNX Runtime without their licence texts. `scripts/build-notices.mjs`, run by `npm run build`, now writes `THIRD_PARTY_NOTICES.txt` and the package includes it.
+- The notices are built from what esbuild actually bundled. They include ONNX Runtime's licence and statically linked third-party notices, vendored in `licenses/onnxruntime/` because the bundled nightly `onnxruntime-web` npm package has no licence file.
+- The build fails if a bundled package lacks a licence text or has a non-permissive licence.
+
+**Package size**
+- Removed 11.1 MB of unreferenced ONNX Runtime WASM (`dist/semantic/ort-wasm-simd-threaded.{wasm,mjs}`; the worker only loads the JSEP build). The package dropped from 35.35 MB to 24.56 MB (−30.5%).
+- Real in-browser inference still passes 6/6, A/B checked. First-proposal latency in Phase 13 was 11.8–21.7 s with or without the files, against 2.3 s in Phase 10: an unexplained environmental difference, recorded rather than hidden.
+
+**Smaller fixes**
+- Removed the unused dependency `clsx`.
+- `models/model-manifest.json` no longer claims Apache-2.0 for a model that does not exist.
+
+**Findings left for the owner**
+- **No LICENSE file** for Redactron itself.
+- **Optional MiniLM model, training-data licence unresolved.** It was fine-tuned on 32 datasets including MS MARCO ("non-commercial research purposes only") and Reddit. This is the same standard that blocked the Step 2B candidates, mitigated only by the model being opt-in and downloaded by the user, not redistributed.
+- **Shipped ONNX Runtime is a nightly build.**
+- **Advisories.**
+  - tar and sharp (high) come in only through unbundled Node dependencies of transformers.js.
+  - vitest (critical) is a dev-only dependency.
+  - None affects the shipped zip. The fixes need major upgrades (vitest 5, transformers 4); a non-forced `npm audit fix` changes nothing.
+- **Install-time download.** `onnxruntime-node`'s postinstall downloads CUDA binaries without a checksum on Linux x64. Set `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` on Linux.
+
+**Correction to Phase 11.** The Phase 11 entry said a "broken" README link to `ai/requirements.txt` was removed. The file exists and is tracked, so the link was not broken. The README now points to the ML pipeline from the supply-chain document instead.
+
+**Tests.** `tests/supplyChain.test.js` (6 tests):
+- permissive-only allowlist;
+- notices shipped and complete against the metafiles (it fails if a bundled package's section is removed: checked);
+- only the JSEP runtime referenced;
+- unbuilt model claims no licence;
+- the optional model is pinned by revision and hash;
+- no secrets, env files or weights tracked.
+
 ## Unreleased — Phase 12 research and differentiation
 
 - **New `docs/research/RELATED_WORK.md`.** Prior work grouped by area, with citations checked on primary pages (arXiv abstract pages; FIDES and Casper full text; proceedings pages for the classic papers). It covers:

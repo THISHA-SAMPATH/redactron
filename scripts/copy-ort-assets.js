@@ -9,10 +9,11 @@ const { resolve } = require("node:path");
   const semanticDestination = resolve(destination, "semantic");
   await mkdir(destination, { recursive: true });
   await mkdir(semanticDestination, { recursive: true });
-  // The NER worker imports onnxruntime-web/wasm (no JSEP); the semantic worker's transformers.js runtime
-  // may select either build, so it gets both.
+  // The NER worker imports onnxruntime-web/wasm (no JSEP). The semantic worker's transformers.js bundle references
+  // only the JSEP build (checked in Phase 13: its bundle names ort-wasm-simd-threaded.jsep.mjs and nothing else),
+  // so the plain 11 MB semantic WASM is not copied.
   for (const file of ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs"]) await copyFile(resolve(source, file), resolve(destination, file));
-  for (const file of ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.jsep.wasm", "ort-wasm-simd-threaded.jsep.mjs"]) {
+  for (const file of ["ort-wasm-simd-threaded.jsep.wasm", "ort-wasm-simd-threaded.jsep.mjs"]) {
     await copyFile(resolve(semanticSource, file), resolve(semanticDestination, file));
   }
 })().catch(error => { console.error("Could not copy local ONNX runtime assets."); process.exitCode = 1; });

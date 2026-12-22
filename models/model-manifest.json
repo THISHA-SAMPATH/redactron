@@ -18,10 +18,10 @@
   "artifact": null,
   "tokenizer_vocab": null,
   "sha256": null,
-  "license": "Apache-2.0",
+  "license": null,
   "runtime_status": "fallback_rules_only",
   "max_sequence_length": 256,
   "special_tokens": { "pad": 0, "unk": 100, "cls": 101, "sep": 102 },
   "confidence_threshold": 0.72,
-  "notes": "No weights are bundled. Export a locally fine-tuned model to models/ner/ before changing runtime_status to ready."
+  "notes": "No weights are bundled, so no licence is claimed (Phase 13: the previous Apache-2.0 value described no artifact). A future model needs its weights, tokenizer and training-data licences resolved first; see docs/SUPPLY_CHAIN.md. Export a locally fine-tuned model to models/ner/ before changing runtime_status to ready."
 }

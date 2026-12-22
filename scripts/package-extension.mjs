@@ -14,6 +14,8 @@ const root = resolve(import.meta.dirname, "..");
 const output = join(root, "dist", "redactron-chrome-mv3.zip");
 const files = [
   "manifest.json",
+  // Phase 13: licence texts for every bundled third-party package, the font and ONNX Runtime's statically linked code.
+  "THIRD_PARTY_NOTICES.txt",
   "popup/popup.html",
   "popup/popup.css",
   "popup/popup.bundle.js",
@@ -25,8 +27,6 @@ const files = [
   "dist/semantic/llmWorker.bundle.js",
   "dist/ort-wasm-simd-threaded.wasm",
   "dist/ort-wasm-simd-threaded.mjs",
-  "dist/semantic/ort-wasm-simd-threaded.wasm",
-  "dist/semantic/ort-wasm-simd-threaded.mjs",
   "dist/semantic/ort-wasm-simd-threaded.jsep.wasm",
   "dist/semantic/ort-wasm-simd-threaded.jsep.mjs",
 ];
