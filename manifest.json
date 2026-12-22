@@ -11,14 +11,8 @@
     "offscreen",
     "sidePanel"
   ],
-  "optional_host_permissions": [
-    "https://huggingface.co/*",
-    "https://*.huggingface.co/*",
-    "https://hf.co/*",
-    "https://*.hf.co/*"
-  ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co;"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self';"
   },
   "background": {
     "service_worker": "src/background.js",

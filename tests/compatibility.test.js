@@ -25,7 +25,7 @@ describe("browser compatibility contract", () => {
     expect(manifest.minimum_chrome_version).toBe("116");
     expect([...manifest.permissions].sort()).toEqual(["activeTab", "offscreen", "scripting", "sidePanel", "storage"]);
     expect(manifest.host_permissions).toBeUndefined(); // test harnesses add 127.0.0.1 only to their temp copies
-    expect(manifest.optional_host_permissions.every(origin => /^https:\/\/(\*\.)?(huggingface\.co|hf\.co)\/\*$/.test(origin))).toBe(true);
+    expect(manifest.optional_host_permissions).toBeUndefined(); // Phase 13 close-out: the model download (Hugging Face) was removed
   });
 
   it("runtime code uses no API or language feature newer than the declared minimum", async () => {

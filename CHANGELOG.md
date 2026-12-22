@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased — Phase 13 close-out (owner decisions)
+
+### Removed
+- **The optional MiniLM planner model**, and everything only it used:
+  - the model download (`PREPARE_LOCAL_MODEL_DOWNLOAD` / `CANCEL_LOCAL_MODEL_DOWNLOAD`), its progress UI and its messages;
+  - `src/workers/llmWorker.js` and `src/localNetworkGuard.js`;
+  - the Hugging Face optional host permissions and the CSP `connect-src` origins (now `connect-src 'self'`);
+  - `@huggingface/transformers` 3.8.1;
+  - the semantic worker bundle and its 21.6 MB JSEP WASM;
+  - `npm run test:model` and `scripts/native/verify-model-inference.mjs`.
+- Why: it made steps about 22× slower at p50 (`docs/performance/README.md`), its training-data licence is unresolved (`docs/SUPPLY_CHAIN.md`), and there is no measurement that it planned better. The record is in `docs/research/retired/README.md`, with the pinned manifest moved to `docs/research/retired/minilm-manifest.json`.
+  - No evidence was deleted: Phase 13/14 results, the Phase 10 model run and the research reports are unchanged.
+- **The nightly ONNX Runtime** (`onnxruntime-web 1.22.0-dev.20250409-89f8206ba4`) came only through transformers.js and is gone with it. The one remaining copy is the stable **1.31.1**, pinned exactly. It is used only by the NER worker, which the rules-only package does not ship.
+
+### Changed
+- **Planning is deterministic, in the service worker.** The built-in keyword and spelling ranker is unchanged, and so are rules-only detection, policy, approval and execution checks.
+- **Start-up cleanup.** An install that had the model loses its browser cache (IndexedDB `redactron-semantic-model-v1`) and its `semanticModelInstalled` flag on the next worker start. Other storage, including the audit ledger, is kept.
+- **The offscreen host accepts only `NER_HOST_JOB`** from this extension. The `offscreen` permission stays for a NER-bundled build; the rules-only release never opens it.
+- **Package:** 33 files, 0.54 MB uncompressed / 0.20 MB zipped. Before: 38 files, 24.56 MB.
+- **Dependency tree:** 193 → 132 packages, none copyleft. `sharp` (LGPL libvips), `onnxruntime-node` (an install-time download without a checksum) and `tar` (15 advisories) are gone. `npm audit --omit=dev`: 0.
+- `licenses/onnxruntime/` was refreshed from the `v1.31.1` tag (commit `6af1a932e2…`). The notices list ONNX Runtime only when a shipped bundle contains it.
+- **Fixed a Phase 13 gap:** the NER worker bundle had no metafile, so a NER-bundled build would have shipped ONNX Runtime without it being listed in the notices.
+- Perf harnesses no longer measure the model. They write `*-rules-only.json` evidence files and fail if an offscreen document is created.
+
+### Tests
+- `npm test`: 342. Mutation suite: **36/36 killed** (baseline 238/238). M27 was retired with the semantic worker; its id is not reused. Added:
+  - M34: the host accepts other job types;
+  - M35: the retired cache is left on the device;
+  - M36: the retired flag is left in storage;
+  - M37: the CSP allows a remote model host.
+- Real browser, Chrome 159.0.8154.110:
+  - e2e 1/1, native side panel 16/16, idle lifecycle 11/11, with no offscreen document created and none left open;
+  - a scratch check with the unmodified manifest seeded the old cache and flag, restarted the worker, and saw both removed and unrelated storage kept. The CSP blocked a fetch to the former model host.
+- Manual checks M5/M6 (the model permission prompt) were retired. M6 now checks that no site access is listed.
+
+### Open owner decisions (not done)
+- **Licence for Redactron itself:** no LICENSE file exists. Nothing is added without the owner's choice.
+- **vitest 3.2.7 → 4.1.12.** Advisories: critical tinypool GHSA-5gmw-xhrv-c9v3 and GHSA-85c8-ppgw-ccpr; moderate mocker GHSA-82fw-gwwq-j7x9 and GHSA-qxg6-89mg-rqv8. All dev-only and unreachable as used here. A throwaway trial passed 341/342; the one failure was the trial copy having no `.git`. `npm audit` then reported 0.
+- **The `offscreen` permission** is unused by the rules-only release.
+
 ## Unreleased — Phase 14 performance and resource engineering
 
 Measured on Chrome 159 (Windows, i5-1235U, 8 GB), with p50/p95 and sample counts. Results are in `docs/performance/README.md`; raw evidence is in `docs/performance/evidence/`.

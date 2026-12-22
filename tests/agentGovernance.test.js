@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { createCapability, authorizeCapability, cancelCapability } from "../src/capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "../src/auditLedger.js";
-import { createLocalOnlyFetch, createAllowlistedArtifactFetch, installLocalXhrGuard, blockNetworkChannels } from "../src/localNetworkGuard.js";
+import { readdir, access } from "node:fs/promises";
 import { buildUserPrompt, collectSensitiveTokens, decomposeGoal, getGuidePhase, deterministicPlan, parseAgentResponse, validateAgentProposal, validateDisambiguation, proposalFromScores } from "../src/agentLoop.js";
 import { scoreDescriptors } from "../src/semanticFallback.js";
 import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "../src/guidingSession.js";
@@ -87,54 +87,32 @@ describe("Phase 4 governance boundary", () => {
     expect(JSON.stringify(data)).not.toContain("person@example.test");
   });
 
-  it("keeps local inference egress constrained and uses only a non-mutating local fallback", async () => {
-    const worker=await source("src/workers/llmWorker.js");
-    expect(worker).toContain("createLocalOnlyFetch");
-    expect(await source("src/localNetworkGuard.js")).toContain("url.origin !== allowedOrigin");
-    expect(worker).toContain("LOCAL_SEMANTIC_MODEL_ERROR");
-    expect(worker).toContain('type==="DOWNLOAD"');
-    expect(worker).toContain("createModelDownloadFetch");
-    expect(await source("models/llm-manifest.json")).toContain('"requiresUserDownload": true');
+  // Phase 13 close-out: the optional MiniLM planner, its download path and its network guard were removed. The
+  // boundary is now enforced by the browser: no host permissions at all and connect-src limited to the extension.
+  it("has no model download or remote network path: CSP connect-src is 'self' and no code reaches a model host", async () => {
+    const manifest=JSON.parse(await source("manifest.json"));
+    expect(manifest.host_permissions).toBeUndefined();
+    expect(manifest.optional_host_permissions).toBeUndefined();
+    expect(manifest.permissions).not.toContain("webRequest");
+    const csp=manifest.content_security_policy.extension_pages;
+    expect(csp).toMatch(/(^|;)\s*connect-src 'self';/);
+    expect(csp).not.toMatch(/https?:/);
     const background=await source("src/background.js");
     expect(background).not.toMatch(/\bfetch\s*\(/);
     expect(background).toContain("deterministicPlan(phase.planningGoal,planningSnapshot,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic})");
-    expect(background).toContain("proposalFromScores(phase.planningGoal,planningSnapshot,result.scores,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic})");
+    expect(background).not.toMatch(/proposalFromScores|buildUserPrompt|requestLlm|LLM_HOST_JOB|LLM_RESULT|PREPARE_LOCAL_MODEL_DOWNLOAD|permissions\.(request|contains)/);
     expect(background).toContain("chrome.storage.session.set");
     expect(background).toContain("WAIT_FOR_SETTLE");
-    expect(background).toContain('if(local.ready)');
-    expect(worker).toContain('device:"wasm"');
-    expect(worker).toContain('type==="RANK_CANDIDATES"');
-    expect(worker).not.toContain("navigator.gpu");
-    expect(worker).toContain("MODEL_INTEGRITY_FAILED");
-    expect(worker).toContain("env.allowRemoteModels=false");
     expect(background).toContain("authorizeCapability");
     expect(background).toContain("END_SESSION");
-    const network=vi.fn(async()=>({ok:true}));
-    const localFetch=createLocalOnlyFetch(network,"https://extension.test");
-    await expect(localFetch("https://example.com/model.bin")).rejects.toThrow("NETWORK_BLOCKED");
-    await expect(localFetch("models/weights.bin")).resolves.toEqual({ok:true});
-    expect(network).toHaveBeenCalledTimes(1);
-    const artifactFetch=createAllowlistedArtifactFetch(network,[{origin:"https://huggingface.co",pathPrefix:"/mlc-ai/model/resolve/abc/"},{origin:"https://cdn-lfs.huggingface.co",pathPrefix:"/"},{hostnameSuffix:"hf.co"},{origin:"https://raw.githubusercontent.com",pathPrefix:"/mlc-ai/binary-mlc-llm-libs/"}]);
-    await artifactFetch("https://huggingface.co/mlc-ai/model/resolve/abc/tokenizer.json");
-    await artifactFetch("https://cdn-lfs.huggingface.co/repository-shard/weights.bin");
-    await artifactFetch("https://cas-bridge.xethub.hf.co/repository-shard/weights.bin");
-    await artifactFetch("https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/v0_2_87/model.wasm");
-    await expect(artifactFetch("https://huggingface.co/other/model/file.bin")).rejects.toThrow("BLOCKED_DOWNLOAD_URL: huggingface.co");
-    await expect(artifactFetch("https://example.com/mlc-ai/model/resolve/abc/weights.bin")).rejects.toThrow("BLOCKED_DOWNLOAD_URL: example.com");
-    expect(network).toHaveBeenCalledTimes(5);
-    const manifest=JSON.parse(await source("manifest.json"));
-    expect(manifest.optional_host_permissions).toContain("https://*.hf.co/*");
-    expect(manifest.optional_host_permissions).not.toContain("https://raw.githubusercontent.com/*");
-    expect(worker).toContain("INDEXEDDB_QUOTA_EXCEEDED");
-    expect(worker).not.toContain("WEBLLM_INIT_ERROR");
-    expect(background).toContain("HOST_PERMISSION_DENIED");
-    class MockXhr { open(method,url){this.url=url;} }
-    installLocalXhrGuard(MockXhr,"https://extension.test");
-    expect(()=>new MockXhr().open("GET","https://example.com/collect")).toThrow("NETWORK_BLOCKED");
-    const xhr=new MockXhr();xhr.open("GET","models/weights.bin");expect(xhr.url).toBe("https://extension.test/models/weights.bin");
-    class MockSocket {}
-    const scope={WebSocket:MockSocket};blockNetworkChannels(scope,["WebSocket"]);
-    expect(()=>new scope.WebSocket()).toThrow("NETWORK_BLOCKED");
+    for (const removed of ["src/workers/llmWorker.js","src/localNetworkGuard.js","models/llm-manifest.json"]) await expect(access(new URL(removed,root)),removed).rejects.toThrow();
+    const pkg=JSON.parse(await source("package.json"));
+    expect(Object.keys({...pkg.dependencies,...pkg.devDependencies})).not.toContain("@huggingface/transformers");
+    expect(JSON.stringify(pkg.scripts)).not.toMatch(/llmWorker|semantic|verify-model-inference/);
+    const files=[];
+    for (const dir of ["src","src/workers","popup-src","popup-src/components","popup-src/lib","sidepanel"]) for (const name of await readdir(new URL(dir+"/",root))) if (/\.(m?js|jsx|html)$/.test(name)) files.push(`${dir}/${name}`);
+    expect(files.length).toBeGreaterThan(20);
+    for (const file of files) expect(await source(file),file).not.toMatch(/huggingface|hf\.co|@huggingface\/transformers|MiniLM|llmWorker|LLM_HOST_JOB|semantic model/i);
   });
 
   it("keeps action confirmation consequence-aware and blocks stale action targets", async () => {
@@ -328,23 +306,15 @@ describe("Phase 4 governance boundary", () => {
     expect((await window.Redactron.extractSnapshot()).snapshot.elements).toHaveLength(0);
   });
 
-  it("generalizes semantic matching while preserving the CPU WASM offline boundary",async()=>{
+  it("generalizes built-in matching; the host and popup offer no model",async()=>{
     expect(deterministicPlan("open confidential billing panel",{elements:[{rid:"r10",tag:"button",role:"button",accessibleName:"Play",disabled:false}]}).action).toBe("unclear");
-    const worker=await source("src/workers/llmWorker.js"),host=await source("src/nerHost.js"),background=await source("src/background.js"),settings=await source("popup-src/components/SettingsPanel.jsx");
-    expect(worker).toContain('modelId!=="Xenova/all-MiniLM-L6-v2"');
-    expect(worker).toContain('device:"wasm"');
-    expect(worker).not.toContain("requestAdapter");
-    expect(worker).not.toContain("navigator.gpu");
-    expect(worker).toContain('env.backends.onnx.wasm.wasmPaths=new URL("./",import.meta.url).href');
-    expect(worker).not.toContain("cdn.jsdelivr.net");
-    expect(host).toContain("...event.data");
-    expect(background).toContain("llmCode:llm.code||\"LOCAL_SEMANTIC_MODEL_ERROR\"");
-    expect(settings).toContain("Local semantic model is installed and runs on this device's CPU.");
-    expect(settings).toContain("Download optional local model (~23 MB)");
+    const host=await source("src/nerHost.js"),background=await source("src/background.js"),settings=await source("popup-src/components/SettingsPanel.jsx");
+    expect(host).toContain('message.type !== "NER_HOST_JOB"');
+    expect(host).not.toMatch(/llm|semantic\/|type: "module"/i);
+    expect(settings).toContain("Built-in on-device planner (keyword and spelling matching). No model is downloaded or run.");
+    expect(settings).not.toMatch(/Download optional|Hugging Face|llmReady/);
+    expect(background).toContain('sendResponse({planner:"built-in",audit})');
     expect(background).not.toMatch(/\bfetch\s*\(/);
-    expect(worker).toContain("MODEL_INTEGRITY_FAILED");
-    expect(worker).toContain("createAllowlistedArtifactFetch");
-    expect(worker).toContain("createLocalOnlyFetch(nativeFetch,extensionOrigin)");
     const scores=scoreDescriptors("open billing overview",["link: Billing Overview (in Admin)","button: Save"]);
     expect(scores[0]).toBeGreaterThan(scores[1]);
     expect(deterministicPlan("open repository settings",{elements:[{rid:"r40",tag:"a",role:"link",accessibleName:"Repository settings",semanticDescriptor:"link: Repository settings (in Project settings)",disabled:false}]})).toMatchObject({action:"click",rid:"r40"});

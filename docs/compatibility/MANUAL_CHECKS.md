@@ -14,8 +14,8 @@ Setup: Chrome Stable. `npm run build`. Then `chrome://extensions` → Developer 
 | M2 | From M1, approve one click that **navigates to another page on the same site**. Wait for the next step. | Either the next step is proposed (activeTab kept across same-origin navigation), or the panel says "Redactron can no longer reach this page (it may have navigated)…". Never a generic error, never a success claim. **Record which.** Chrome's docs disagree on this. | not run |
 | M3 | Approve a step that goes to a **different site**. | The guide stops ("tab moved to a different website" or "can no longer reach this page"). No action runs on the new site. | not run |
 | M4 | Open `chrome://settings`, click the icon, press start guiding. | "Redactron can't run on this page…". Nothing is injected. | not run |
-| M5 | Settings → **Download optional local model**. Press **Block / Deny** in Chrome's prompt. | "Download cancelled: access to Hugging Face wasn't granted. Nothing was downloaded." | not run |
-| M6 | Repeat M5 and press **Allow**. | Progress, then "Local semantic model is installed…". `chrome://extensions` → Details shows the Hugging Face site access. | not run |
+| M5 | *Retired (Phase 13 close-out): the optional model download and its permission prompt were removed.* | — | n/a |
+| M6 | *Retired with M5.* Instead check: `chrome://extensions` → Redactron → Details lists **no site access** and no optional site permissions. | No site access listed. | not run |
 | M7 | Start a guide and leave the approval waiting for 11 minutes with the side panel open. | Countdown reaches 0, buttons lock, panel says the request expired. Nothing ran. | not run |
 | M8 | Start a guide, close the side panel, click the icon, press **open approval side panel**. | The same request is shown again. | not run (automated equivalent: native check 8) |
 | M9 | With a screen reader (NVDA or Narrator), start a guide and tab through the side panel. | Focus lands on "Approve this exact action?". Buttons are announced. Outcomes ("Done: …", "Declined: …") are announced. | not run |

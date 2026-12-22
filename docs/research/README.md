@@ -11,6 +11,8 @@ Every research step was pre-registered before measurement. Its gates were frozen
 | Phase 3 step 2B | Can a compact token classifier (DistilBERT, Ettin-32m, Ettin-17m) pass frozen gates? | **All NO-GO.** False alarms over the limit at every threshold, address F1 and INT8 parity failures, and unresolved pretraining-data licences. The test split was never run. | [phase3_step2_preregistration.md](phase3_step2_preregistration.md), [phase3_step2b_report.md](phase3_step2b_report.md), [phase3_step2b_licences.md](phase3_step2b_licences.md), `benchmarks/results/phase3_step2b/` |
 | Phase 7 | How do the unchanged rules fail on harder and external data? | **Measurement only.** Challenge test: exact P 93.6 / R 52.1. Nemotron-PII: P 80.7 / R 36.9. 48–62% of entities leak. | [PHASE7_PREREGISTRATION.md](PHASE7_PREREGISTRATION.md), `benchmarks/results/phase7/PHASE7_REPORT.md` |
 
+**Retired features:** [retired/README.md](retired/README.md) records the optional MiniLM planner. It was removed in the Phase 13 close-out for cost, licence and lack of measured benefit. Its pinned manifest is kept.
+
 **Related work and differentiation:** [RELATED_WORK.md](RELATED_WORK.md) covers Phase 12. Every candidate contribution is checked against prior work (CaMeL, FIDES, Progent, Casper, Rescriber, AgentDAM, EIA and others) with verified citations. **No research novelty is claimed.**
 
 ## How to read these numbers

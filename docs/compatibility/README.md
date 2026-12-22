@@ -14,7 +14,7 @@ Raw results: `docs/compatibility/evidence/*.json`. They hold no paths, profile d
 - **116–158 are not tested.** The minimum is derived from API availability, not from running those versions.
 - **Permissions:**
   - `activeTab`, `scripting`, `storage`, `offscreen`, `sidePanel`;
-  - optional Hugging Face origins, used only for the optional model;
+  - no optional host permissions (the Hugging Face origins went with the optional model in the Phase 13 close-out);
   - no `host_permissions`, no `tabs`, no content scripts declared in the manifest.
 
 ## Evidence matrix
@@ -26,9 +26,9 @@ Raw results: `docs/compatibility/evidence/*.json`. They hold no paths, profile d
 | Native popup + **native side panel** approval flow (`verify-native-chrome.mjs`) | ✅ 16/16 | ✅ 16/16 | ✅ 16/16 (see note E1) |
 | **Real idle** worker termination, no forced stop, no debugger on the worker (`verify-worker-lifecycle.mjs`) | ✅ 11/11 | ✅ 11/11 | ✅ 11/11 |
 | Worker restart recovery (forced `ServiceWorker.stopAllWorkers`) | ✅ (native 9a–9e) | ✅ (native 9a–9e) | ✅ (native 9a–9e) |
-| Optional semantic model: real download + WASM inference (`verify-model-inference.mjs`) | not run | ✅ 6/6 | not run |
+| Optional semantic model: real download + WASM inference (`verify-model-inference.mjs`; historical, model removed in the Phase 13 close-out) | not run | ✅ 6/6 | not run |
 | NER model inference | n/a: no NER model is shipped (rules-only release) | n/a | n/a |
-| Permission behaviour with production permissions only | ✗ cannot be automated (see below) | ✗ manual checks M1–M6 | ✗ |
+| Permission behaviour with production permissions only | ✗ cannot be automated (see below) | ✗ manual checks M1–M4 | ✗ |
 
 How the extension is loaded:
 - Chromium uses `--load-extension`.
@@ -60,9 +60,9 @@ What this does **not** show:
 | V8 heap: fixture page with Redactron's page scripts / without | 1.59 / 0.44 MB (≈1.15 MB added per guided tab) |
 | Scan of fixture (median of 5 / first) | 25.9 ms / 341 ms |
 | Scan of large page (1,000 text rows + 300 inputs), median / first | 17.7 ms / 50.5 ms |
-| Optional model: download + initialise | 11.9 s (first run, network-dependent) |
-| Optional model: first proposal | 2.3 s |
-| Offscreen document heap with the model loaded | 8.6 MB (excludes the worker's own heap and WASM memory) |
+| Optional model (historical, removed in the Phase 13 close-out): download + initialise | 11.9 s (first run, network-dependent) |
+| Optional model (historical): first proposal | 2.3 s |
+| Offscreen document heap with the model loaded (historical) | 8.6 MB (excludes the worker's own heap and WASM memory) |
 
 Chromium 160 showed one slow first scan: 4.3 s, with a 199 ms median. It was not investigated and is not seen on Chrome or Edge. Scan times include the popup → worker → page round trip.
 
@@ -78,7 +78,7 @@ Chromium 160 showed one slow first scan: 4.3 s, with a 199 ms median. It was not
 - **Unverified: activeTab across navigation.** Chrome's MV3 page says access lasts "until the tab is navigated or closed". MDN says Chrome keeps it on same-origin navigation.
   - If access is lost, a guide now stops with "Redactron can no longer reach this page (it may have navigated)…" (`PAGE_ACCESS_LOST`, unit-tested) instead of a generic error.
   - Manual check M2 decides which behaviour real users get.
-- **Optional model prompt.** Accept and deny through Chrome's real prompt are unverified (manual M5/M6). The automated model run pre-granted the origins in the test manifest.
+- **Optional model prompt.** No longer applies: the optional model and its permission prompt were removed in the Phase 13 close-out (manual checks M5/M6 retired).
 
 ## Not verified (open)
 

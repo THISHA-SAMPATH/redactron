@@ -12,9 +12,7 @@ flowchart TD
   R -->|redacted snapshot and counts| B
   B -->|NER_DETECT, only if a NER model is bundled: none in the rules-only release| O[Offscreen document]
   O --> NW[NER Web Worker / ONNX Runtime Web]
-  B -->|redacted goal + semantic descriptors| O
-  O --> LW[CPU WASM semantic worker]
-  LW -->|candidate similarity scores| B
+  B -->|deterministic planner, in the service worker| B
   B -->|origin/action/expiry capability| G[actionGrounder]
   G -->|risk and destination metadata| U
   U -->|approve in side panel| G
@@ -30,7 +28,7 @@ flowchart TD
 2. The worker injects packaged scripts into that tab on demand. `src/pageStateExtractor.js` filters password/hidden/secret controls and invisible/off-viewport elements before reading eligible values. Page URL is origin plus pathname.
 3. `src/content.js` sends eligible text to the local NER worker. `src/redaction.js` merges local ONNX spans (only after digest verification) with checksum-aware rules, replaces exact original offsets with typed placeholders, and verifies residual structured leaks.
 4. The page snapshot returned to the worker/popup contains redacted strings and entity counts. User goal text is similarly sanitized before a model prompt. Goal text is redacted with the `goal` rule profile, which is a strict superset of the page profile (it adds lower-case PANs with a valid holder-type character). Goal placeholder-to-original mappings stay in service-worker memory and are hydrated there only for a fill approved in the side panel. That fill also carries the originals as protected literals, which the content script redacts in every later snapshot of the session Page placeholders are one-way: no page mapping is kept anywhere (Phase 5, `docs/DATA_LIFECYCLE.md`).
-5. `src/background.js` sends only the redacted goal and PII-redacted semantic descriptors to the offscreen document. The ONNX NER and CPU WASM sentence-embedding models run in separate Web Workers. Missing semantic weights select deterministic TF-IDF + character-trigram scoring.
+5. `src/background.js` plans with the built-in deterministic ranker over the redacted snapshot, inside the service worker. Nothing is sent to the offscreen document for planning. The ONNX NER worker would run there only in a build that bundles a NER model. Missing semantic weights select deterministic TF-IDF + character-trigram scoring.
 6. A model candidate must pass JSON schema parsing and `src/capabilityBroker.js` checks. The content script resolves only the current RID to a visible, connected, expected control. `src/actionGrounder.js` parks the action under an extension-issued proposal ID and returns consequence metadata; Before the user is asked, the service worker runs the deterministic policy (`src/actionPolicy.js`, see `docs/POLICY.md`): blocked actions are never offered. Approval happens only in the side panel (`sidepanel/`, `src/confirmationBroker.js`). The parked action then executes once, and only if all of these hold:
    - the extension-held binding matches;
    - the proposal has not expired;
@@ -50,10 +48,9 @@ flowchart TD
   - **Liveness:** during a session the content script holds a `redactron-session` port. Its disconnect clears the parked proposal and shows a no-control "Guide stopped" notice.
   - **Limits:** capability limits are a 30-minute hard cap and 15-minute inactivity, and only explicit user decisions refresh the inactivity limit. Pending decisions wait up to 10 minutes, clipped to the capability's remaining time. See the table in `docs/THREAT_MODEL.md`.
 - `src/nerHost.html` is an extension-owned offscreen document used to host Web Workers while the page DOM remains in the isolated content script. It is not a remote page and does not grant host permissions.
-- The offscreen document exists only while a job needs it (Phase 14). A rules-only build answers detection and model status without creating it, because the popup reads a remembered `semanticModelInstalled` boolean. When a download, a guide or the last in-flight request ends, the background closes it. Opening and closing go through one queue, and every request counts as a host user until it gets its reply, so a job is never sent to a document that is being closed. Measurements: `docs/performance/README.md`.
-- `dist/nerWorker.bundle.js` packages the NER worker with ONNX Runtime Web 1.31 assets in `dist/`. `dist/semantic/llmWorker.bundle.js` packages Transformers.js and its matching ONNX Runtime Web 1.22 assets in `dist/semantic/`. The separate asset directories prevent version-mismatched WASM loading. Since Phase 8, a rules-only package (`npm run package`) leaves out the NER worker, its ONNX runtime and the `src/workers/` sources: 8.4 MB zipped instead of 12.3 MB. The package script refuses to write a zip that misses any file the extension loads.
-- `manifest.json` grants `activeTab`, `scripting`, `storage`, `offscreen`, and `sidePanel`. It has no `host_permissions` or content-script match patterns. Extension CSP allows local scripts plus `wasm-unsafe-eval` for WebAssembly; remote script execution is not permitted.
-- `src/localNetworkGuard.js` constrains fetch/XHR to the extension origin outside the user-initiated model download and blocks WebSocket/EventSource/WebTransport channels. Download fetch is limited to the pinned model repository and `hf.co` redirects; inference has remote models disabled. Egress tests do not constrain or certify browser/OS/page-owned networking.
+- The offscreen document hosts only the NER worker and accepts only `NER_HOST_JOB` (Phase 13 close-out: the optional semantic planner worker was removed). A rules-only build never creates it: detection status and `NER_DETECT` are answered by the service worker. A build that bundles a NER model opens it only while a job is in flight and closes it when the last one ends. Opening and closing go through one queue, and every request counts as a host user until it gets its reply, so a job is never sent to a document that is being closed. Measurements: `docs/performance/README.md`.
+- `dist/nerWorker.bundle.js` packages the NER worker with the stable ONNX Runtime Web 1.31.1 assets in `dist/`. (Until the Phase 13 close-out, a second bundle packaged Transformers.js with a nightly ONNX Runtime 1.22 build in `dist/semantic/`; both were removed with the optional planner model.) Since Phase 8, a rules-only package (`npm run package`) leaves out the NER worker, its ONNX runtime and the `src/workers/` sources: 8.4 MB zipped instead of 12.3 MB. The package script refuses to write a zip that misses any file the extension loads.
+- `manifest.json` grants `activeTab`, `scripting`, `storage`, `offscreen`, and `sidePanel`. It has no `host_permissions`, no `optional_host_permissions` and no content-script match patterns. Extension CSP allows local scripts plus `wasm-unsafe-eval` for WebAssembly and sets `connect-src 'self'`: no remote script execution and no remote connections from extension pages or workers. (`src/localNetworkGuard.js`, which guarded the model download, was removed with it.) This does not constrain or certify browser-, OS- or page-owned networking.
 
 ## Module boundaries and message catalogue (Phase 8)
 
@@ -68,10 +65,10 @@ flowchart TD
 | Token vault | `src/tokenVault.js` | protected literals only, no page mapping | content script | `secretLifecycle`, INV-8/9 |
 | Action grounding | `src/actionGrounder.js`, `src/agentLoop.js` (planning) | parked proposal, binding, consumed IDs | content script / worker | INV-3/5 |
 | Audit system | `src/auditLedger.js` | metadata receipts | worker; popup export/clear | INV-10 |
-| ML runtime | `src/nerHost.*` (offscreen), `src/workers/*` → `dist/` bundles, `src/nerRelease.js` | model state | worker via `NER_HOST_JOB` / `LLM_HOST_JOB` | `architecture`, `hybridRedaction`, `agentGovernance` |
+| ML runtime | `src/nerHost.*` (offscreen), `src/workers/*` → `dist/` bundles, `src/nerRelease.js` | model state | worker via `NER_HOST_JOB` | `architecture`, `hybridRedaction`, `agentGovernance` |
 
 Messages (every handler checks its sender):
-- **Popup → worker:** `START_AGENT`, `STOP_AGENT`, `SCAN_PAGE`, `SCAN_EXPOSURE`, `SCRUB_EXPOSURE`, `GET_AGENT_STATE`, `GET_DETECTION_STATUS`, `GET_GOVERNANCE_STATUS`, `EXPORT_AUDIT_LEDGER`, `CLEAR_AUDIT_LEDGER`, `PREPARE_LOCAL_MODEL_DOWNLOAD`, `CANCEL_LOCAL_MODEL_DOWNLOAD`.
+- **Popup → worker:** `START_AGENT`, `STOP_AGENT`, `SCAN_PAGE`, `SCAN_EXPOSURE`, `SCRUB_EXPOSURE`, `GET_AGENT_STATE`, `GET_DETECTION_STATUS`, `GET_GOVERNANCE_STATUS`, `EXPORT_AUDIT_LEDGER`, `CLEAR_AUDIT_LEDGER`. (`PREPARE_LOCAL_MODEL_DOWNLOAD` and `CANCEL_LOCAL_MODEL_DOWNLOAD` were removed with the optional model and are not handled from any sender.)
 - **Page → worker:**
   - `NER_DETECT` (bounded; rules-only answer in this release);
   - `STOP_GUIDING_FROM_PAGE` (session tab only);
@@ -79,7 +76,7 @@ Messages (every handler checks its sender):
   - the `redactron-session` liveness port (`HELLO`, `PING`).
 - **Worker → page:** `BEGIN_SESSION`, `END_SESSION`, `GET_SNAPSHOT`, `PROPOSE_ACTION`, `EXECUTE_PROPOSAL`, `CANCEL_PROPOSAL`, `PROTECT_LITERALS`, `UPDATE_GUIDE`, `WAIT_FOR_SETTLE`, `SCAN_PAGE`, `SCAN_EXPOSURE`, `SCRUB_EXPOSURE`.
 - **Side panel ↔ worker (port):** `GET_STATE`, `DECIDE`, `CHOOSE`, `STOP`, `PING`.
-- **Worker ↔ offscreen host:** `NER_HOST_JOB` / `NER_RESULT`, `LLM_HOST_JOB` / `LLM_RESULT`; progress via `LOCAL_MODEL_PROGRESS` and `LOCAL_MODEL_SETUP_RESULT`.
+- **Worker ↔ offscreen host:** `NER_HOST_JOB` / `NER_RESULT` only. The host ignores every other job type, and the worker accepts results only from the host's own URL.
 - **Worker → popup:** `LOG`.
 
 Page scripts are injected once per document: the worker probes for `__redactronContentLoaded` first, and the stateful scripts refuse to load twice (`tests/architecture.test.js`).
@@ -112,11 +109,11 @@ Browser support, the evidence per browser and the unverified cases are in `docs/
 |---|---|---|
 | Structured rules | MV3 Chromium extension support; JavaScript/WASM-compatible extension page | Scanning can still run with supported rules; recognition is incomplete |
 | ONNX NER | Not in the rules-only release (`src/nerRelease.js`). A build that bundles a model needs the ONNX file, vocabulary, a matching SHA-256 manifest and the ONNX Runtime Web WASM assets | The service worker answers `fallback_rules_only` itself; no offscreen document or worker is started, and no weights are downloaded |
-| Semantic agent | MV3 Chromium with WebAssembly support; cached MiniLM ONNX model for embeddings, or no model for TF-IDF/trigram fallback | Rules-only CPU planner; ambiguous or weak matches produce no action |
+| Planner | Built-in deterministic TF-IDF/trigram ranker in the service worker; no model | Ambiguous or weak matches produce no action |
 | Playwright E2E | Playwright-bundled Chromium, temporary unpacked extension copy, local loopback server | Suite fails/does not run; it never falls back to a remote site |
 | Native UI check | Desktop session; headed Playwright Chromium; CDP to the real action popup and side panel | `npm run test:native` exits non-zero |
 
-The checked-in semantic manifest is `uninstalled`; model setup is user initiated and requires optional Hugging Face host permission. Scanning and inference use local files/cache only, with a SHA-256 check of the quantized ONNX model before it is accepted from IndexedDB. The fallback scorer is lexical and does not provide neural-level semantic equivalence.
+The planner is lexical and does not provide neural-level semantic equivalence. The optional MiniLM planner that offered that was removed in the Phase 13 close-out, for cost, licence and lack of measured benefit (`docs/research/retired/README.md`). On start-up the service worker deletes the model cache (`redactron-semantic-model-v1`) and the `semanticModelInstalled` flag that earlier versions may have left.
 
 For automation only, the Playwright suite copies the extension to its temporary profile and adds `http://127.0.0.1/*` as a test host permission. The repository manifest remains restricted to user-invoked `activeTab` access. This makes E2E reproducible without synthesizing a browser-toolbar click; it does not test Chrome's exact user gesture grant UX.
 

@@ -1,6 +1,6 @@
 # Software, model and supply-chain inventory
 
-Last reviewed: 2026-12-22 (Phase 13). This document is an engineering record, not legal advice.
+Last reviewed: 2026-12-22 (Phase 13 close-out: optional model, transformers.js and the nightly ONNX Runtime removed). This document is an engineering record, not legal advice.
 
 It is regenerated or rechecked with:
 - `npm run build`, which writes `THIRD_PARTY_NOTICES.txt` and fails on a bundled package that has no licence text or has a licence outside the allowlist;
@@ -9,30 +9,39 @@ It is regenerated or rechecked with:
 
 ## 1. What ships in the extension package
 
-`npm run package` produces `dist/redactron-chrome-mv3.zip`: 38 files, 24.6 MB uncompressed. Third-party code reaches the package only through two esbuild bundles, plus the ONNX Runtime WASM files and one font.
+`npm run package` produces `dist/redactron-chrome-mv3.zip`: **33 files, 0.54 MB uncompressed, 0.20 MB zipped** (Phase 13: 38 files, 24.6 MB). Third-party code reaches the package only through the popup's esbuild bundle and one font. **No ONNX Runtime, WASM, worker bundle or model file ships** in the rules-only release.
 
 | Component | Version | Licence | Where | Notes |
 |---|---|---|---|---|
 | react, react-dom, scheduler | 18.3.1 / 18.3.1 / 0.23.2 | MIT | `popup/popup.bundle.js` | React 19.3 is current. 18 is still maintained, but this is a major version behind. |
 | framer-motion, motion-dom, motion-utils | 13.5.1 / 13.5.1 / 13.5.0 | MIT | popup bundle | Latest is 15.x. |
 | lucide-react | 1.90.0 | ISC | popup bundle | Icons only. |
-| @huggingface/transformers | 3.8.1 | Apache-2.0 | `dist/semantic/llmWorker.bundle.js` | Latest is 4.3.2 (major). Runs only after the user installs the optional model. |
-| onnxruntime-web, onnxruntime-common | **1.22.0-dev.20250409-89f8206ba4** | MIT | semantic worker bundle | A **nightly pre-release**, pinned exactly by transformers 3.8.1; not a stable release. The npm package ships **no licence file**, so the licence and notices are vendored in `licenses/onnxruntime/` from the matching commit. |
-| ONNX Runtime WASM (JSEP build) | same | MIT, plus statically linked third-party code | `dist/semantic/ort-wasm-simd-threaded.jsep.{wasm,mjs}` (21.6 MB) | Its third-party notices (protobuf and others) are included in `THIRD_PARTY_NOTICES.txt`. |
 | Shadows Into Light font | — | OFL-1.1 | `popup/fonts/` | The licence file ships next to the font. |
 
-The bundled set is taken from esbuild metafiles, not from a hand-written list:
+The bundled set is taken from esbuild metafiles of the **shipped** bundles, not from a hand-written list:
 
 ```
-popup:          react react-dom scheduler framer-motion motion-dom motion-utils lucide-react
-semanticWorker: @huggingface/transformers onnxruntime-web onnxruntime-common
+popup:      react react-dom scheduler framer-motion motion-dom motion-utils lucide-react
+nerWorker:  onnxruntime-web 1.31.1 (built, but packaged and listed only when src/nerRelease.js bundles a NER model)
 ```
 
-**Licence compatibility.** Every shipped component is permissive (MIT, ISC, Apache-2.0, OFL-1.1 for the font), so nothing restricts redistribution. Their requirement is to keep their notices, and `THIRD_PARTY_NOTICES.txt` is now in the package.
-- Apache-2.0 (transformers.js) also requires carrying its licence; it is included. The package has no NOTICE file.
-- **No copyleft code ships.** `sharp` and its libvips binaries (LGPL-3.0) are installed with `npm ci`, but they are never bundled: the bundle metafiles prove it.
+**Built but not shipped: the NER worker and ONNX Runtime Web 1.31.1.** `dist/nerWorker.bundle.js` and `dist/ort-wasm-simd-threaded.{wasm,mjs}` are built for a future NER-bundled release and left out of the rules-only package.
+- **Provenance.** 1.31.1 is a stable release, not a nightly:
+  - GitHub release "ONNX Runtime v1.31.1": not a draft, not a prerelease, published 2026-10-26;
+  - tag `v1.31.1` points at commit `6af1a932e2286d5c58166085d24c68783033edee`;
+  - npm `onnxruntime-web@1.31.1` was published 30 minutes later by Microsoft maintainers. The registry signature is present; there is no npm provenance attestation.
+- **Licence.** Its licence and third-party notices are vendored from that commit (`licenses/onnxruntime/SOURCE.md`). `THIRD_PARTY_NOTICES.txt` includes them only when a shipped bundle contains ONNX Runtime.
+- **Verified in Chrome 159** (2026-12-22), in an extension page of a scratch copy of the extension under its real CSP:
+  - a worker built exactly like the NER worker (esbuild IIFE, `onnxruntime-web/wasm`, `onnxruntime-web-use-extern-wasm`, WASM from `dist/`) loaded ORT 1.31.1;
+  - it ran a generated MatMul → Add → Softmax ONNX model (opset 17);
+  - the outputs matched NumPy to 4×10⁻⁷;
+  - init took 622 ms and a run 26 ms, on 1 thread, with `crossOriginIsolated: false`.
+- **Earlier evidence.** NER-model compatibility with 1.31.1 WASM was established in Phase 3 step 2B: DistilBERT and Ettin INT8 ran in Chromium 160, and their span sets agreed with Python ONNX Runtime on 471–491 of 500 records (`docs/research/phase3_step2b_report.md`).
 
-**The repository has no top-level LICENSE.** Redactron's own code is therefore under default copyright: others may read it on GitHub but have no grant to reuse it. Choosing a licence is the owner's decision; nothing was added.
+**Licence compatibility.** Every shipped component is permissive (MIT, ISC, OFL-1.1 for the font), so nothing restricts redistribution. Their requirement is to keep their notices, and `THIRD_PARTY_NOTICES.txt` is in the package.
+- **No copyleft code ships, and none is installed.** `sharp` with its LGPL libvips binaries, which transformers.js pulled in, is gone from the dependency tree.
+
+**The repository has no top-level LICENSE.** Redactron's own code is therefore under default copyright: others may read it on GitHub but have no grant to reuse it. Choosing a licence is the owner's decision; nothing was added. Options and implications are in the Phase 13 close-out report and section 7.
 
 ### Phase 13 changes to the package
 
@@ -52,32 +61,39 @@ semanticWorker: @huggingface/transformers onnxruntime-web onnxruntime-common
     The removal did not cause the slowdown. The gap from Phase 10 is unexplained and environment-dependent, so it should be re-measured before any performance claim.
 - **Removed the unused direct dependency `clsx`.** Nothing imported it.
 
+### Phase 13 close-out changes
+
+- **Removed the optional MiniLM planner, `@huggingface/transformers` 3.8.1 and the nightly ONNX Runtime it pinned** (`1.22.0-dev.20250409-89f8206ba4`).
+  - Also removed: the semantic worker bundle and its 21.6 MB JSEP WASM, the Hugging Face optional host permissions, and the CSP `connect-src` origins.
+  - Why: cost (`docs/performance/README.md`), unresolved training-data licence (section 2), and no measured benefit. The record is in `docs/research/retired/README.md`.
+- The package went from 38 files / 24.56 MB to 33 files / 0.54 MB uncompressed.
+- The lockfile went from 193 packages to 132. Every package with LGPL-3.0 terms (14, the sharp/libvips binaries) and every BlueOak-1.0.0 package (4) is gone. Removed with transformers.js:
+  - `sharp` (LGPL libvips binaries);
+  - `onnxruntime-node`, whose Linux install script downloaded an archive with no checksum check;
+  - `tar`, which had 15 advisories.
+- `THIRD_PARTY_NOTICES.txt` lists 7 packages (popup) plus the font. ONNX Runtime's notices appear only when a NER-bundled build ships it.
+- **Phase 13 gap fixed.** The NER worker bundle was built without a metafile, so a NER-bundled build would have shipped ONNX Runtime 1.31.1 without it being listed in the notices. It now writes `dist/meta/nerWorker.json`, which counts only when the bundle ships.
+
 ## 2. Models
 
 | Model | Status in Redactron | Weights / tokenizer licence | Training-data status |
 |---|---|---|---|
-| `Xenova/all-MiniLM-L6-v2`, revision `cb3d6801…`, `onnx/model_quantized.onnx`, sha256 `afdb6f1a…`, about 23 MB | **Optional semantic planner** (ranks page controls; not a detector). Not in the package: downloaded from Hugging Face only after user consent, hash-checked, cached in the browser. | Apache-2.0 (Xenova card; ONNX conversion of `sentence-transformers/all-MiniLM-L6-v2`, Apache-2.0). Base: `nreimers/MiniLM-L6-H384-uncased` (MIT), which is "a 6 layer version of" `microsoft/MiniLM-L12-H384-uncased` (MIT). | **Unresolved.** Fine-tuned on 32 datasets, about 1.17 B pairs: <br>• **MS MARCO** (9.1 M triplets), whose terms say "intended for non-commercial research purposes only"; <br>• Reddit comments 2015–2018 (726 M pairs); <br>• Yahoo Answers, Quora, Stack Exchange, S2ORC, COCO, Flickr 30k, and others. <br>The Microsoft base model's pretraining corpus is not stated on its card ("in-house pre-trained UniLM v2"). |
+| `Xenova/all-MiniLM-L6-v2`, revision `cb3d6801…`, `onnx/model_quantized.onnx`, sha256 `afdb6f1a…`, about 23 MB | **Removed** (Phase 13 close-out). It was an optional planner (it ranked page controls and was not a detector), downloaded from Hugging Face after user consent. The pinned manifest is kept as a record in `docs/research/retired/minilm-manifest.json`; start-up deletes its former browser cache. | Apache-2.0 (Xenova card; ONNX conversion of `sentence-transformers/all-MiniLM-L6-v2`, Apache-2.0). Base: `nreimers/MiniLM-L6-H384-uncased` (MIT), which is "a 6 layer version of" `microsoft/MiniLM-L12-H384-uncased` (MIT). | **Unresolved.** Fine-tuned on 32 datasets, about 1.17 B pairs: <br>• **MS MARCO** (9.1 M triplets), whose terms say "intended for non-commercial research purposes only"; <br>• Reddit comments 2015–2018 (726 M pairs); <br>• Yahoo Answers, Quora, Stack Exchange, S2ORC, COCO, Flickr 30k, and others. <br>The Microsoft base model's pretraining corpus is not stated on its card ("in-house pre-trained UniLM v2"). |
 | `redactron-local-pii-ner` (`models/model-manifest.json`) | **Not shipped.** No artifact exists; the build is rules-only (`src/nerRelease.js`). | none (the manifest previously claimed Apache-2.0 for a non-existent artifact; corrected to `null`) | n/a |
 | DistilBERT base cased, Ettin-32m, Ettin-17m | **Research only, NO-GO** (Phase 3 step 2B). Weights kept outside the repository. | Apache-2.0 / MIT | Unresolved (BookCorpus; Ettin mixture). See `docs/research/phase3_step2b_licences.md`. |
 | GLiNER (`urchade/gliner_multi_pii-v1`, `knowledgator/gliner-pii-small-v1.0`) | Research only (Phase 3 step 1), not integrated. | as recorded in `PRISM.md` | Not reviewed. |
 | `distilbert-base-multilingual-cased` (legacy `ai/` pipeline) | Not used since Phase 3; the scripts need a locally provided checkpoint. | Apache-2.0 | Wikipedia (CC BY-SA). Not reviewed for redistribution. |
 
-**The MiniLM finding.** By the standard applied in Phase 3 step 2B ("do not assume a model's licence covers its training data"), the optional MiniLM model has the same unresolved status that blocked the Step 2B candidates.
-
-Two things reduce the exposure, but they do not resolve it:
-- Redactron does not redistribute these weights. The user downloads them from Hugging Face.
-- The feature is off by default.
-
-Whether to keep, gate or remove the optional model is an open owner decision (see CHANGELOG, Phase 13). The Hugging Face pages read do not say whether MS MARCO's terms carry over to a fine-tuned checkpoint.
-
-**Pinned revision.** `cb3d680149bf9a3209564e1b27ab3bb355b65707` is older than the current `main` (`751bff37…`, July 2025). It still resolves: the Phase 13 real download passed its sha256 check. Pinning a commit plus a hash means an upstream change cannot silently alter what runs.
+**The MiniLM finding, and its resolution.** By the standard applied in Phase 3 step 2B ("do not assume a model's licence covers its training data"), the optional MiniLM model had the same unresolved status that blocked the Step 2B candidates. The Hugging Face pages read did not say whether MS MARCO's terms carry over to a fine-tuned checkpoint.
+- Redactron never redistributed the weights (users downloaded them), and the feature was off by default.
+- The owner removed it in the Phase 13 close-out, so the question no longer affects the product.
+- Pinned revision, for the record: `cb3d680149bf9a3209564e1b27ab3bb355b65707`.
 
 ## 3. Development, benchmark and research dependencies (not shipped)
 
-- **npm dev dependencies:** esbuild 0.28.2 (MIT), vitest 3.2.4 (MIT), @playwright/test 1.66.0 (Apache-2.0). The whole dev tree is 97 MIT, 4 Apache-2.0, 2 ISC and 1 BSD-3-Clause packages.
-- **npm production dependencies never bundled:**
-  - pulled in by @huggingface/transformers' Node entry: `onnxruntime-node` 1.21.0, `sharp` 0.34.5 with LGPL libvips binaries, `tar` 7.5.24 (BlueOak-1.0.0), `global-agent`, `protobufjs` and others;
-  - `onnxruntime-web` 1.31.1, a direct dependency used only by the unshipped NER worker.
+- **npm dev dependencies:** esbuild 0.28.2 (MIT), vitest 3.2.7 installed (range `^3.2.4`, MIT), @playwright/test 1.66.0 (Apache-2.0).
+- **npm production dependency built but not shipped:** `onnxruntime-web` 1.31.1 (exact pin) and its dependencies (`protobufjs`, `flatbuffers`, `long`, `guid-typescript`, `platform`), used only by the NER worker.
+- **Whole lockfile:** 132 packages: 110 MIT, 11 BSD-3-Clause, 6 Apache-2.0, 4 ISC, 1 0BSD. No copyleft package is installed.
 - **Python, benchmark:** `presidio-analyzer` / `presidio-anonymizer` 2.2.366 (MIT, reference arm only).
   - The spaCy model `en_core_web_lg` is used only for the reference predictions. It is trained on OntoNotes 5, which is LDC-licensed; it is not redistributed by Redactron.
 - **Python, research/export:** pinned in `ai/requirements.txt` (torch 2.6.0, transformers 4.49.0, onnx 1.17.0, onnxruntime 1.20.1, tokenizers, safetensors, seqeval). The Step 2B training environment is recorded in its report: transformers 5.22.2 pinned, torch 2.11.0+cu130 recorded.
@@ -91,25 +107,29 @@ Whether to keep, gate or remove the optional model is an open owner decision (se
 | Package | Script | What it does | Assessment |
 |---|---|---|---|
 | esbuild (dev) | `postinstall: node install.js` | Validates or selects the platform binary from its optional dependency | Expected. |
-| onnxruntime-node (prod, unbundled) | `postinstall: node ./script/install` | Only on Linux x64, and only if its CUDA binaries are missing: downloads `onnxruntime-linux-x64-gpu-<ver>` from GitHub releases over HTTPS and extracts it with `tar`. The script contains no checksum verification. It exits immediately on Windows and macOS. | Network download at install time with no integrity check, for a package Redactron never runs. Set `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` on Linux CI, or install with `--ignore-scripts` (untested here). |
-| sharp (prod, unbundled) | `install: node install/check.js \|\| npm run build` | Uses the prebuilt `@img/sharp-*` optional binary; builds from source only if global libvips or `npm_config_build_from_source` is set | Normal for sharp; unused by Redactron. |
+| fsevents (dev, optional, macOS only) | `install` | Native file watcher; not installed on Windows | Expected. |
 | protobufjs (prod) | `postinstall` | Only prints a warning if a dependent uses the wrong version scheme | Harmless. |
 
 **Redactron's own `package.json` scripts.** They run esbuild, copy files inside the repository, and run local Node test harnesses.
 - No script downloads anything.
-- `test:model` launches a browser that downloads the public model when the test runs, which is its purpose.
+- `test:model`, which downloaded the public model, was removed with the model.
 - No script deletes files outside `dist/` or touches git.
 
-## 5. Security advisories (`npm audit`, 2026-12-22)
+## 5. Security advisories (`npm audit`, 2026-12-22, after the close-out)
 
-| Package | Severity | Path | Shipped? | Exposure | Fix |
-|---|---|---|---|---|---|
-| `tar` ≤ 8.0.1 (15 advisories: symlink escape, PAX header injection, DoS) | high | transformers → onnxruntime-node → tar | No | Used only by onnxruntime-node's Linux-x64 install script, to extract a GitHub release archive. No runtime path. | tar 7.5.24 is the newest 7.x. `npm audit fix` without `--force` changes nothing. A fix needs onnxruntime-node to accept tar 8. |
-| `sharp` ≤ 0.35.5-rc.1 (libvips, libheif and librsvg CVEs) | high | transformers → sharp | No | Image decoding in Node; Redactron never calls it. | transformers 4.x (major upgrade). |
-| `@huggingface/transformers` ≤ 4.2.0 | high (via sharp) | direct | The browser bundle is shipped, but the advisory is the sharp dependency | The browser bundle contains no sharp code. | transformers 4.3.2 (major). It still pins a nightly onnxruntime-web (`1.31.0-dev.20260914`). |
-| `vitest` ≤ 4.1.10, `@vitest/mocker` | critical / moderate | dev | No | Test runner only: tinypool prototype-pollution-to-RCE gadgets; mocker path traversal and code injection. Reachable only with attacker-controlled test configuration or an exposed vitest server, neither of which this repository uses. | vitest 5.1.2 (major). |
+`npm audit --omit=dev`: **0 vulnerabilities.** (Before the close-out there were high-severity findings via transformers.js → `sharp` and `tar`.)
 
-**Production exposure of the shipped extension: none found.** No advisory affects code in the zip. The findings are install-time and dev-time risks on a developer machine. The two major upgrades (vitest 5, transformers 4) are the real fixes. Each needs a full re-validation: the transformers upgrade also changes the ONNX Runtime build and requires re-running `test:model`. Both were left for an explicit decision.
+The full `npm audit` reports 3 entries (2 critical, 1 moderate). All are in the vitest test runner:
+
+| Advisory | Package, range | Severity | What it needs | Exposure here |
+|---|---|---|---|---|
+| GHSA-5gmw-xhrv-c9v3 | tinypool ≤ 2.1.0 (vitest 3 uses 1.1.1) | critical | A prior prototype pollution of `Object.prototype` in the test process (worker `execArgv`/`env` gadget) | Dev only. Needs a second bug in test code or a test dependency. |
+| GHSA-85c8-ppgw-ccpr | tinypool < 2.1.2 | critical | Same precondition (`run()` `filename` gadget) | Dev only, same as above. |
+| GHSA-82fw-gwwq-j7x9 | vitest / @vitest/mocker 2.1.0 – < 4.1.11 | moderate | An attacker who can reach a Vite dev server's WebSocket with `mockerPlugin`/`interceptorPlugin` | Not reachable: the repository runs only `vitest run` in Node, with no dev server, UI or browser mode. |
+| GHSA-qxg6-89mg-rqv8 | @vitest/mocker 2.1.0-beta.7 – < 4.1.12 | moderate | Same unauthenticated WebSocket | Not reachable, as above. |
+
+- **Fixes.** The 3.x line has no fix: 3.2.7 is the latest 3.x and is what is installed. **vitest 4.1.12** fixes the two mocker advisories and no longer depends on tinypool at all, so one major step clears all four. `npm audit fix --force` would instead jump to 5.1.2, two majors.
+- **Production exposure of the shipped extension: none.** No advisory affects code in the zip.
 
 ## 6. Secrets and local files
 
@@ -124,7 +144,11 @@ Whether to keep, gate or remove the optional model is an open owner decision (se
 
 ## 7. Open items for the owner
 
-1. Choose a licence for Redactron itself; there is no LICENSE file.
-2. Decide what to do with the optional MiniLM model, whose training-data licence is unresolved (MS MARCO non-commercial terms): keep it opt-in with this disclosure, gate it further, or remove it.
-3. Decide whether to schedule the major upgrades: vitest 5 (clears the critical dev advisory) and transformers 4 (clears sharp; changes ONNX Runtime).
-4. Shipping a nightly ONNX Runtime build is a supply-chain risk in its own right. Pin a stable onnxruntime-web, which needs transformers 4.x support or an override and re-validation.
+1. **Choose a licence for Redactron itself; there is no LICENSE file.** The options are in the Phase 13 close-out report. Nothing will be added without the owner's decision.
+2. **Upgrade vitest 3.2 → 4.1.12** as a separate, reviewed change. It clears all four dev advisories; see the CHANGELOG for the measured migration trial.
+3. **Resolved in the close-out:**
+   - the optional MiniLM model (removed);
+   - transformers 4 (moot, transformers.js removed);
+   - the nightly ONNX Runtime (removed; the remaining onnxruntime-web is the stable 1.31.1, pinned exactly, and is not shipped in the rules-only package).
+4. **The `offscreen` permission is unused in the rules-only release.** Only a NER-bundled build needs it. Removing it from the rules-only manifest would narrow the permission set, but needs a build-variant manifest. This is an owner decision, because it changes the permission boundary.
+5. **The origin of the icon PNGs (`icons/`) is not recorded.** Confirm that they are original work before choosing a licence.

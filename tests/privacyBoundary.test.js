@@ -29,10 +29,10 @@ describe("local privacy boundary",()=>{
     const fetchMock=vi.fn();vi.stubGlobal("chrome",chromeMock);vi.stubGlobal("fetch",fetchMock);
     vi.resetModules();
     await import("../src/background.js");
-    expect(remove).toHaveBeenCalledWith(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey","openaiApiKey","apiKey"]);
+    expect(remove).toHaveBeenCalledWith(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey","openaiApiKey","apiKey","semanticModelInstalled"]);
     listener({type:"START_AGENT",goal:"contact alice@example.com"},{id:"unit-extension",url:"chrome-extension://unit-extension/popup/popup.html"},()=>{});
     await new Promise(r=>setTimeout(r,0));
-    expect(logMessages.some(x=>["LOCAL_LLM_UNAVAILABLE","PAGE_UNAVAILABLE","START_FAILED"].includes(x.entry?.code))).toBe(true);
+    expect(logMessages.some(x=>["PAGE_UNAVAILABLE","START_FAILED"].includes(x.entry?.code))).toBe(true);
     expect(JSON.stringify(logMessages)).not.toContain("alice@example.com");
     listener({type:"SCAN_PAGE"},{},()=>{});
     await new Promise(r=>setTimeout(r,0));

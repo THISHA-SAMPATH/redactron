@@ -16,13 +16,13 @@ Model files are executable supply-chain inputs even when they run locally. Apply
 4. Verify before the first inference and before accepting cached artifacts. Fail closed; never fetch a replacement from a model hub or cloud service at runtime.
 5. Keep the ONNX NER worker `runtime_status` as `fallback_rules_only` until its manifest digest matches. `src/workers/nerEngine.js` verifies ONNX bytes before session creation.
 
-The checked-in semantic manifest pins the `Xenova/all-MiniLM-L6-v2` revision and quantized ONNX artifact digest. A user-initiated download stores artifacts in IndexedDB; the custom Transformers.js cache validates the ONNX model SHA-256 on write and again before loading it. Tokenizer/config artifacts are fetched only during the same explicit download and are cached by pinned revision, but are not individually digested by the current manifest. The digest is a checked-in expected value, not an independent signature or proof that the model is benign.
+The optional semantic planner model (`Xenova/all-MiniLM-L6-v2`), its download path, its IndexedDB cache and its Hugging Face host permissions were removed in the Phase 13 close-out (`docs/research/retired/README.md`). Its former cache is deleted at start-up. No model artifact is downloaded or loaded by this release.
 
 ## Network and data boundary
 
-The extension has no cloud provider module or remote inference endpoint. Page scanning and inference run on local assets; scripts are injected only into the user-invoked active tab. Model setup is a distinct user action: the popup requests optional Hugging Face hosts and the semantic worker temporarily permits the pinned model repository plus `hf.co` redirects while populating IndexedDB. It resets fetch to extension-origin-only before inference, disables remote model loading, and blocks WebSocket/EventSource/WebTransport channels. No page or goal data is sent in this download. Model absence or invalidity leads to the deterministic local scorer.
+The extension has no cloud provider module, no remote inference endpoint and no network code of its own. Page scanning and planning run on packaged code; scripts are injected only into the user-invoked active tab. The manifest declares no host permissions or optional host permissions, and the extension CSP sets `connect-src 'self'`, so extension pages and workers cannot open remote connections. Tests assert both (`tests/agentGovernance.test.js`, `tests/compatibility.test.js`; mutation M37).
 
-The invariant that inference sends nothing off the device covers scan and agent prompt/inference paths. The explicit model download action is the sole configured Redactron network operation and fetches public model artifacts only. This does not claim that the host page, browser, operating system, Playwright itself, or a future changed dependency has no network activity. The E2E harness observes page/context requests while exercising the extension and fails on remote-origin requests; that test is not a proof about every browser subsystem.
+The invariant that inference sends nothing off the device therefore holds without exceptions in this release. This does not claim that the host page, browser, operating system, Playwright itself, or a future changed dependency has no network activity. The E2E harness observes page/context requests while exercising the extension and fails on remote-origin requests; that test is not a proof about every browser subsystem.
 
 ## Non-guarantees
 
@@ -38,7 +38,7 @@ The invariant that inference sends nothing off the device covers scan and agent 
 npm test                 # includes the 12 security invariants (tests/securityInvariants.test.js)
 npm run build
 npm run test:e2e
-npm run test:mutation    # 33 injected defects, all must be caught
+npm run test:mutation    # 36 injected defects, all must be caught
 npm run test:native      # headed; add -- --browser=chrome for Google Chrome Stable
 npm run test:lifecycle   # headed; real idle service-worker lifecycle
 ```

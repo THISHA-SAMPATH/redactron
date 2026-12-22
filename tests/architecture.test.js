@@ -76,95 +76,96 @@ describe("page scripts are injected once per document", () => {
   });
 });
 
-describe("offscreen model host keeps each worker's jobs separate", () => {
+// Phase 13 close-out: the optional planner-model worker was retired. The offscreen document hosts only the NER
+// worker and must ignore every other job type (formerly LLM_HOST_JOB), creating no worker for it.
+describe("offscreen host runs only the NER worker", () => {
   async function host() {
     const workers = [], posted = []; let listener;
-    class FakeWorker { constructor(url) { this.url = url; this.sent = []; workers.push(this); } postMessage(m) { this.sent.push(m); } terminate() { this.terminated = true; } }
+    class FakeWorker { constructor(url, options) { this.url = url; this.options = options; this.sent = []; workers.push(this); } postMessage(m) { this.sent.push(m); } terminate() { this.terminated = true; } }
     const chrome = { runtime: { id: "ext", getURL: p => `chrome-extension://ext/${p.replace(/^\//, "")}`, onMessage: { addListener: fn => { listener = fn; } }, sendMessage: m => { posted.push(m); return Promise.resolve(); } } };
     runInNewContext(await source("src/nerHost.js"), { chrome, Worker: FakeWorker, Promise, Set, Map });
-    const job = (type, id, operation) => listener({ type, target: "ner-host", id, operation }, { id: "ext" }, () => {});
-    return { workers, posted, job, worker: name => workers.find(w => w.url.includes(name)) };
+    const job = (type, id, operation, sender = { id: "ext" }) => { let reply; const keep = listener({ type, target: "ner-host", id, operation }, sender, r => { reply = r; }); return { keep, reply }; };
+    return { workers, posted, job };
   }
 
-  it("a crashing NER worker answers only NER jobs; the semantic job still completes", async () => {
+  it("ignores any job that is not NER_HOST_JOB: no worker, no reply, nothing posted", async () => {
     const h = await host();
-    h.job("NER_HOST_JOB", "ner-1", "DETECT");
-    h.job("LLM_HOST_JOB", "llm-1", "RANK_CANDIDATES");
-    h.worker("nerWorker").onerror();
-    expect(h.posted.map(m => [m.type, m.id])).toEqual([["NER_RESULT", "ner-1"]]);
-    h.worker("llmWorker").onmessage({ data: { id: "llm-1", ready: true, scores: [] } });
-    expect(h.posted.at(-1)).toMatchObject({ type: "LLM_RESULT", id: "llm-1", ready: true });
+    for (const type of ["LLM_HOST_JOB", "SEMANTIC_JOB", "NER_RESULT"]) expect(h.job(type, `x-${type}`, "RANK_CANDIDATES")).toEqual({ keep: false, reply: undefined });
+    expect(h.job("NER_HOST_JOB", "foreign", "DETECT", { id: "other-extension" })).toEqual({ keep: false, reply: undefined });
+    expect(h.workers).toEqual([]);
+    expect(h.posted).toEqual([]);
   });
 
-  it("a crashing semantic worker answers only semantic jobs", async () => {
+  it("runs NER jobs on the single classic NER worker, and a crash answers each pending NER job once", async () => {
     const h = await host();
-    h.job("NER_HOST_JOB", "ner-1", "DETECT");
-    h.job("LLM_HOST_JOB", "llm-1", "RANK_CANDIDATES");
-    h.worker("llmWorker").onerror();
-    expect(h.posted.filter(m => m.type === "LLM_RESULT" || m.type === "NER_RESULT").map(m => [m.type, m.id])).toEqual([["LLM_RESULT", "llm-1"]]);
+    expect(h.job("NER_HOST_JOB", "ner-1", "DETECT").reply).toEqual({ accepted: true });
+    h.job("NER_HOST_JOB", "ner-2", "DETECT");
+    expect(h.workers.map(w => [w.url, w.options])).toEqual([["chrome-extension://ext/dist/nerWorker.bundle.js", undefined]]);
+    h.workers[0].onerror();
+    expect(h.posted.map(m => [m.type, m.id, m.code])).toEqual([["NER_RESULT", "ner-1", "WORKER_ASSET_MISSING"], ["NER_RESULT", "ner-2", "WORKER_ASSET_MISSING"]]);
+    expect(h.workers[0].terminated).toBe(true);
   });
 });
 
-// Phase 14: the offscreen document (semantic worker, plus the model once loaded) exists only while a model job
-// needs it. Measured before this change: opening the popup created it, and it stayed open after the worker went idle.
+// Phase 14 found the offscreen document created on every popup open and never closed. After the Phase 13 close-out
+// nothing in a rules-only build opens it; a build that bundles a NER model opens it only while a job is in flight.
 describe("offscreen host lifetime", () => {
   const HOST = "chrome-extension://ext/src/nerHost.html";
-  async function bootWithModelState(flag, hostAnswer) {
+  async function bootHost({ nerBundled = false, stored = {}, nerAnswer = { status: "fallback_rules_only", code: "MODEL_NOT_INSTALLED", spans: {} } } = {}) {
     const env = backgroundChrome({ alreadyInjected: true });
-    const stored = flag === undefined ? {} : { semanticModelInstalled: flag };
-    let open = false; env.calls.closeDocument = 0; env.calls.jobs = [];
-    env.chrome.storage.local.get = async key => (typeof key === "string" ? (key in stored ? { [key]: stored[key] } : {}) : { ...stored });
+    let open = false; env.calls.closeDocument = 0; env.calls.jobs = []; env.calls.deletedDatabases = []; env.calls.removedKeys = [];
+    env.chrome.storage.local.get = async key => (key === null ? { ...stored } : typeof key === "string" ? (key in stored ? { [key]: stored[key] } : {}) : { ...stored });
     env.chrome.storage.local.set = async values => { Object.assign(stored, values); };
+    env.chrome.storage.local.remove = async keys => { for (const k of [].concat(keys)) { env.calls.removedKeys.push(k); delete stored[k]; } };
     env.chrome.offscreen = { createDocument: async () => { env.calls.createDocument++; open = true; }, closeDocument: async () => { env.calls.closeDocument++; open = false; } };
     env.chrome.runtime.getContexts = async () => (open ? [{ documentUrl: HOST }] : []);
     env.chrome.runtime.sendMessage = async msg => {
-      if (msg?.type === "LLM_HOST_JOB") { env.calls.jobs.push(msg.operation); env.calls.sentWhileClosed = (env.calls.sentWhileClosed || 0) + (open ? 0 : 1); setTimeout(() => env.message({ type: "LLM_RESULT", target: "background", id: msg.id, ...hostAnswer }, { id: "ext", url: HOST }), 0); return { accepted: true }; }
+      if (msg?.target === "ner-host") { env.calls.jobs.push(msg.type); env.calls.sentWhileClosed = (env.calls.sentWhileClosed || 0) + (open ? 0 : 1); setTimeout(() => env.message({ type: "NER_RESULT", target: "background", id: msg.id, ...nerAnswer }, { url: HOST }), 1); }
       return undefined;
     };
-    vi.stubGlobal("chrome", env.chrome); vi.resetModules(); await import("../src/background.js");
+    vi.stubGlobal("chrome", env.chrome);
+    vi.stubGlobal("indexedDB", { deleteDatabase: name => { env.calls.deletedDatabases.push(name); const request = {}; setTimeout(() => request.onsuccess?.(), 0); return request; } });
+    vi.resetModules();
+    if (nerBundled) vi.doMock("../src/nerRelease.js", () => ({ NER_MODEL_BUNDLED: true }));
+    await import("../src/background.js");
+    if (nerBundled) vi.doUnmock("../src/nerRelease.js");
     return { env, stored, isOpen: () => open };
   }
-  const status = env => env.message({ type: "GET_GOVERNANCE_STATUS" }, POPUP);
+  const governance = env => env.message({ type: "GET_GOVERNANCE_STATUS" }, POPUP);
+  const detection = env => env.message({ type: "GET_DETECTION_STATUS" }, POPUP);
 
-  it("never creates the host for the popup when the model is known to be absent", async () => {
-    const { env } = await bootWithModelState(false, {});
-    for (let i = 0; i < 3; i++) expect((await status(env)).llmReady).toBe(false);
+  it("popup status calls never create the host and report the built-in planner", async () => {
+    const { env } = await bootHost();
+    for (let i = 0; i < 3; i++) {
+      expect(await governance(env)).toMatchObject({ planner: "built-in" });
+      expect(await detection(env)).toEqual({ status: "fallback_rules_only", code: "MODEL_NOT_INSTALLED", spans: {} });
+    }
     expect(env.calls.createDocument).toBe(0);
     expect(env.calls.jobs).toEqual([]);
+    expect(Object.keys(await governance(env)).sort()).toEqual(["audit", "planner"]); // no model state reaches the popup
   });
 
-  it("reports an installed model to the popup without creating the host or loading the model", async () => {
-    const { env } = await bootWithModelState(true, {});
-    const result = await status(env);
-    expect(result.llmReady).toBe(true);
-    expect(result.llmCode).toBe("LOCAL_SEMANTIC_MODEL_INSTALLED");
-    expect(env.calls.createDocument).toBe(0);
-  });
-
-  it("with no remembered state, asks the worker once, remembers the answer and closes the host again", async () => {
-    const { env, stored, isOpen } = await bootWithModelState(undefined, { ready: false, code: "LOCAL_MODEL_NOT_INSTALLED" });
-    expect((await status(env)).llmReady).toBe(false);
-    await new Promise(r => setTimeout(r, 0));
-    expect(env.calls.jobs).toEqual(["STATUS"]);
-    expect(stored.semanticModelInstalled).toBe(false);
-    expect(env.calls.closeDocument).toBe(1);
-    expect(isOpen()).toBe(false);
-    await status(env);
-    expect(env.calls.createDocument).toBe(1); // answered from the remembered state the second time
-  });
-
-  it("concurrent requests never send a job to a host that is being closed, and the host ends closed", async () => {
-    const { env, isOpen } = await bootWithModelState(undefined, { ready: false, code: "LOCAL_SEMANTIC_MODEL_ERROR" });
-    await Promise.all(Array.from({ length: 5 }, () => status(env)));
-    await new Promise(r => setTimeout(r, 10));
-    expect(env.calls.jobs.length).toBe(5);
-    expect(env.calls.sentWhileClosed || 0).toBe(0);
-    expect(isOpen()).toBe(false);
-  });
-
-  it("a worker error does not change the remembered state (only 'installed' or 'not installed' answers do)", async () => {
-    const { env, stored } = await bootWithModelState(undefined, { ready: false, code: "LOCAL_SEMANTIC_MODEL_ERROR" });
-    await status(env);
+  it("removes what the retired planner model left behind: the installed flag and its IndexedDB cache", async () => {
+    const { env, stored } = await bootHost({ stored: { semanticModelInstalled: true, redactronAuditLedger: [] } });
+    await governance(env); // waits for the start-up migration
+    expect(env.calls.deletedDatabases).toEqual(["redactron-semantic-model-v1"]);
     expect("semanticModelInstalled" in stored).toBe(false);
+    expect("redactronAuditLedger" in stored).toBe(true);
+  });
+
+  it("a failing IndexedDB deletion does not block start-up", async () => {
+    const { env } = await bootHost();
+    vi.stubGlobal("indexedDB", { deleteDatabase: () => { throw new Error("blocked"); } });
+    await expect(governance(env)).resolves.toMatchObject({ planner: "built-in" });
+  });
+
+  it("with a bundled NER model, concurrent jobs never reach a host that is closing, and the host ends closed", async () => {
+    const { env, isOpen } = await bootHost({ nerBundled: true });
+    await Promise.all(Array.from({ length: 5 }, () => detection(env)));
+    await tick(10);
+    expect(env.calls.jobs).toEqual(Array(5).fill("NER_HOST_JOB"));
+    expect(env.calls.sentWhileClosed || 0).toBe(0);
+    expect(env.calls.createDocument).toBeGreaterThanOrEqual(1);
+    expect(isOpen()).toBe(false);
   });
 });

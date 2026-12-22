@@ -81,13 +81,23 @@ const MUTATIONS = [
     find: `if(probe?.result===true)return;`, replace: "" },
   { id: "M26", inv: "P8", what: "grounder state replaced on re-injection", file: "src/actionGrounder.js",
     find: `if(window.Redactron?.proposeAction)return;`, replace: "" },
-  { id: "M27", inv: "P8", what: "NER worker crash answers semantic jobs", file: "src/nerHost.js",
-    find: `for (const id of pendingNer) postResult(`, replace: `for (const id of [...pendingNer, ...pendingLlm]) postResult(` },
+  // M27 ("NER worker crash answers semantic jobs") was retired in the Phase 13 close-out: the semantic worker and its
+  // pending set no longer exist, so there is nothing left to mutate. Its id is not reused. M34 guards the host instead.
   { id: "M28", inv: "P8", what: "offscreen NER host started although no model is bundled", file: "src/background.js",
     find: `(NER_MODEL_BUNDLED?requestNer("DETECT"`, replace: `(true?requestNer("DETECT"` },
   // Phase 14: detection status must not start the host either (tests/architecture.test.js).
   { id: "M33", inv: "P14", what: "offscreen host started for detection status although no model is bundled", file: "src/background.js",
     find: `(NER_MODEL_BUNDLED?requestNer("STATUS")`, replace: `(true?requestNer("STATUS")` },
+  // Phase 13 close-out: the retired planner model (tests/architecture.test.js, tests/agentGovernance.test.js,
+  // tests/privacyBoundary.test.js).
+  { id: "M34", inv: "P13", what: "offscreen host accepts a job type other than NER_HOST_JOB", file: "src/nerHost.js",
+    find: `message.type !== "NER_HOST_JOB") return false;`, replace: `message.type === "NONE") return false;` },
+  { id: "M35", inv: "P13", what: "retired model's IndexedDB cache is left on the device", file: "src/background.js",
+    find: `  await removeRetiredModelCache();\n`, replace: `` },
+  { id: "M36", inv: "P13", what: "retired model's installed flag is left in storage", file: "src/background.js",
+    find: `...staleErrorKeys,...RETIRED_MODEL_KEYS]`, replace: `...staleErrorKeys]` },
+  { id: "M37", inv: "P13", what: "extension CSP allows a remote model host again", file: "manifest.json",
+    find: `connect-src 'self';`, replace: `connect-src 'self' https://huggingface.co;` },
   // Phase 9 honesty of the interface (tests/userExperience.test.js).
   { id: "M29", inv: "P9", what: "panel says done before the page confirmed execution", file: "src/background.js",
     find: `panelEvent("executing","EXECUTING");`, replace: `panelEvent("done","STEP_DONE");` },

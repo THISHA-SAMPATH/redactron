@@ -31,7 +31,6 @@ export const MESSAGES = Object.freeze({
   PLAN_MATCH: "Found a control that matches your goal. Review it in the side panel.",
   CANDIDATES_READY: "Several controls could match. Pick one in the side panel.",
   NO_SAFE_ACTION: "Redactron couldn't find a control on this page that safely matches your goal. " + NOTHING,
-  LOCAL_LLM_UNAVAILABLE: "The optional local model didn't answer, so Redactron used its built-in planner.",
   // Approval
   APPROVAL_REQUESTED: "Waiting for your decision in the side panel.",
   ACKNOWLEDGEMENT_REQUIRED: "Tick the acknowledgement box before approving.",
@@ -65,13 +64,6 @@ export const MESSAGES = Object.freeze({
   MODEL_NOT_INSTALLED: "Detection is running with on-device rules.",
   NER_BUSY: "Detection is busy, so this scan used on-device rules only.",
   INVALID_WORKER_REQUEST: "Detection used on-device rules only.",
-  // Optional semantic model
-  HOST_PERMISSION_DENIED: "Download cancelled: access to Hugging Face wasn't granted. Nothing was downloaded.",
-  LOCAL_SEMANTIC_MODEL_ERROR: "The local model couldn't be set up. Redactron keeps using its built-in planner.",
-  LOCAL_MODEL_SETUP_BUSY: "A model download is already in progress.",
-  LOCAL_MODEL_NOT_INSTALLED: "The optional local model is not installed. Redactron uses its built-in planner.",
-  LOCAL_SEMANTIC_MODEL_INSTALLED: "The optional local model is installed. It is loaded only while a guide runs.",
-  WEBLLM_INIT_ERROR: "The local model couldn't start. Redactron keeps using its built-in planner.",
   // Audit
   AUDIT_WRITE_FAILED: "Couldn't save the audit receipt for this step. The guide continues.",
   AUDIT_EXPORT_FAILED: "Couldn't export the audit receipts.",

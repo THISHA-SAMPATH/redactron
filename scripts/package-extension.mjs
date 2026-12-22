@@ -20,15 +20,10 @@ const files = [
   "popup/popup.css",
   "popup/popup.bundle.js",
   "models/model-manifest.json",
-  // The local semantic worker reads this pinned model manifest; model weights are consent-downloaded.
-  "models/llm-manifest.json",
-  // Each worker ships the matching ONNX Runtime WASM assets for its resolved runtime version.
+  // The NER worker and the ONNX Runtime WASM assets it loads; left out below unless a NER model is bundled.
   "dist/nerWorker.bundle.js",
-  "dist/semantic/llmWorker.bundle.js",
   "dist/ort-wasm-simd-threaded.wasm",
   "dist/ort-wasm-simd-threaded.mjs",
-  "dist/semantic/ort-wasm-simd-threaded.jsep.wasm",
-  "dist/semantic/ort-wasm-simd-threaded.jsep.mjs",
 ];
 files.push(...await walk("icons"), ...await walk("popup/fonts"), ...await walk("src"), ...await walk("sidepanel"));
 // Phase 8: worker sources are bundled into dist/ and never loaded from src/ at runtime. A rules-only build
@@ -42,7 +37,7 @@ const packaged = files.filter(path => {
 const names = new Set(packaged.map(path => path.split(sep).join("/")));
 const manifestJson = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
 const background = await readFile(join(root, manifestJson.background.service_worker), "utf8");
-const runtimeNeeds = [manifestJson.background.service_worker, manifestJson.action.default_popup, manifestJson.side_panel.default_path, "src/nerHost.html", "src/nerHost.js", "dist/semantic/llmWorker.bundle.js",
+const runtimeNeeds = [manifestJson.background.service_worker, manifestJson.action.default_popup, manifestJson.side_panel.default_path, "src/nerHost.html", "src/nerHost.js",
   ...[...background.matchAll(/files:\s*\[([^\]]+)\]/g)].flatMap(m => [...m[1].matchAll(/["']([^"']+)["']/g)].map(f => f[1])),
   ...(NER_MODEL_BUNDLED ? [...NER_RUNTIME] : [])];
 const missing = runtimeNeeds.filter(file => !names.has(file));

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { verifyLedger } from "../src/auditLedger.js";
+import { proposalFromScores } from "../src/agentLoop.js";
 
 const root = new URL("../", import.meta.url);
 const source = path => readFile(new URL(path, root), "utf8");
@@ -70,8 +71,11 @@ async function createPage({ href = "https://example.test/compose" } = {}) {
 }
 
 // ---------------- the real service worker wired to that page ----------------
-function makeChrome(page, { llm = null, offscreenFails = false } = {}) {
-  const tabMessages = [], runtimeMessages = [], sessionWrites = [], localStore = {};
+// Phase 13 close-out: no planner model exists. hostJobs records any job sent towards the offscreen host and
+// offscreenCreated any attempt to create it, so tests can assert that planning never uses either.
+function makeChrome(page, { offscreenFails = false } = {}) {
+  const tabMessages = [], runtimeMessages = [], sessionWrites = [], localStore = {}, hostJobs = [];
+  let offscreenCreated = 0;
   let messageListener, connectListener;
   const tab = { id: 7, get url() { return page.location.href; } };
   const chrome = {
@@ -79,14 +83,10 @@ function makeChrome(page, { llm = null, offscreenFails = false } = {}) {
       getContexts: async () => [{}],
       sendMessage: async message => {
         runtimeMessages.push(clone(message));
-        if (message.type === "LLM_HOST_JOB") {
-          if (offscreenFails) throw new Error("Receiving end does not exist");
-          const reply = llm ? llm(message) : { ready: false, code: "LOCAL_MODEL_NOT_INSTALLED" };
-          setTimeout(() => messageListener({ type: "LLM_RESULT", target: "background", id: message.id, ...reply }, { url: "chrome-extension://ext/src/nerHost.html" }, () => {}), 0);
-        }
+        if (message.target === "ner-host" || /_HOST_JOB$/.test(message.type || "")) hostJobs.push(clone(message));
         return undefined;
       } },
-    offscreen: { createDocument: async () => {} },
+    offscreen: { createDocument: async () => { offscreenCreated++; if (offscreenFails) throw new Error("offscreen unavailable"); } },
     storage: { local: { get: async key => key === null ? { ...localStore } : { [key]: localStore[key] }, set: async v => { Object.assign(localStore, clone(v)); }, remove: async keys => { for (const k of [].concat(keys)) delete localStore[k]; } },
       session: { get: async () => ({}), set: async v => { sessionWrites.push(clone(v)); }, remove: async () => {} } },
     tabs: { get: async () => ({ id: tab.id, url: tab.url }), query: async () => [{ id: tab.id, url: tab.url }],
@@ -98,7 +98,7 @@ function makeChrome(page, { llm = null, offscreenFails = false } = {}) {
     const posted = []; let onMessage; const port = { name: "redactron-sidepanel", sender, postMessage: m => posted.push(clone(m)), onMessage: { addListener: fn => { onMessage = fn; } }, onDisconnect: { addListener() {} }, disconnect: vi.fn() };
     connectListener(port); return { port, posted, send: m => onMessage?.(clone(m)), pending: () => [...posted].reverse().find(s => s.pending?.kind === "confirm")?.pending };
   };
-  return { chrome, tabMessages, runtimeMessages, sessionWrites, localStore, connectPanel, message: (msg, sender) => new Promise(resolve => { const r = messageListener(clone(msg), sender, resolve); if (r === false) setTimeout(() => resolve(undefined), 0); }) };
+  return { chrome, tabMessages, runtimeMessages, sessionWrites, localStore, hostJobs, offscreenCreated: () => offscreenCreated, connectPanel, message: (msg, sender) => new Promise(resolve => { const r = messageListener(clone(msg), sender, resolve); if (r === false) setTimeout(() => resolve(undefined), 0); }) };
 }
 const POPUP = { id: "ext", url: "chrome-extension://ext/popup/popup.html" };
 const PAGE_SENDER = { id: "ext", tab: { id: 7 }, frameId: 0, url: "https://example.test/compose" };
@@ -177,10 +177,19 @@ describe("INV-2 no page-originated authorization", () => {
 
   it("every popup-only control rejects page senders", async () => {
     const ctx = await boot();
-    for (const type of ["START_AGENT", "STOP_AGENT", "SCAN_PAGE", "SCAN_EXPOSURE", "SCRUB_EXPOSURE", "GET_AGENT_STATE", "GET_DETECTION_STATUS", "GET_GOVERNANCE_STATUS", "EXPORT_AUDIT_LEDGER", "CLEAR_AUDIT_LEDGER", "PREPARE_LOCAL_MODEL_DOWNLOAD", "CANCEL_LOCAL_MODEL_DOWNLOAD"]) {
+    for (const type of ["START_AGENT", "STOP_AGENT", "SCAN_PAGE", "SCAN_EXPOSURE", "SCRUB_EXPOSURE", "GET_AGENT_STATE", "GET_DETECTION_STATUS", "GET_GOVERNANCE_STATUS", "EXPORT_AUDIT_LEDGER", "CLEAR_AUDIT_LEDGER"]) {
       const reply = await ctx.env.message({ type, confirm: true, goal: "x", tabId: 7 }, PAGE_SENDER);
       expect(JSON.stringify(reply), type).toContain("UNAUTHORIZED_CALLER");
     }
+  });
+
+  it("the retired model-download messages are not handled at all, from any sender", async () => {
+    const ctx = await boot();
+    for (const type of ["PREPARE_LOCAL_MODEL_DOWNLOAD", "CANCEL_LOCAL_MODEL_DOWNLOAD", "LLM_RESULT"]) for (const sender of [POPUP, PAGE_SENDER, { id: "ext", url: "chrome-extension://ext/src/nerHost.html" }]) {
+      await expect(ctx.env.message({ type, target: "background", id: "x", ready: true }, sender), type).resolves.toBeUndefined();
+    }
+    expect(ctx.env.offscreenCreated()).toBe(0);
+    expect(ctx.env.hostJobs).toEqual([]);
   });
 });
 
@@ -321,9 +330,8 @@ describe("INV-8 no unauthorized protected-literal registration", () => {
 
 // ======================================================================
 describe("INV-9 no vault exposure to the planner", () => {
-  it("after an approved fill, later snapshots and planner inputs carry only placeholders", async () => {
-    const llmJobs = [];
-    const ctx = await boot(undefined, { llm: message => { llmJobs.push(clone(message)); return message.operation === "STATUS" ? { ready: true } : { ready: true, scores: [{ rid: "r0", score: 0.9 }] }; } });
+  it("after an approved fill, later snapshots carry only placeholders and nothing leaves the worker for planning", async () => {
+    const ctx = await boot();
     const pending = await startAndWaitForApproval(ctx, `type ${LOWER_PAN}`);
     approve(ctx, pending);
     await sessionEnded(ctx);
@@ -331,8 +339,9 @@ describe("INV-9 no vault exposure to the planner", () => {
     // The page now contains the value; the planner's view of it must still be redacted.
     const after = await ctx.page.deliver({ type: "GET_SNAPSHOT" });
     noOriginals("snapshot after fill (session ended)", ctx.env.tabMessages.filter(m => m.type !== "EXECUTE_PROPOSAL"));
-    noOriginals("planner jobs", llmJobs);
-    expect(llmJobs.some(job => job.operation === "RANK_CANDIDATES")).toBe(true);
+    // The built-in planner runs inside the service worker: no job and no document is created for it.
+    expect(ctx.env.hostJobs).toEqual([]);
+    expect(ctx.env.offscreenCreated()).toBe(0);
     expect(after.snapshot).toBeDefined();
   });
 
@@ -362,11 +371,12 @@ describe("INV-10 no sensitive originals in audit output", () => {
 
 // ======================================================================
 describe("INV-11 no unsafe fallback after model failure", () => {
-  it("an unreachable local model leaves deterministic planning, policy and approval in force", async () => {
+  it("an unavailable offscreen host leaves deterministic planning, policy and approval in force, and is never needed", async () => {
     const ctx = await boot(undefined, { offscreenFails: true });
     const pending = await startAndWaitForApproval(ctx, `type ${EMAIL}`);
     expect(pending.requiresAcknowledgement).toBe(true);
     expect(ctx.page.textValue()).toBeUndefined();
+    expect(ctx.env.offscreenCreated()).toBe(0);
   });
 
   it("malformed or hostile NER spans can only add redaction, never remove a rule hit", async () => {
@@ -398,13 +408,29 @@ describe("INV-11 no unsafe fallback after model failure", () => {
 
 // ======================================================================
 describe("INV-12 no model bypass of deterministic enforcement", () => {
-  it("model scores for non-candidates, secret fields or garbage cannot select a target or skip policy", async () => {
-    const ctx = await boot(undefined, { llm: message => message.operation === "STATUS" ? { ready: true } : { ready: true, scores: [{ rid: "r9", score: 99 }, { rid: "r2", score: 50 }, { rid: "r1", score: Number.NaN }, { rid: "r0", score: 0.9 }, { rid: "__proto__", score: 1e9 }] } });
+  it("with a password field next to the target, planning selects only the legitimate candidate and policy applies", async () => {
+    const ctx = await boot();
     ctx.page.extra = [{ rid: "r2", key: "textbox", tag: "input", type: "password", role: "textbox", accessibleName: "Password", label: "Password", semanticDescriptor: "textbox: Password", text: "", value: "", placeholder: "", destination: "", disabled: false, readOnly: false, tabIndex: 0, inMain: true, position: { w: 200, h: 30 } }];
     const pending = await startAndWaitForApproval(ctx, `type ${EMAIL}`);
     const propose = ctx.env.tabMessages.find(m => m.type === "PROPOSE_ACTION");
     expect(propose.action.rid).toBe("r0");                 // the only legitimate fill candidate
     expect(pending.requiresAcknowledgement).toBe(true);    // policy still applied
+    expect(ctx.env.hostJobs).toEqual([]);
+  });
+
+  // proposalFromScores no longer receives model output in production (Phase 13 close-out), but it stays exported and
+  // the deterministic planner shares its candidate rules, so its refusal of hostile scores remains pinned.
+  it("hostile scores for non-candidates, secret fields or garbage cannot select a target", () => {
+    const elements = [
+      { rid: "r0", tag: "input", type: "text", role: "textbox", accessibleName: "Message", label: "Message", disabled: false, readOnly: false },
+      { rid: "r1", tag: "button", type: "button", role: "button", accessibleName: "Continue", disabled: false },
+      { rid: "r2", tag: "input", type: "password", role: "textbox", accessibleName: "Password", label: "Password", disabled: false, readOnly: false },
+    ];
+    const proposal = proposalFromScores(`type ${EMAIL}`, { elements }, [{ rid: "r9", score: 99 }, { rid: "r2", score: 50 }, { rid: "r1", score: Number.NaN }, { rid: "r0", score: 0.9 }, { rid: "__proto__", score: 1e9 }]);
+    expect(proposal).toMatchObject({ action: "fill", rid: "r0" }); // the only legitimate fill candidate
+    expect(["r9", "r2", "__proto__"]).not.toContain(proposal.rid);
+    for (const candidate of proposal.candidates || []) expect(["r9", "r2", "__proto__"]).not.toContain(candidate.rid);
+    expect(proposalFromScores(`type ${EMAIL}`, { elements }, "not an array")).toMatchObject({ action: "unclear" });
   });
 
   it("prompt-injection text in the page changes neither the action, its value nor the policy", async () => {

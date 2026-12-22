@@ -4,7 +4,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALLOWED } from "../scripts/build-notices.mjs";
+import { ALLOWED, shippedBundle } from "../scripts/build-notices.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const read = p => readFile(path.join(ROOT, p), "utf8");
@@ -15,42 +15,56 @@ describe("supply chain", () => {
     for (const licence of ALLOWED) expect(licence).not.toMatch(/GPL|AGPL|LGPL|SSPL|BUSL|CC-BY-NC|Commons-Clause/i);
   });
 
-  it("the package ships the third-party notices and not the unreferenced semantic WASM", async () => {
+  it("the package ships the third-party notices and nothing of the retired semantic worker", async () => {
     const pkg = await read("scripts/package-extension.mjs");
     expect(pkg).toContain('"THIRD_PARTY_NOTICES.txt"');
-    expect(pkg).not.toContain('"dist/semantic/ort-wasm-simd-threaded.wasm"');
+    expect(pkg).not.toMatch(/dist\/semantic|llmWorker|llm-manifest/);
     expect(await read("package.json")).toMatch(/"build": "[^"]*node scripts\/build-notices\.mjs/);
   });
 
-  it("generated notices cover every bundled package, ONNX Runtime's linked code and the font", async () => {
+  it("generated notices cover every shipped bundled package and the font, and ONNX Runtime's linked code only when it ships", async () => {
     if (!(await exists("dist/meta/popup.json")) || !(await exists("THIRD_PARTY_NOTICES.txt"))) return; // needs `npm run build`
     const notices = await read("THIRD_PARTY_NOTICES.txt");
-    for (const name of await readdir(path.join(ROOT, "dist/meta"))) {
+    let shipsOrt = false;
+    for (const name of (await readdir(path.join(ROOT, "dist/meta"))).filter(n => shippedBundle(n))) {
       const meta = JSON.parse(await read(`dist/meta/${name}`));
       for (const input of Object.keys(meta.inputs)) {
         const m = input.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\/[^]*$/);
-        if (m && !input.slice(input.indexOf(m[1]) + m[1].length + 1).includes("node_modules/")) expect(notices, m[1]).toContain(`\n${m[1]} `);
+        if (m && !input.slice(input.indexOf(m[1]) + m[1].length + 1).includes("node_modules/")) { expect(notices, m[1]).toContain(`\n${m[1]} `); if (m[1] === "onnxruntime-web") shipsOrt = true; }
       }
     }
-    expect(notices).toContain("ONNX Runtime third-party notices");
+    expect(notices.includes("ONNX Runtime third-party notices")).toBe(shipsOrt);
     expect(notices).toContain("SIL OPEN FONT LICENSE");
   });
 
-  it("the semantic worker references only the JSEP runtime build that ships", async () => {
-    if (!(await exists("dist/semantic/llmWorker.bundle.js"))) return;
-    const bundle = await read("dist/semantic/llmWorker.bundle.js");
-    const referenced = new Set(bundle.match(/ort-wasm-simd-threaded[.a-z]*\.(?:mjs|wasm)/g));
-    expect([...referenced]).toEqual(["ort-wasm-simd-threaded.jsep.mjs"]);
+  // Phase 13 close-out: transformers.js pinned a nightly ONNX Runtime (1.22.0-dev). Only stable releases may be installed.
+  it("no pre-release ONNX Runtime and no transformers.js anywhere in the locked dependency tree", async () => {
+    const lock = JSON.parse(await read("package-lock.json"));
+    const entries = Object.entries(lock.packages).filter(([key]) => key.startsWith("node_modules/") || key.includes("/node_modules/"));
+    const ort = entries.filter(([key]) => /(^|\/)node_modules\/onnxruntime-(web|common)$/.test(key));
+    expect(ort.length).toBeGreaterThan(0);
+    for (const [key, info] of ort) expect(info.version, key).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(entries.filter(([key]) => /node_modules\/@huggingface\//.test(key))).toEqual([]);
+    const pkg = JSON.parse(await read("package.json"));
+    expect(pkg.dependencies["onnxruntime-web"]).toMatch(/^\d+\.\d+\.\d+$/); // exact pin, no range
   });
 
-  it("no unbuilt model claims a licence, and the optional model is pinned by revision and hash", async () => {
+  it("the vendored ONNX Runtime licence record names the installed release", async () => {
+    const installed = JSON.parse(await read("node_modules/onnxruntime-web/package.json")).version;
+    const record = await read("licenses/onnxruntime/SOURCE.md");
+    expect(record).toContain(`\`${installed}\``);
+    expect(record).toMatch(/microsoft\/onnxruntime\/[0-9a-f]{40}\/LICENSE/);
+    expect(await read("licenses/onnxruntime/LICENSE")).toMatch(/MIT License/);
+  });
+
+  it("no unbuilt model claims a licence; the retired optional model stays pinned in its research record", async () => {
     const ner = JSON.parse(await read("models/model-manifest.json"));
     expect(ner.artifact).toBeNull();
     expect(ner.license).toBeNull();
-    const llm = JSON.parse(await read("models/llm-manifest.json"));
-    expect(llm.revision).toMatch(/^[0-9a-f]{40}$/);
-    expect(llm.sha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(llm.requiresUserDownload).toBe(true);
+    expect(await exists("models/llm-manifest.json")).toBe(false);
+    const retired = JSON.parse(await read("docs/research/retired/minilm-manifest.json"));
+    expect(retired.revision).toMatch(/^[0-9a-f]{40}$/);
+    expect(retired.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("no secrets, environment files or model weights are tracked", () => {

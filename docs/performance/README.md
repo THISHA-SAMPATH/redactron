@@ -4,6 +4,8 @@ Phase 14, measured 2026-12-22. Raw results:
 - `evidence/browser-chrome-159.0.8154.110.json` (`npm run perf:browser`, about 20 min, headed);
 - `evidence/node-v24.12.0.json` (`npm run perf:node`).
 
+> **Phase 13 close-out (same day).** The owner removed the optional model on the strength of the model results below. Those results are kept as the historical record. The harnesses no longer measure it, and they now write `*-rules-only.json` files, so these evidence files are never overwritten. The rules-only results are unaffected by the removal: no rules-only code path used the model. Since the removal, the package ships no ONNX Runtime and the offscreen document is never created.
+
 ## Conditions
 
 | | |
@@ -73,7 +75,7 @@ Comparing these CPU figures across rows only shows that the extension adds no me
 - page with Redactron's scripts 1.55 MB, against 0.44 MB for the same page without them;
 - offscreen document 3.8 MB (only while open).
 
-## Results: the optional semantic model (`Xenova/all-MiniLM-L6-v2`, q8, CPU WASM)
+## Results: the optional semantic model (`Xenova/all-MiniLM-L6-v2`, q8, CPU WASM): historical, removed
 
 | What | n | p50 | p95 |
 |---|---|---|---|
@@ -93,11 +95,11 @@ Comparing these CPU figures across rows only shows that the extension adds no me
 - The cause of the spread has not been isolated. Treat 5 s as a typical case, not a bound.
 - Earlier smoke runs today gave a 250-candidate ranking p50 of 8.5 s (n=3) and 5.2 s (n=20).
 
-Ranking time is almost entirely ONNX inference: tokenization is under 0.2% of it. The manifest sets no cross-origin isolation headers, which ONNX Runtime's threaded WASM backend needs. Whether threads were active in these runs was not checked.
+Ranking time is almost entirely ONNX inference: tokenization is under 0.2% of it. The manifest sets no cross-origin isolation headers, which ONNX Runtime's threaded WASM backend needs. Whether threads were active in these runs was not checked. A later check of ONNX Runtime 1.31.1 in a worker started from an extension page found `crossOriginIsolated: false` and 1 thread. That check was not in the offscreen document, and not with the model's runtime build.
 
 **Assessment.** On a small page, the optional model makes the first step about 22 times slower (5.2 s against 0.23 s, p50). On a page with the full 250 controls, each step spends about 5 s in ranking alone. While loaded, it adds roughly 290 MB of process memory.
 
-There is also no measurement showing that it plans better than the built-in ranker. Under this phase's rule ("do not integrate a model that harms responsiveness or resource use"), it does not earn a place in the default path, and it is not in the default path. Together with its unresolved training-data licence (`docs/SUPPLY_CHAIN.md`), this is the case for removing it or keeping it explicitly experimental. That decision is open for the owner.
+There is also no measurement showing that it plans better than the built-in ranker. Under this phase's rule ("do not integrate a model that harms responsiveness or resource use"), it does not earn a place in the default path, and it is not in the default path. Together with its unresolved training-data licence (`docs/SUPPLY_CHAIN.md`), this is the case for removing it or keeping it explicitly experimental. **Decision (Phase 13 close-out): removed** (`docs/research/retired/README.md`).
 
 ## Problems found and fixed in this phase
 

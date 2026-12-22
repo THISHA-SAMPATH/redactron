@@ -24,7 +24,7 @@ This is an engineering review with tests. **It is not a penetration test or a fo
 
 The unmutated baseline passes (200/200 in the seven suites).
 
-**24/24 security mutations were killed in Phase 6.** Phases 8 and 9 added M25–M32 (worker queues, inject-once, rules-only NER host, and interface honesty: no "done" before confirmed execution, failures never reported as completed). Phase 14 added M33 (detection status must not start the offscreen host in a rules-only build) and made M28's anchor specific to its call site. The current suite is **33/33 killed** (Phase 14 run, 237/237 baseline in nine suites). In Phase 6 the first run killed 22. The two survivors were investigated rather than dropped:
+**24/24 security mutations were killed in Phase 6.** Phases 8 and 9 added M25–M32 (worker queues, inject-once, rules-only NER host, and interface honesty: no "done" before confirmed execution, failures never reported as completed). Phase 14 added M33 (detection status must not start the offscreen host in a rules-only build) and made M28's anchor specific to its call site. The current suite is **33/33 killed** (Phase 14 run, 237/237 baseline in nine suites). The Phase 13 close-out retired M27 (its target, the semantic worker, no longer exists; the id is not reused) and added M34–M37: the host accepts only NER jobs, the retired model's cache and flag are deleted, and the CSP allows no remote host. See `CHANGELOG.md` for the current count. In Phase 6 the first run killed 22. The two survivors were investigated rather than dropped:
 
 - **M09 was an equivalent mutant.** The page URL is checked both before and after the execution-time re-extraction, so removing only the first check is unobservable. The mutation now removes the final check, and the test "navigates during re-extraction" kills it. The first check stays as defence in depth.
 - **M19 exposed a weak test.** A hostile model span really could shrink a rule redaction. Residual verification caught it, but only by degrading the whole text to `[REDACTED_UNVERIFIED]`. The test now also requires that model spans never degrade a correct rule redaction, and it kills the mutant.
@@ -90,9 +90,9 @@ All are tested end to end in `tests/securityInvariants.test.js` (26 tests).
 | **Browser / worker lifecycle failures** | No approval state persisted; the liveness port makes the page fail closed; orphaned sessions are ended on boot; literals are wiped | INV-6, `sessionLifecycle`, native (`stopAllWorkers`) | Chrome may terminate the worker during a long review. The session then ends and must be restarted; it is never resumed |
 | **Malicious form values** | Page values in snapshots are redacted, and their originals are not retained. Fills never contain page values | INV-9, `secretLifecycle` | Values the rules do not recognise (names, addresses) reach the planner as page text |
 | **Model misclassification** | Rules always run; model spans can only add redaction (union) and are filtered by type and bounds; residual verification falls back to `[REDACTED_UNVERIFIED]` | INV-11 | Rules-only detection misses names, addresses and keyword-less secrets (Phase 2 benchmark) |
-| **Model-loading tampering** | NER artifact verified by SHA-256 before session creation; rules-only on mismatch | `hybridRedaction`, Step 2B harness | **The semantic (MiniLM) model shards are not hashed one by one.** Only the revision is pinned and paths are confined. This remains a release-hardening gap |
+| **Model-loading tampering** | NER artifact verified by SHA-256 before session creation; rules-only on mismatch | `hybridRedaction`, Step 2B harness | Closed for the planner: the downloadable MiniLM model (whose shards were not hashed one by one) was removed in the Phase 13 close-out. A NER-bundled build trusts its checked-in digest |
 | **Resource exhaustion** | `NER_DETECT`: ≤ 1,200 texts, ≤ 2,000 chars each, ≤ 1,000,000 chars in total, ≤ 2 in flight per tab, with rules-only fallback. Snapshot ≤ 250 elements. Goal ≤ 2,000 chars. 12 steps per session; one pending decision; ledger capped | INV-11 | A page can still make extraction slow (very large DOM). There is no CPU budget per scan |
-| **Privacy leakage through diagnostics** | No `console` logging in shipped code, apart from a filter in the semantic worker. Logs are redacted and bounded. `storage.session` holds recovery fields only; the ledger is metadata only | INV-7, INV-10, `secretLifecycle` | Chrome's own crash reports and DevTools are outside the extension's control |
+| **Privacy leakage through diagnostics** | No `console` logging in shipped code. Logs are redacted and bounded. `storage.session` holds recovery fields only; the ledger is metadata only | INV-7, INV-10, `secretLifecycle` | Chrome's own crash reports and DevTools are outside the extension's control |
 | **Incorrect token restoration** | Goal tokens issued once per session, hydrated only in the service worker for an approved fill; page tokens never restored | INV-1, INV-9, `secretLifecycle` | — |
 
 ## Hardening made in this phase
@@ -113,7 +113,6 @@ All are tested end to end in `tests/securityInvariants.test.js` (26 tests).
 
 ## Open items carried forward
 
-- Per-shard integrity hashes for the optional semantic model.
 - Ranking can still be biased by decoy controls. Approval is required, but the user needs a clear label.
 - There is no CPU or time budget for snapshot extraction on very large pages.
 - The ledger chain is unkeyed. Signing would need a key that local attackers cannot read; Chrome provides no such key.

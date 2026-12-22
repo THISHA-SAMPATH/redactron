@@ -58,7 +58,7 @@ Page-supplied reason strings enter logs only as closed-form codes.
 | Same-origin navigation | The new document has no literals. The service worker re-sends `approvedLiterals` when the document joins (`fresh`) |
 | Cross-origin navigation | The session ends (`ORIGIN_CHANGED`). Nothing is sent to the new origin |
 | Service worker terminated or restarted | All service-worker memory is lost. The page sees the port disconnect, wipes its vault and shows "Guide stopped". The orphaned session record, which holds no values, is removed on boot |
-| Browser shutdown | All memory is gone and `storage.session` is cleared. Only the audit ledger, which holds no values, and the `semanticModelInstalled` boolean (Phase 14) remain in `storage.local` |
+| Browser shutdown | All memory is gone and `storage.session` is cleared. Only the audit ledger, which holds no values, remains in `storage.local`. (The `semanticModelInstalled` boolean that Phase 14 added, and the model cache of earlier versions, are deleted at start-up since the optional model was removed) |
 | Other tabs | Never receive goal originals or literals. A vault is per document |
 | Concurrent starts | `START_IN_PROGRESS`. A new start stops the previous session first |
 

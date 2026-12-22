@@ -25,16 +25,14 @@ MV3 service worker ── policy, capability (origin, 30 min, 12 steps), audit r
       │ injects page scripts into the tab you invoked it on (activeTab)
       ▼
 Page scripts (isolated world) ── extract visible controls → redact → propose → re-check → execute
-      │                                  page overlay: information only, no controls that approve
-      ▼
-Optional offscreen worker ── local semantic ranking (MiniLM, CPU WASM), only if you install it
+                                         page overlay: information only, no controls that approve
 ```
 
 Each step goes through these stages:
 
 1. **Snapshot.** The page scripts extract up to 250 controls and 30 headings that are on screen (inside the current viewport). Hidden and off-screen elements, password and hidden inputs, and fields whose name or label marks them as secret (for example OTP or CVV) are excluded.
 2. **Redaction.** Sensitive values are replaced with placeholders such as `[EMAIL_1]`. Values you typed in the goal become `[GOAL_EMAIL_1]`; their originals stay in service-worker memory.
-3. **Planning.** A local planner picks one control: a TF-IDF/trigram ranker, or the optional MiniLM model.
+3. **Planning.** The built-in deterministic planner (TF-IDF/trigram ranking, inside the service worker) picks one control. No model is downloaded or run.
 4. **Policy.** A deterministic policy (`src/actionPolicy.js`) blocks the action, asks for acknowledgement, or asks for plain approval.
 5. **Approval.** The side panel shows the action, its risk and the reason it needs approval. The approval is bound to that exact proposal, the page state and a 128-bit nonce. It works once and expires after 10 minutes.
 6. **Execution.** Just before running, the page scripts re-check origin, path, target identity and visibility. The service worker then checks that the page's report matches what you approved. The panel says "Done" only after that check.
@@ -82,7 +80,7 @@ These come from the real extension in Google Chrome 159, on a synthetic local te
 
 | Item | Status |
 |---|---|
-| Optional semantic planner (`Xenova/all-MiniLM-L6-v2`, CPU WASM) | **Experimentally validated.** Real download and in-browser inference passed once on Chrome 159 (`docs/compatibility/evidence/model-chrome-*.json`). The default planner is the built-in ranker. |
+| Optional semantic planner (`Xenova/all-MiniLM-L6-v2`) | **Removed** (Phase 13 close-out). It made the first step about 22 times slower, added about 290 MB of memory, had an unresolved training-data licence and no measured benefit ([docs/research/retired/README.md](docs/research/retired/README.md)). |
 | Chrome Stable 159, Chromium 160, Edge 159 | **Experimentally validated:** native side-panel flow and real idle service-worker lifecycle ([docs/compatibility/README.md](docs/compatibility/README.md)). |
 | Chrome 116–158 | **Known limitation:** the minimum (116) is derived from API availability and has not been run. |
 | Learned PII detection (NER) | **Not supported.** Three compact models were trained and rejected under a pre-registered protocol (see [Research](#research)). No model is shipped. |
@@ -107,19 +105,16 @@ npm run build
 3. Pin Redactron. On a normal `https://` page, click the icon, describe your goal and press **start guiding**.
 4. Approve or decline each step in the side panel. Stop at any time from the popup, the side panel or the bar on the page.
 
-The optional local model is under Settings → **Download optional local model (~23 MB)**. Chrome asks for permission to reach Hugging Face. Only model files are downloaded, and they are cached in the browser.
-
 To build the store zip: `npm run package` writes `dist/redactron-chrome-mv3.zip` and fails if a runtime file is missing.
 
 ## Run the tests
 
 ```bash
-npm test                 # unit and integration tests, about 320, mocked chrome APIs
+npm test                 # unit and integration tests, about 340, mocked chrome APIs
 npm run test:e2e         # Playwright Chromium, real extension, synthetic fixture
 npm run test:native      # headed: real toolbar popup + native side panel (add -- --browser=chrome for Chrome Stable)
 npm run test:lifecycle   # headed, about 4 min: real idle service-worker termination, wake, resource use
-npm run test:model       # headed: downloads the optional model and runs real inference
-npm run test:mutation    # 33 injected defects; every one must be caught
+npm run test:mutation    # 36 injected defects; every one must be caught
 ```
 
 Development setup, every test, troubleshooting: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
@@ -163,7 +158,7 @@ The full lists are in [SECURITY.md](SECURITY.md), [docs/THREAT_MODEL.md](docs/TH
 - **Approval is not judgement.** A hostile page can label a control misleadingly. Redactron shows what will happen, but you decide.
 - **A compromised browser or renderer is out of scope.** So are event handlers Redactron cannot see, and a page that changes the DOM in the instant between the final check and the click.
 - **Values outside Redactron's control.** The page keeps whatever is typed into it, and browser and OS memory are outside the extension's control.
-- **Network.** The optional model download is the only network request Redactron makes, and it fetches public files.
+- **Network.** Redactron makes no network requests of its own. The extension's CSP limits `connect-src` to the extension itself, and it has no host permissions.
 
 ## Documentation map
 

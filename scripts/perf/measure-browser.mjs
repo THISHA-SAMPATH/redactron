@@ -1,14 +1,16 @@
 // Phase 14: performance and resource measurement in a real, headed browser.
 //
-// Usage: npm run build && node scripts/perf/measure-browser.mjs --browser=chrome [--samples=20] [--wake=3] [--idle=60] [--no-model] [--evidence]
+// Usage: npm run build && node scripts/perf/measure-browser.mjs --browser=chrome [--samples=20] [--wake=3] [--idle=60] [--evidence]
 //
 // Conditions:
 // - fresh temporary profile;
 // - browser launched over --remote-debugging-pipe, extension installed with Extensions.loadUnpacked (as in Phase 10);
 // - no debugger is attached to the service worker until the final heap reading, so Chrome's idle termination is real.
 // Extension pages are driven as tabs (popup.html, sidepanel.html), not as the native toolbar popup or side panel.
-// Test-only manifest change: host_permissions for http://127.0.0.1/* (and the Hugging Face origins unless --no-model),
-// because activeTab needs a real toolbar click.
+// Test-only manifest change: host_permissions for http://127.0.0.1/*, because activeTab needs a real toolbar click.
+// Phase 13 close-out: the optional planner model was removed, so the model section of the Phase 14 run is gone. Its
+// results stay in docs/performance/evidence/browser-chrome-159.0.8154.110.json, which this script no longer writes
+// (--evidence now writes browser-<browser>-<version>-rules-only.json).
 // Every number is reported with its sample count; p50/p95 are nearest-rank. "cold" and "warm" are defined per metric
 // in the output.
 import { chromium } from "@playwright/test";
@@ -22,11 +24,11 @@ import { tmpdir, cpus, totalmem } from "node:os"; import path from "node:path"; 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)).replace(/[\\/]$/, "");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arg = (name, dflt) => { const a = process.argv.find(x => x.startsWith(`--${name}=`)); return a ? a.split("=").slice(1).join("=") : dflt; };
-const BROWSER = arg("browser", "chrome"), N = Number(arg("samples", 20)), WAKE = Number(arg("wake", 3)), IDLE_S = Number(arg("idle", 60)), WITH_MODEL = !process.argv.includes("--no-model");
+const BROWSER = arg("browser", "chrome"), N = Number(arg("samples", 20)), WAKE = Number(arg("wake", 3)), IDLE_S = Number(arg("idle", 60));
 const EXECUTABLES = { chrome: "C:/Program Files/Google/Chrome/Application/chrome.exe", msedge: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", chromium: chromium.executablePath() };
 const exe = arg("exe") || EXECUTABLES[BROWSER];
 
-const out = { conditions: {}, startup: {}, messaging: {}, extraction: {}, guide: {}, concurrency: {}, worker: {}, model: {}, memory: {}, idle: {}, notes: [] };
+const out = { conditions: {}, startup: {}, messaging: {}, extraction: {}, guide: {}, concurrency: {}, worker: {}, memory: {}, idle: {}, notes: [] };
 const log = (k, v) => console.log(`${k.padEnd(44)} ${typeof v === "string" ? v : JSON.stringify(v)}`);
 
 // ---------- fixtures (synthetic) ----------
@@ -43,7 +45,7 @@ const dir = await mkdtemp(path.join(tmpdir(), "rx-perf-")); const ext = path.joi
 await mkdir(ext, { recursive: true });
 for (const n of ["manifest.json", "popup", "sidepanel", "src", "dist", "models", "icons"]) await cp(path.join(ROOT, n), path.join(ext, n), { recursive: true }).catch(() => {});
 const manifest = JSON.parse(await readFile(path.join(ext, "manifest.json"), "utf8"));
-manifest.host_permissions = ["http://127.0.0.1/*", ...(WITH_MODEL ? manifest.optional_host_permissions || [] : [])];
+manifest.host_permissions = ["http://127.0.0.1/*"];
 await writeFile(path.join(ext, "manifest.json"), JSON.stringify(manifest));
 
 const cdp = launchPipe(exe, [`--user-data-dir=${profile}`, "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "about:blank"]);
@@ -102,9 +104,6 @@ async function idleWindow(label) {
   out.idle[label] = { seconds: IDLE_S, cpuSecondsUsed: Number(used.toFixed(2)), cpuPercentOfOneCore: Number((used / IDLE_S * 100).toFixed(2)), processesExitedDuringWindow: exited, privateMBStart: a.privateMB, privateMBEnd: b.privateMB, swAliveAtEnd: swAlive(), offscreenOpenAtEnd: offscreenOpen() };
   log(`idle ${label}`, out.idle[label]);
 }
-// In-page helper for direct offscreen-host jobs. The service worker now closes the host when nothing needs it
-// (Phase 14), so the harness recreates it the same way before sending, and every job has a timeout.
-const HOST_JOB = `async function hostJob(operation,payload){const url=chrome.runtime.getURL("src/nerHost.html");const open=await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]});if(!open.length)await chrome.offscreen.createDocument({url:"src/nerHost.html",reasons:["WORKERS"],justification:"perf"}).catch(()=>{});const id="perf-"+operation+"-"+Math.random().toString(36).slice(2);return await new Promise(resolve=>{const timer=setTimeout(()=>{chrome.runtime.onMessage.removeListener(on);resolve({ready:false,code:"PERF_TIMEOUT"})},120000);const on=m=>{if(m?.id===id){clearTimeout(timer);chrome.runtime.onMessage.removeListener(on);resolve(m)}};chrome.runtime.onMessage.addListener(on);chrome.runtime.sendMessage({type:"LLM_HOST_JOB",target:"ner-host",id,operation,payload})})}`;
 const heap = async s => Number(((await cdp.send("Runtime.getHeapUsage", {}, s)).usedSize / 1048576).toFixed(2));
 
 let version = "unknown";
@@ -228,75 +227,16 @@ try {
   log("popup ready, cold worker", out.worker.popupReadyWithColdWorkerMs);
   await extReady(popup.s);
   await sleep(2000);
-  const contextsNoModel = await cdp.evaluate(popup.s, `chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"]}).then(c=>c.length)`);
-  out.worker.offscreenDocumentsCreatedWithoutModel = offscreenIds.size;
-  out.worker.offscreenOpenWithoutModelPerChrome = contextsNoModel;
-  log("offscreen without model", { targetsSeen: offscreenIds.size, openPerChrome: contextsNoModel });
+  const contextsOpen = await cdp.evaluate(popup.s, `chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"]}).then(c=>c.length)`);
+  // Rules-only build: nothing should ever create the offscreen document (scans, guides, popup and panel opens above).
+  out.worker.offscreenDocumentsCreated = offscreenIds.size;
+  out.worker.offscreenOpenPerChrome = contextsOpen;
+  log("offscreen documents", { created: offscreenIds.size, openPerChrome: contextsOpen });
+  if (offscreenIds.size || contextsOpen) { out.notes.push("an offscreen document was created in a rules-only build"); process.exitCode = 1; }
   await closeTab(popup); await closeTab(fixtureTab);
   await waitFor(() => !swAlive(), 180_000, 500);
   out.memory.afterIdleNoModel = await memSample();
   await idleWindow("extensionInstalledIdleNoModel");
-
-  // ---------- optional model: initialisation, inference, repeated inference ----------
-  if (WITH_MODEL) {
-    const p = await openTab(`chrome-extension://${extId}/popup/popup.html`); await extReady(p.s);
-    let t = Date.now();
-    const setup = await cdp.evaluate(p.s, `chrome.runtime.sendMessage({type:"PREPARE_LOCAL_MODEL_DOWNLOAD"})`);
-    out.model.downloadAndFirstInitSeconds = { value: Number(((Date.now() - t) / 1000).toFixed(1)), n: 1, ok: setup?.ok === true, note: "network-dependent: about 23 MB from Hugging Face" };
-    log("model download + first init", out.model.downloadAndFirstInitSeconds);
-    out.model.hostClosedAfterDownload = !!(await waitFor(() => !offscreenOpen(), 10_000, 100));
-    log("host closed after download", out.model.hostClosedAfterDownload);
-    // Host warm-up: after the download the service worker closes the host, so recreate it and load the model once.
-    const warmup = await cdp.evaluate(p.s, `(async()=>{${HOST_JOB};const s=performance.now();const r=await hostJob("STATUS");return {ms:performance.now()-s,ready:r.ready===true,code:r.code||null}})()`);
-    log("model host warm-up", warmup);
-    const rank = async (count, reps) => cdp.evaluate(p.s, `(async()=>{${HOST_JOB};const cands=Array.from({length:${count}},(_,i)=>({rid:"r"+i,descriptor:"button: Continue to step "+i+" (in main)"}));const times=[];for(let r=0;r<${reps};r++){const s=performance.now();const res=await hostJob("RANK_CANDIDATES",{goal:"continue to the next step",candidates:cands});times.push({ms:performance.now()-s,ok:res.ready===true&&Array.isArray(res.scores)&&res.scores.length===${count},code:res.code||null})}return times})()`);
-    out.model.inferenceMs = {};
-    for (const count of [10, 50, 250]) {
-      const r = await rank(count, N + 1);
-      out.model.inferenceMs[`${count}Candidates`] = { firstCall: Number(r[0].ms.toFixed(1)), warm: stats(r.slice(1).map(x => x.ms)), allOk: r.every(x => x.ok) };
-      log(`inference ${count} candidates`, out.model.inferenceMs[`${count}Candidates`]);
-    }
-    out.model.inferenceIncludes = "extension messaging to the offscreen document and worker, tokenization, ONNX inference over goal + candidates, cosine scoring";
-    const off = [...live.values()].find(isOffscreen);
-    if (off) {
-      const os = await cdp.attach(off.targetId);
-      out.memory.heapMB.offscreenDocument = await heap(os);
-      out.memory.modelLoaded = await memSample();
-    }
-    // Cold model initialisation from the local cache: close the offscreen document, create it again the way the
-    // service worker does, and ask the worker for STATUS (which loads and verifies the cached model).
-    const coldInit = [];
-    for (let i = 0; i < Math.max(3, WAKE); i++) {
-      await cdp.evaluate(p.s, `chrome.offscreen.closeDocument().catch(()=>{})`); await waitFor(() => !offscreenOpen(), 5000);
-      const r = await cdp.evaluate(p.s, `(async()=>{${HOST_JOB};const s=performance.now();const res=await hostJob("STATUS");return {ms:performance.now()-s,ready:res.ready===true}})()`);
-      coldInit.push(r);
-    }
-    out.model.coldInitFromCacheMs = { ...stats(coldInit.map(x => x.ms)), allReady: coldInit.every(x => x.ready), includes: "offscreen document creation, worker start, WASM compile, model read from IndexedDB with hash check, session creation" };
-    log("model cold init from cache", out.model.coldInitFromCacheMs);
-    const firstAfterCold = await rank(50, 1);
-    out.model.firstInferenceAfterColdInitMs50 = Number(firstAfterCold[0].ms.toFixed(1));
-    // Product path: a real guide with the model installed creates the host, and ending the guide closes it.
-    await cdp.evaluate(p.s, `chrome.offscreen.closeDocument().catch(()=>{})`); await waitFor(() => !offscreenOpen(), 5000);
-    const g = await openTab(`${base}/fixture.html?guide=host`); await sleep(800);
-    const gid = await cdp.evaluate(p.s, `(async()=>(await chrome.tabs.query({url:"${base}/fixture.html?guide=host*"}))[0]?.id??null)()`);
-    const started = await cdp.evaluate(p.s, `chrome.runtime.sendMessage({type:"START_AGENT",goal:"click Continue",tabId:${gid}})`);
-    await waitFor(async () => (await cdp.evaluate(p.s, `chrome.runtime.sendMessage({type:"GET_AGENT_STATE"})`))?.awaitingDecision === true, 60_000, 200);
-    const hostDuringGuide = offscreenOpen();
-    await cdp.evaluate(p.s, `chrome.runtime.sendMessage({type:"STOP_AGENT"})`);
-    const closedAfter = await waitFor(() => !offscreenOpen(), 15_000, 100);
-    out.model.hostLifecycle = { guideStarted: started?.ok === true, hostOpenDuringGuide: hostDuringGuide, hostClosedAfterGuideEnded: !!closedAfter };
-    log("model host lifecycle", out.model.hostLifecycle);
-    await closeTab(g);
-    // Same measurement as the rules-only guide, same page and session; the host is closed between guides, so each
-    // sample includes host creation and model initialisation from the cache.
-    const modelGuide = await guideFirstProposal(p.s, Math.max(3, Math.round(N / 4)));
-    out.guide.firstProposalWithModelColdHostMs = { ...stats(modelGuide), comparedWith: "guide.firstProposalRulesOnlyMs" };
-    log("guide first proposal (model, cold host)", out.guide.firstProposalWithModelColdHostMs);
-    await closeTab(p);
-    await waitFor(() => !swAlive(), 180_000, 500);
-    out.memory.afterIdleModelInstalled = await memSample();
-    await idleWindow("extensionIdleAfterModelUse");
-  }
 
   // ---------- service-worker heap (attaching now keeps it alive, so this is last) ----------
   const p2 = await openTab(`chrome-extension://${extId}/popup/popup.html`); await extReady(p2.s);
@@ -309,7 +249,7 @@ finally {
   if (process.argv.includes("--evidence")) {
     const dirOut = path.join(ROOT, "docs", "performance", "evidence"); await mkdir(dirOut, { recursive: true });
     const ver = version.split("/")[1] || version;
-    await writeFile(path.join(dirOut, `browser-${BROWSER}-${ver}.json`), JSON.stringify({ script: "scripts/perf/measure-browser.mjs", ...out }, null, 2) + "\n");
+    await writeFile(path.join(dirOut, `browser-${BROWSER}-${ver}-rules-only.json`), JSON.stringify({ script: "scripts/perf/measure-browser.mjs", ...out }, null, 2) + "\n");
   }
   await cdp.close(); server.close(); await sleep(3500); await rm(dir, { recursive: true, force: true }).catch(() => {});
 }

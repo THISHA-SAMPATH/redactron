@@ -1,4 +1,4 @@
-import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase, hydrateGoalValue, goalLiteralsFor } from "./agentLoop.js";
+import { validateDisambiguation, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase, hydrateGoalValue, goalLiteralsFor } from "./agentLoop.js";
 import { NER_MODEL_BUNDLED } from "./nerRelease.js";
 import { userMessage, describePlaceholder, RISK_TEXT } from "./userMessages.js";
 import { createCapability, authorizeCapability, cancelCapability, capabilityStatus, recordUserActivity, remainingCapabilityMs } from "./capabilityBroker.js";
@@ -10,17 +10,20 @@ import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "./g
 const MAX_STEPS=12;
 const SESSION_KEY="redactronGuidingSession";
 let agentState={running:false,sessionId:null,capability:null,goal:null,tabId:null,origin:null,history:[],stepCount:0,guidingSession:null,pendingChoices:null,approvedLiterals:[]};
+const RETIRED_MODEL_KEYS=["semanticModelInstalled"],RETIRED_MODEL_DB="redactron-semantic-model-v1";
+function removeRetiredModelCache(){return new Promise(resolve=>{try{const request=globalThis.indexedDB?.deleteDatabase(RETIRED_MODEL_DB);if(!request)return resolve(false);request.onsuccess=()=>resolve(true);request.onerror=request.onblocked=()=>resolve(false);}catch{resolve(false);}});}
 const migration=(async()=>{
   let stored={};
   try{stored=await chrome.storage.local.get(null);}catch{}
   const legacyKeys=["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey","openaiApiKey","apiKey"];
   const staleErrorKeys=Object.entries(stored||{}).filter(([key,value])=>key!=="redactronAuditLedger"&&(value==="WEBLLM_INIT_ERROR"||value?.code==="WEBLLM_INIT_ERROR")).map(([key])=>key);
-  await chrome.storage.local.remove([...new Set([...legacyKeys,...staleErrorKeys])]);
+  // Phase 13 close-out: the optional planner model was retired. Delete what an earlier version may have stored: the
+  // "installed" flag and the IndexedDB database that cached the model files (about 23 MB) in this extension's origin.
+  await chrome.storage.local.remove([...new Set([...legacyKeys,...staleErrorKeys,...RETIRED_MODEL_KEYS])]);
+  await removeRetiredModelCache();
 })();
 const pending=new Map();let offscreenCreation;let sequence=0;
 const NER_MAX_IN_FLIGHT_PER_TAB=2,NER_MAX_TOTAL_CHARS=1_000_000,nerInFlight=new Map();
-const MODEL_DOWNLOAD_ORIGINS=["https://huggingface.co/*","https://*.huggingface.co/*","https://hf.co/*","https://*.hf.co/*"];
-let modelDownloadTask=null,modelDownloadCancelled=false;
 
 /* ---- Side panel: the only context that can approve an action or pick a candidate ---- */
 const SIDE_PANEL_PATH="sidepanel/sidepanel.html",SIDE_PANEL_PORT="redactron-sidepanel";
@@ -88,7 +91,7 @@ function settlePending(result){const current=pendingDecision;if(!current)return;
 
 chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
   if(!msg||typeof msg.type!=="string")return false;
-  if((msg.type==="NER_RESULT"||msg.type==="LLM_RESULT")&&msg.target==="background"){
+  if(msg.type==="NER_RESULT"&&msg.target==="background"){
     if(sender.url!==chrome.runtime.getURL("src/nerHost.html"))return false;
     const item=pending.get(msg.id);if(!item)return false;clearTimeout(item.timer);pending.delete(msg.id);item.resolve(msg);return false;
   }
@@ -118,12 +121,10 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
     // Popup-only: whether a guide is running, so a reopened popup can offer to reopen the approval panel. No goal text.
     case"GET_AGENT_STATE":if(!isPopupSender(sender)){sendResponse({running:false,code:"UNAUTHORIZED_CALLER"});return false;}recovery.then(()=>sendResponse({running:agentState.running===true,...(agentState.running===true&&panelView(pendingDecision?.state)?{awaitingDecision:true}:{})}));return true;
     case"GET_DETECTION_STATUS":if(!isPopupSender(sender)){sendResponse({status:"fallback_rules_only",code:"UNAUTHORIZED_CALLER"});return false;}(NER_MODEL_BUNDLED?requestNer("STATUS"):Promise.resolve(NER_NOT_INSTALLED)).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED"})).finally(()=>void closeHostWhenIdle());return true; // Phase 14: like NER_DETECT (Phase 8), a rules-only build answers without creating the offscreen document
-    case"GET_GOVERNANCE_STATUS":if(!isPopupSender(sender)){sendResponse({llmReady:false,llmCode:"UNAUTHORIZED_CALLER",audit:{valid:false,count:0}});return false;}migration.then(()=>Promise.all([modelStatusForPopup(),verifyLedger(chrome.storage.local)])).then(([llm,audit])=>sendResponse({llmReady:!!llm.ready,llmCode:llm.code||"LOCAL_SEMANTIC_MODEL_ERROR",audit}));return true;
+    case"GET_GOVERNANCE_STATUS":if(!isPopupSender(sender)){sendResponse({code:"UNAUTHORIZED_CALLER",audit:{valid:false,count:0}});return false;}migration.then(()=>verifyLedger(chrome.storage.local)).then(audit=>sendResponse({planner:"built-in",audit}),()=>sendResponse({planner:"built-in",audit:{valid:false,count:0}}));return true;
     // Phase 5: the user's own audit receipts. Popup-only; receipts are metadata, never values.
     case"EXPORT_AUDIT_LEDGER":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}exportLedger(chrome.storage.local).then(ledger=>sendResponse({ok:true,ledger}),()=>sendResponse({ok:false,code:"AUDIT_EXPORT_FAILED"}));return true;
     case"CLEAR_AUDIT_LEDGER":if(!isPopupSender(sender)||msg.confirm!==true){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}clearLedger(chrome.storage.local).then(()=>sendResponse({ok:true}),()=>sendResponse({ok:false,code:"AUDIT_CLEAR_FAILED"}));return true;
-    case"PREPARE_LOCAL_MODEL_DOWNLOAD":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}if(modelDownloadTask){sendResponse({ok:false,code:"LOCAL_MODEL_SETUP_BUSY"});return false;}modelDownloadCancelled=false;modelDownloadTask=runModelDownloadWorkflow(sendResponse).finally(()=>{modelDownloadTask=null;void closeHostWhenIdle();});return true;
-    case"CANCEL_LOCAL_MODEL_DOWNLOAD":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}modelDownloadCancelled=true;sendResponse({ok:true});return false;
     case"NER_DETECT":{
       if(!sender.tab?.id||!sender.url||sender.url.startsWith("chrome-extension://")||!Array.isArray(msg.texts)||msg.texts.length>1200||msg.texts.some(x=>!x||typeof x.key!=="string"||x.key.length>40||typeof x.text!=="string"||x.text.length>2000)){sendResponse({status:"fallback_rules_only",code:"INVALID_WORKER_REQUEST",spans:{}});return false;}
       // Phase 6 resource bounds: per-tab concurrency and total size. Excess requests get rules-only
@@ -152,45 +153,15 @@ let hostUsers=0,hostQueue=Promise.resolve();
 function hostSerial(task){const run=hostQueue.then(task,task);hostQueue=run.catch(()=>{});return run;}
 async function ensureHost(){return hostSerial(ensureHostNow);}
 async function ensureHostNow(){const path="src/nerHost.html",url=chrome.runtime.getURL(path);const contexts=chrome.runtime.getContexts?await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]}):[];if(contexts.length)return;if(!offscreenCreation)offscreenCreation=chrome.offscreen.createDocument({url:path,reasons:["WORKERS"],justification:"Run packaged local inference workers in an extension offscreen document."}).finally(()=>offscreenCreation=null);await offscreenCreation;}
-async function workerRequest(type,operation,payload){hostUsers++;let released=false;const release=()=>{if(released)return;released=true;hostUsers--;void closeHostWhenIdle();};try{await ensureHost();}catch{release();return{ready:false,code:type==="LLM_HOST_JOB"?"LOCAL_SEMANTIC_MODEL_ERROR":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}};}const id=`worker-${Date.now()}-${++sequence}`;return new Promise(resolve=>{const timer=setTimeout(()=>{pending.delete(id);resolve({ready:false,code:type==="LLM_HOST_JOB"?"LOCAL_SEMANTIC_MODEL_ERROR":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}});},operation==="DOWNLOAD"?900000:30000);pending.set(id,{resolve,timer});const message={type,target:"ner-host",id,operation,payload};chrome.runtime.sendMessage(message).catch(()=>{clearTimeout(timer);pending.delete(id);resolve({ready:false,code:type==="LLM_HOST_JOB"?"LOCAL_SEMANTIC_MODEL_ERROR":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}});});}).finally(release);}
+async function workerRequest(type,operation,payload){hostUsers++;let released=false;const release=()=>{if(released)return;released=true;hostUsers--;void closeHostWhenIdle();};try{await ensureHost();}catch{release();return{code:"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}};}const id=`worker-${Date.now()}-${++sequence}`;return new Promise(resolve=>{const timer=setTimeout(()=>{pending.delete(id);resolve({code:"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}});},30000);pending.set(id,{resolve,timer});const message={type,target:"ner-host",id,operation,payload};chrome.runtime.sendMessage(message).catch(()=>{clearTimeout(timer);pending.delete(id);resolve({code:"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}});});}).finally(release);}
 const requestNer=(operation,payload)=>workerRequest("NER_HOST_JOB",operation,payload);
 // Phase 8: rules-only builds bundle no NER model (src/nerRelease.js). Without this, every page snapshot created
 // the offscreen document and spawned the NER worker only to learn that no model exists.
 const NER_NOT_INSTALLED=Object.freeze({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}});
-const requestLlm=(operation,payload)=>workerRequest("LLM_HOST_JOB",operation,payload);
-// Phase 14: the offscreen document and its semantic worker (about 2 MB of code, plus the model once loaded) exist
-// only while a model job needs them. Before this, opening the popup created them to ask "is a model installed?",
-// even when none was, and nothing ever closed them. The installed state is remembered from the worker's own
-// answers (a boolean, no model data); the worker still verifies the cached model before every real use.
-const MODEL_FLAG="semanticModelInstalled";
-async function knownModelInstalled(){const value=(await chrome.storage.local.get(MODEL_FLAG))?.[MODEL_FLAG];return typeof value==="boolean"?value:null;}
-async function rememberModel(result){if(result?.ready===true)await chrome.storage.local.set({[MODEL_FLAG]:true});else if(result?.code==="LOCAL_MODEL_NOT_INSTALLED")await chrome.storage.local.set({[MODEL_FLAG]:false});}
-const MODEL_ABSENT=Object.freeze({ready:false,code:"LOCAL_MODEL_NOT_INSTALLED"});
-// The popup shows "installed", so it is answered from the remembered state without loading the model.
-async function modelStatusForPopup(){const known=await knownModelInstalled();if(known===true)return{ready:true,code:"LOCAL_SEMANTIC_MODEL_INSTALLED"};if(known===false)return MODEL_ABSENT;const result=await requestLlm("STATUS");await rememberModel(result);void closeHostWhenIdle();return result;}
-// Planning asks the worker (which loads and verifies the model), unless the model is known to be absent.
-async function planningModelStatus(){if(await knownModelInstalled()===false)return MODEL_ABSENT;const result=await requestLlm("STATUS");await rememberModel(result);return result;}
-// Closed when idle: no request in flight, no download, no guide running. Runs in the same queue as ensureHost, so a
+// The offscreen document hosts only the NER worker, which a rules-only build never starts (src/nerRelease.js).
+// Closed when idle: no request in flight. Runs in the same queue as ensureHost, so a
 // request that has started opening the host is always counted before this check.
-function closeHostWhenIdle(){return hostSerial(async()=>{if(hostUsers||modelDownloadTask||agentState.running)return;try{const url=chrome.runtime.getURL("src/nerHost.html");const open=chrome.runtime.getContexts?await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]}):[];if(open.length&&!hostUsers&&!modelDownloadTask&&!agentState.running)await chrome.offscreen.closeDocument();}catch{}});}
-async function runModelDownloadWorkflow(sendResponse){
-  let responseSent=false;
-  const reply=result=>{if(responseSent)return;responseSent=true;try{sendResponse(result);}catch{}};
-  const announce=(ready,code)=>chrome.runtime.sendMessage({type:"LOCAL_MODEL_SETUP_RESULT",ready,code}).catch(()=>{});
-  try{
-    await ensureHost();
-    chrome.runtime.sendMessage({type:"LOCAL_MODEL_PROGRESS",progress:{text:"Waiting for model-host permission…",progress:0}}).catch(()=>{});
-    const deadline=Date.now()+180000;
-    let granted=false;
-    while(Date.now()<deadline&&!modelDownloadCancelled){granted=await chrome.permissions.contains({origins:MODEL_DOWNLOAD_ORIGINS});if(granted)break;await new Promise(resolve=>setTimeout(resolve,250));}
-    if(modelDownloadCancelled){const result={ok:false,code:"HOST_PERMISSION_DENIED"};reply(result);announce(false,result.code);return;}
-    if(!granted){const result={ok:false,code:"HOST_PERMISSION_DENIED"};reply(result);announce(false,result.code);return;}
-    const result=await requestLlm("DOWNLOAD");await rememberModel(result);
-    const response={ok:!!result.ready,code:result.code||"LOCAL_SEMANTIC_MODEL_ERROR"};
-    reply(response);announce(response.ok,response.code);
-  }catch{const result={ok:false,code:"LOCAL_SEMANTIC_MODEL_ERROR"};reply(result);announce(false,result.code);}
-}
-
+function closeHostWhenIdle(){return hostSerial(async()=>{if(hostUsers)return;try{const url=chrome.runtime.getURL("src/nerHost.html");const open=chrome.runtime.getContexts?await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]}):[];if(open.length&&!hostUsers)await chrome.offscreen.closeDocument();}catch{}});}
 async function startAgent(goal,tabId,onStarted=()=>{}){
   await migration;await recovery;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");onStarted({ok:false,code:"INVALID_GOAL"});return;}if(agentState.running)await stopAgent();
   const fail=code=>{log("error",code);onStarted({ok:false,code});};
@@ -216,9 +187,9 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       let response;try{response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}catch{await inject(tab.id);await beginSession();response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}
       const planningSnapshot=filterCompletedTargets(response.snapshot,agentState.guidingSession.completedSteps,currentTab.url),phase=getGuidePhase(goal,planningSnapshot,agentState.guidingSession.completedSteps),sequenceContext={completedSteps:agentState.guidingSession.completedSteps,pathname:new URL(currentTab.url).pathname,phase:phase.phase,targetTopic:agentState.guidingSession.targetTopic};log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});
       if(phase.phase==="action"&&phase.terminalIntent==="open"&&phase.targetTopic){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");panelEvent("done","GOAL_SEQUENCE_COMPLETE");break;}
-      const local=await planningModelStatus();let action;
-      if(local.ready){const prompt=JSON.parse(buildUserPrompt({goal:phase.planningGoal,snapshot:planningSnapshot,history:agentState.history}));const result=await requestLlm("RANK_CANDIDATES",prompt);action=result.ready?proposalFromScores(phase.planningGoal,planningSnapshot,result.scores,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic}):deterministicPlan(phase.planningGoal,planningSnapshot,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic});}
-      else{if(!["LOCAL_MODEL_NOT_INSTALLED","LOCAL_MODEL_NOT_READY"].includes(local.code))log("warn",/^[A-Z0-9_]+$/.test(local.code||"")?local.code:"LOCAL_SEMANTIC_MODEL_ERROR");action=deterministicPlan(phase.planningGoal,planningSnapshot,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic});}
+      // Phase 13 close-out: planning is always the built-in deterministic ranker; no model is consulted.
+      let action;
+      action=deterministicPlan(phase.planningGoal,planningSnapshot,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic});
       if(!agentState.running)break;
       // Phase 9: "no safe action" ends the guide but is not reported as success.
       if(action.action==="unclear"){log("info","NO_SAFE_ACTION",undefined,undefined,action.reason);panelEvent("error","NO_SAFE_ACTION");agentState.guidingSession={...agentState.guidingSession,active:false,status:"ended"};await persistGuidingSession();break;}
@@ -290,7 +261,7 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
   }
   // Phase 9: leaving the loop while the guide is still active means it failed, was declined or hit the step limit.
   // That is never reported as success (each failure path already logged what happened).
-  if(agentState.sessionId===sessionId){const completed=agentState.guidingSession?.status==="completed";if(agentState.running&&agentState.guidingSession?.active){const limit=agentState.stepCount>=MAX_STEPS;agentState.guidingSession={...agentState.guidingSession,active:false,status:"ended"};await persistGuidingSession();if(limit){log("info","STEP_LIMIT_REACHED");panelEvent("error","STEP_LIMIT_REACHED");}}agentState.running=false;agentState.pendingChoices=null;agentState.approvedLiterals=[];cancelCapability(agentState.capability);settlePending({approved:false,candidate:null,code:"SESSION_ENDED"});try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId,reason:completed?"COMPLETED":"ENDED"});}catch{}closeSessionPorts();broadcastPanel();}goalTokens.length=0;void closeHostWhenIdle();
+  if(agentState.sessionId===sessionId){const completed=agentState.guidingSession?.status==="completed";if(agentState.running&&agentState.guidingSession?.active){const limit=agentState.stepCount>=MAX_STEPS;agentState.guidingSession={...agentState.guidingSession,active:false,status:"ended"};await persistGuidingSession();if(limit){log("info","STEP_LIMIT_REACHED");panelEvent("error","STEP_LIMIT_REACHED");}}agentState.running=false;agentState.pendingChoices=null;agentState.approvedLiterals=[];cancelCapability(agentState.capability);settlePending({approved:false,candidate:null,code:"SESSION_ENDED"});try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId,reason:completed?"COMPLETED":"ENDED"});}catch{}closeSessionPorts();broadcastPanel();}goalTokens.length=0;
 }
 function filterCompletedTargets(snapshot,completedSteps,url){return{...snapshot,elements:(snapshot.elements||[]).filter(element=>!wasStepCompleted(completedSteps,element.accessibleName||element.label||element.text||element.placeholder,url))};}
 // Phase 5 minimization: the persisted record holds only what a restarted worker needs to end an orphaned

@@ -1,11 +1,10 @@
-// Phase 14: detector and tokenizer latency outside the browser (Node), for numbers the browser harness cannot
-// isolate. The shipped detector (src/redaction.js) is loaded byte-for-byte in a fresh vm context, as in the
-// benchmarks. The tokenizer is Transformers.js's own JavaScript tokenizer (the same code the semantic worker runs),
-// loaded from the pinned model revision's tokenizer files.
+// Phase 14: detector latency outside the browser (Node), for numbers the browser harness cannot isolate. The shipped
+// detector (src/redaction.js) is loaded byte-for-byte in a fresh vm context, as in the benchmarks.
 //
-// Usage: node scripts/perf/measure-node.mjs [--tokenizer-dir=<dir with tokenizer.json, tokenizer_config.json, config.json>] [--evidence]
-// The tokenizer files are public (Xenova/all-MiniLM-L6-v2 at the revision in models/llm-manifest.json). Without
-// --tokenizer-dir the tokenizer section is skipped.
+// Usage: node scripts/perf/measure-node.mjs [--evidence]
+// Phase 13 close-out: the tokenizer section (Transformers.js, for the retired planner model) was removed with the
+// model. Its Phase 14 results stay in docs/performance/evidence/node-v24.12.0.json, which this script no longer
+// writes (--evidence now writes node-<version>-rules-only.json).
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { cpus, totalmem } from "node:os";
@@ -13,7 +12,6 @@ import path from "node:path"; import { fileURLToPath } from "node:url";
 import { stats } from "./stats.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)).replace(/[\\/]$/, "");
-const arg = name => (process.argv.find(a => a.startsWith(`--${name}=`)) || "").split("=").slice(1).join("=");
 const out = { conditions: { node: process.version, platform: `${process.platform} ${process.arch}`, cpu: cpus()[0]?.model, logicalCores: cpus().length, ramGB: Math.round(totalmem() / 2 ** 30), date: new Date().toISOString().slice(0, 10), percentiles: "nearest-rank" } };
 
 // ---------- detector ----------
@@ -47,28 +45,7 @@ out.detector = {
 };
 console.log("detector", JSON.stringify(out.detector));
 
-// ---------- tokenizer ----------
-const tokDir = arg("tokenizer-dir");
-if (tokDir) {
-  const { env, AutoTokenizer } = await import("@huggingface/transformers");
-  env.allowRemoteModels = false; env.localModelPath = path.dirname(path.resolve(tokDir));
-  const tl = performance.now();
-  const tokenizer = await AutoTokenizer.from_pretrained(path.basename(path.resolve(tokDir)));
-  const tokenizerLoadMs = performance.now() - tl;
-  const goal = "continue to the next step";
-  const batch = n => [goal, ...Array.from({ length: n }, (_, i) => `button: Continue to step ${i} (in main)`)];
-  const sizes = {};
-  for (const n of [10, 50, 250]) {
-    const input = batch(n);
-    const s = performance.now(); tokenizer(input, { padding: true, truncation: true }); const first = performance.now() - s;
-    const times = Array.from({ length: 50 }, () => { const a = performance.now(); tokenizer(input, { padding: true, truncation: true }); return performance.now() - a; });
-    sizes[`${n}Candidates`] = { firstCallMs: Number(first.toFixed(2)), warm: stats(times) };
-  }
-  out.tokenizer = { library: "@huggingface/transformers 3.8.1 (JavaScript tokenizer, as used in the semantic worker)", tokenizerFiles: path.basename(path.resolve(tokDir)), loadMs: Number(tokenizerLoadMs.toFixed(1)), perBatch: sizes, note: "Node, not the browser worker; the same JavaScript code, different JIT and thread" };
-  console.log("tokenizer", JSON.stringify(out.tokenizer));
-}
-
 if (process.argv.includes("--evidence")) {
   const dir = path.join(ROOT, "docs", "performance", "evidence"); await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, `node-${process.version}.json`), JSON.stringify({ script: "scripts/perf/measure-node.mjs", ...out }, null, 2) + "\n");
+  await writeFile(path.join(dir, `node-${process.version}-rules-only.json`), JSON.stringify({ script: "scripts/perf/measure-node.mjs", ...out }, null, 2) + "\n");
 }

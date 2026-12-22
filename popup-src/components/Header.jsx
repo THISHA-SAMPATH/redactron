@@ -2,7 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Settings } from "lucide-react";
 
-export default function Header({ settingsOpen, onToggleSettings, running, detectionStatus, llmReady }) {
+export default function Header({ settingsOpen, onToggleSettings, running, detectionStatus }) {
   const engineStatus = detectionStatus === "ready" ? "Detection: on-device rules + local model" : "Detection: on-device rules";
   return (
     <header className="app-header">
@@ -24,7 +24,7 @@ export default function Header({ settingsOpen, onToggleSettings, running, detect
           </div>
           <span className="brand-sub">on-device redaction · Chrome extension</span>
           <span className="brand-sub">{engineStatus}</span>
-          <span className="brand-sub">{llmReady ? "Planner: local semantic model" : "Planner: built-in, on-device"}</span>
+          <span className="brand-sub">Planner: built-in, on-device</span>
         </div>
       </div>
 

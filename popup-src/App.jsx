@@ -24,9 +24,7 @@ export default function App() {
   const [entries, setEntries] = useState([]);
   const [redactedCount, setRedactedCount] = useState(0);
   const [detectionStatus, setDetectionStatus] = useState("fallback_rules_only");
-  const [governance, setGovernance] = useState({llmReady:false,audit:{valid:true,count:0}});
-  const [modelProgress, setModelProgress] = useState(null);
-  const [modelSetupBusy, setModelSetupBusy] = useState(false);
+  const [governance, setGovernance] = useState({audit:{valid:true,count:0}});
   const [exposureFindings, setExposureFindings] = useState([]);
   const [awaitingDecision, setAwaitingDecision] = useState(false);
   // Phase 9: the popup shows the worker's real state instead of guessing it from log entries.
@@ -35,10 +33,7 @@ export default function App() {
     .catch(() => {}), []);
 
   const toggleSettings = () => {
-    if (!settingsOpen) {
-      setModelProgress(current => current?.code === "LOCAL_SEMANTIC_MODEL_ERROR" ? null : current);
-      refreshGovernance();
-    }
+    if (!settingsOpen) refreshGovernance();
     setSettingsOpen(value => !value);
   };
 
@@ -48,41 +43,9 @@ export default function App() {
       .catch(() => setDetectionStatus("fallback_rules_only"));
   }, []);
   const refreshGovernance = useCallback(async () => {
-    try { setGovernance(await chrome.runtime.sendMessage({ type: "GET_GOVERNANCE_STATUS" })); } catch { setGovernance({llmReady:false,audit:{valid:false,count:0}}); }
+    try { setGovernance(await chrome.runtime.sendMessage({ type: "GET_GOVERNANCE_STATUS" })); } catch { setGovernance({audit:{valid:false,count:0}}); }
   }, []);
   useEffect(() => { refreshGovernance(); }, [refreshGovernance]);
-  useEffect(() => {
-    const listener = message => {
-      if(message?.type==="LOCAL_MODEL_PROGRESS")setModelProgress(message.progress||{text:"Preparing local model",progress:0});
-      if(message?.type==="LOCAL_MODEL_SETUP_RESULT"){
-        setModelSetupBusy(false);
-        if(message.ready){setModelProgress({text:"Local model is ready and cached in browser storage.",progress:1});refreshGovernance();}
-        else {setGovernance(current=>({...current,llmReady:false,llmCode:message.code||"LOCAL_SEMANTIC_MODEL_ERROR"}));setModelProgress({text:"Local model unavailable; semantic fallback planner active.",code:message.code||"LOCAL_SEMANTIC_MODEL_ERROR",progress:0});}
-      }
-    };
-    chrome.runtime.onMessage.addListener(listener);
-    return () => chrome.runtime.onMessage.removeListener(listener);
-  }, [refreshGovernance]);
-  const downloadLocalModel = useCallback(async () => {
-    setModelSetupBusy(true);setModelProgress({text:"Requesting model download permission…",progress:0});
-    let stage="permission";
-    try {
-      // Queue the operation before Chrome displays its permission UI. The
-      // background starts/retains the offscreen worker and waits for the grant.
-      const queued=chrome.runtime.sendMessage({type:"PREPARE_LOCAL_MODEL_DOWNLOAD"});
-      const granted=await chrome.permissions.request({origins:["https://huggingface.co/*","https://*.huggingface.co/*","https://hf.co/*","https://*.hf.co/*"]});
-      if(!granted){chrome.runtime.sendMessage({type:"CANCEL_LOCAL_MODEL_DOWNLOAD"}).catch(()=>{});setModelProgress({text:"Model setup failed safely.",code:"HOST_PERMISSION_DENIED",progress:0});return;}
-      stage="worker";
-      setModelProgress({text:"Starting local model download…",progress:0});
-      const acknowledgement=await queued;
-      if(!acknowledgement?.ok){setModelProgress({text:"Model setup failed safely.",code:acknowledgement?.code||"LOCAL_SEMANTIC_MODEL_ERROR",progress:0});return;}
-    } catch(error) {
-      const code=stage==="permission"?"HOST_PERMISSION_DENIED":String(error?.message||"").startsWith("BLOCKED_DOWNLOAD_URL:")?error.message:"LOCAL_SEMANTIC_MODEL_ERROR";
-      setModelProgress({text:"Model setup failed safely.",code,progress:0});
-    }
-    finally { setModelSetupBusy(false); }
-  },[]);
-
   // Live log stream from background.js
   useEffect(() => {
     const listener = (msg) => {
@@ -191,8 +154,8 @@ export default function App() {
 
   return (
     <motion.div className="app" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
-      <Header settingsOpen={settingsOpen} onToggleSettings={toggleSettings} running={running} detectionStatus={detectionStatus} llmReady={governance.llmReady} />
-      <SettingsPanel open={settingsOpen} detectionStatus={detectionStatus} governance={governance} modelProgress={modelProgress} modelSetupBusy={modelSetupBusy} onDownloadLocalModel={downloadLocalModel} onRefreshGovernance={refreshGovernance} />
+      <Header settingsOpen={settingsOpen} onToggleSettings={toggleSettings} running={running} detectionStatus={detectionStatus} />
+      <SettingsPanel open={settingsOpen} detectionStatus={detectionStatus} governance={governance} onRefreshGovernance={refreshGovernance} />
       <GoalPanel
         goal={goal}
         setGoal={setGoal}

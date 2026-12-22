@@ -32,7 +32,7 @@ Load the **repository root** as the unpacked extension (`chrome://extensions` â†
 | `src/actionPolicy.js`, `src/capabilityBroker.js`, `src/confirmationBroker.js`, `src/auditLedger.js`, `src/guidingSession.js` | Pure modules: policy, capability, approval state, receipts, step tracking. |
 | `src/agentLoop.js`, `src/semanticFallback.js` | Goal redaction and the built-in planner. |
 | `src/userMessages.js` | Every user-facing message. Add the text here when you add a code; a test enforces it. |
-| `src/nerHost.*`, `src/workers/` | Offscreen host and workers. Only the semantic worker is used in the shipped build. |
+| `src/nerHost.*`, `src/workers/` | Offscreen host and the NER worker. Neither runs in the rules-only release (`src/nerRelease.js`); there is no other worker. |
 | `sidepanel/` | The approval UI: plain JS, `textContent` only. |
 | `popup-src/` | Popup (React), bundled by esbuild. |
 | `scripts/native/` | Headed real-browser harnesses. |
@@ -46,12 +46,11 @@ Module boundaries and the full message catalogue are in `docs/ARCHITECTURE.md`.
 
 | Command | What it runs | Needs |
 |---|---|---|
-| `npm test` | Vitest, about 320 tests. Unit and integration tests with mocked `chrome`, the 12 security invariants, UX and compatibility contracts. | nothing |
+| `npm test` | Vitest, about 340 tests. Unit and integration tests with mocked `chrome`, the 12 security invariants, UX and compatibility contracts. | nothing |
 | `npm run test:e2e` | Playwright Chromium with the real extension and a synthetic local fixture. Extension pages are opened as tabs. | `npx playwright install chromium` |
 | `npm run test:native` | Headed. Real toolbar popup and **native side panel**: start, approve, decline, close and reopen, service-worker restart. Pass `-- --browser=chrome` (Google Chrome Stable) or `-- --browser=msedge`, and `-- --evidence` to write `docs/compatibility/evidence/`. | a desktop session |
 | `npm run test:lifecycle` | Headed, about 4 min. Real idle service-worker termination with no debugger on the worker, wake time, a pending approval across idle, scan latency, heap use. | a desktop session, Chrome installed |
-| `npm run test:model` | Headed. Downloads the optional MiniLM model (about 23 MB of public files) and runs a model-planned step. | network |
-| `npm run test:mutation` | Injects 33 defects into a temp copy and runs the security suites. Every defect must be caught. | about 10 min |
+| `npm run test:mutation` | Injects 36 defects into a temp copy and runs the security suites. Every defect must be caught. | about 10 min |
 | `npm run bench:lock` | Checks that the 33 locked historical benchmark files are unchanged. | nothing |
 
 Rules for changes:
@@ -73,4 +72,3 @@ Rules for changes:
 | Lifecycle check 3 or 11 never sees the worker stop | Something is attached to the worker (DevTools open on it, another debugger), or another extension page keeps sending messages. Close DevTools for the worker. |
 | Mutation run says STALE | An anchor string in `scripts/security/mutation-test.mjs` no longer exists in the source. Update the anchor to the new code. Never delete the mutation to make the run pass. |
 | `bench:lock` fails | A locked historical file changed. Restore it. New results go to new files. |
-| Build warns about `llmWorker.bundle.js` size (about 1.9 MB) | Expected: Transformers.js. Only loaded if the optional model is installed. |
