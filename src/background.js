@@ -2,12 +2,12 @@ import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSen
 import { createCapability, authorizeCapability, cancelCapability, capabilityStatus, recordUserActivity, remainingCapabilityMs } from "./capabilityBroker.js";
 import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary, isBinding, DECISION_TTL_MS } from "./confirmationBroker.js";
 import { evaluateActionPolicy, explainPolicy, verifyExecutionReport } from "./actionPolicy.js";
-import { appendReceipt, verifyLedger } from "./auditLedger.js";
+import { appendReceipt, verifyLedger, exportLedger, clearLedger } from "./auditLedger.js";
 import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "./guidingSession.js";
 
 const MAX_STEPS=12;
 const SESSION_KEY="redactronGuidingSession";
-let agentState={running:false,sessionId:null,capability:null,goal:null,tabId:null,origin:null,history:[],stepCount:0,guidingSession:null,pendingChoices:null};
+let agentState={running:false,sessionId:null,capability:null,goal:null,tabId:null,origin:null,history:[],stepCount:0,guidingSession:null,pendingChoices:null,approvedLiterals:[]};
 const migration=(async()=>{
   let stored={};
   try{stored=await chrome.storage.local.get(null);}catch{}
@@ -114,6 +114,9 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
     case"GET_AGENT_STATE":if(!isPopupSender(sender)){sendResponse({running:false,code:"UNAUTHORIZED_CALLER"});return false;}recovery.then(()=>sendResponse({running:agentState.running===true}));return true;
     case"GET_DETECTION_STATUS":if(!isPopupSender(sender)){sendResponse({status:"fallback_rules_only",code:"UNAUTHORIZED_CALLER"});return false;}requestNer("STATUS").then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED"}));return true;
     case"GET_GOVERNANCE_STATUS":if(!isPopupSender(sender)){sendResponse({llmReady:false,llmCode:"UNAUTHORIZED_CALLER",audit:{valid:false,count:0}});return false;}migration.then(()=>Promise.all([requestLlm("STATUS"),verifyLedger(chrome.storage.local)])).then(([llm,audit])=>sendResponse({llmReady:!!llm.ready,llmCode:llm.code||"LOCAL_SEMANTIC_MODEL_ERROR",audit}));return true;
+    // Phase 5: the user's own audit receipts. Popup-only; receipts are metadata, never values.
+    case"EXPORT_AUDIT_LEDGER":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}exportLedger(chrome.storage.local).then(ledger=>sendResponse({ok:true,ledger}),()=>sendResponse({ok:false,code:"AUDIT_EXPORT_FAILED"}));return true;
+    case"CLEAR_AUDIT_LEDGER":if(!isPopupSender(sender)||msg.confirm!==true){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}clearLedger(chrome.storage.local).then(()=>sendResponse({ok:true}),()=>sendResponse({ok:false,code:"AUDIT_CLEAR_FAILED"}));return true;
     case"PREPARE_LOCAL_MODEL_DOWNLOAD":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}if(modelDownloadTask){sendResponse({ok:false,code:"LOCAL_MODEL_SETUP_BUSY"});return false;}modelDownloadCancelled=false;modelDownloadTask=runModelDownloadWorkflow(sendResponse).finally(()=>{modelDownloadTask=null;});return true;
     case"CANCEL_LOCAL_MODEL_DOWNLOAD":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}modelDownloadCancelled=true;sendResponse({ok:true});return false;
     case"NER_DETECT":if(!sender.tab?.id||!sender.url||sender.url.startsWith("chrome-extension://")||!Array.isArray(msg.texts)||msg.texts.length>1200||msg.texts.some(x=>!x||typeof x.key!=="string"||typeof x.text!=="string"||x.text.length>2000)){sendResponse({status:"fallback_rules_only",code:"INVALID_WORKER_REQUEST",spans:{}});return false;}requestNer("DETECT",msg.texts).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}}));return true;
@@ -153,10 +156,12 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
   const tab=await activeTab(tabId);if(!tab?.id||!tab.url){fail("PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{fail("PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{fail("PAGE_UNAVAILABLE");return;}
   const goalTokens=collectSensitiveTokens(goal);goal=redactText(goal);
   const sessionId=crypto.randomUUID(),decomposition=decomposeGoal(goal),guidingSession=createGuidingSession({tabId:tab.id,goal,targetTopic:decomposition.targetTopic,terminalIntent:decomposition.terminalIntent,maxSteps:MAX_STEPS}),capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});
-  agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0,guidingSession,pendingChoices:null};await chrome.storage.session.set({[SESSION_KEY]:{...guidingSession,sessionId}});
+  agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0,guidingSession,pendingChoices:null,approvedLiterals:[]};await persistGuidingSession();
   // The page receives only the session ID and step number: never the goal or its original values.
   const pageContext=()=>({stepNumber:agentState.guidingSession.stepNumber});
-  const beginSession=()=>chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,context:pageContext()});
+  // A document that has just joined the session (same-origin navigation) gets back the goal values
+  // already filled in this session, so they stay redacted in its snapshots. Nothing else is re-sent.
+  const beginSession=async()=>{const response=await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,context:pageContext()});if(response?.fresh===true&&agentState.sessionId===sessionId&&agentState.approvedLiterals.length)await chrome.tabs.sendMessage(tab.id,{type:"PROTECT_LITERALS",sessionId,literals:agentState.approvedLiterals}).catch(()=>{});return response;};
   // Decision windows never outlive the capability (hard cap and idle limit).
   const decisionTtl=()=>Math.min(DECISION_TTL_MS,remainingCapabilityMs(agentState.capability));
   const endForCapability=()=>{const status=capabilityStatus(agentState.capability,{sessionId,origin:agentState.origin});const code=status==="revoked"?"CAPABILITY_REVOKED":status==="expired"?"SESSION_EXPIRED":status==="idle_expired"?"SESSION_IDLE_EXPIRED":"CAPABILITY_REJECTED";panelEvent("error",code,code==="SESSION_EXPIRED"?"The guide reached its 30-minute limit. No action was taken. Start again from the popup.":code==="SESSION_IDLE_EXPIRED"?"The guide timed out after 15 minutes without a decision. No action was taken.":undefined);log("error",code);};
@@ -197,7 +202,7 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       const parkTtl=decisionTtl();if(!parkTtl){endForCapability();break;}
       const proposed=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",sessionId,proposalId,expiresAt:Date.now()+parkTtl,action:pageAction,context:pageContext()});
       const cancelInPage=()=>chrome.tabs.sendMessage(tab.id,{type:"CANCEL_PROPOSAL",sessionId,proposalId}).catch(()=>{});
-      if(!proposed?.ok||proposed.proposal?.proposalId!==proposalId||!isBinding(proposed.proposal?.binding)){await cancelInPage();log("error","TARGET_REJECTED",undefined,undefined,typeof proposed?.reason==="string"?proposed.reason:"TARGET_REJECTED");await record(currentTab,"proposal_rejected",planned.action,{},{decision:"refused"});break;}
+      if(!proposed?.ok||proposed.proposal?.proposalId!==proposalId||!isBinding(proposed.proposal?.binding)){await cancelInPage();log("error","TARGET_REJECTED",undefined,undefined,pageReason(proposed?.reason));await record(currentTab,"proposal_rejected",planned.action,{},{decision:"refused"});break;}
       const binding=proposed.proposal.binding;
       const summary=sanitizeSummary(proposed.proposal,redactText);
       // 2) Deterministic policy in the service worker. Page verdicts can only make it stricter.
@@ -220,11 +225,16 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       // 4) Goal originals are hydrated here (service worker) and sent only to this tab, only for an approved fill.
       const fillValue=action.action==="fill"?hydrateGoalValue(String(action.value??""),goalTokens):undefined;
       const protectLiterals=action.action==="fill"?goalLiteralsFor(String(action.value??""),goalTokens):[];
+      // Phase 5: a placeholder that is not one of this session's goal tokens is never resolved (page values are
+      // not retained anywhere) and is never written literally into the page either.
+      if(fillValue!==undefined&&/\[[A-Z][A-Z0-9_]*_\d+\]/.test(fillValue)){await cancelInPage();log("error","PLACEHOLDER_UNRESOLVED");await record(currentTab,"execution_refused",planned.action,{},{decision:"refused",policyRules:policy.rules});break;}
       const result=await chrome.tabs.sendMessage(tab.id,{type:"EXECUTE_PROPOSAL",sessionId,proposalId,binding,...(fillValue!==undefined?{fillValue}:{}),...(protectLiterals.length?{protectLiterals}:{})});
-      if(!result?.ok||result.executed!==true){log("error","TARGET_REJECTED",undefined,undefined,typeof result?.reason==="string"?result.reason:"TARGET_REJECTED");await record(currentTab,"execution_refused",planned.action,{},{decision:"refused",policyRules:policy.rules});break;}
+      if(!result?.ok||result.executed!==true){log("error","TARGET_REJECTED",undefined,undefined,pageReason(result?.reason));await record(currentTab,"execution_refused",planned.action,{},{decision:"refused",policyRules:policy.rules});break;}
       // 5) The page must report exactly the approved action on the approved target. A mismatch ends the session.
       const verified=verifyExecutionReport({action:planned.action,rid:proposed.proposal.groundedRid,...(planned.action==="fill"?{value:planned.value}:{})},result);
       if(!verified.ok){log("error",verified.code);panelEvent("error",verified.code,"The page reported a different action from the one you approved. The guide was stopped.");await record(currentTab,"execution_mismatch",planned.action,{},{decision:"refused",policyRules:policy.rules});break;}
+      // Only values that were really filled become session literals; they protect, they never authorize.
+      for(const literal of protectLiterals)if(agentState.approvedLiterals.length<20&&!agentState.approvedLiterals.some(item=>item.value.toLowerCase()===literal.value.toLowerCase()))agentState.approvedLiterals.push(literal);
       const executedAction=result.action||action,executedLabel=result.label||planningSnapshot.elements.find(element=>element.rid===executedAction.rid)?.accessibleName||"control";agentState.history.push({action:executedAction.action,rid:executedAction.rid,label:executedLabel});agentState.guidingSession=recordCompletedStep(agentState.guidingSession,executedLabel,currentTab.url,executedAction.rid);agentState.stepCount++;await persistGuidingSession();await record(currentTab,"action",executedAction.action,response.hitsByType,{decision:"approved",policyRules:policy.rules});log("step","GUIDING_STEP_COMPLETE",agentState.guidingSession.stepNumber-1,undefined,`Completed step ${agentState.guidingSession.stepNumber-1}: ${redactText(executedLabel).slice(0,80)}`);
       if(!agentState.guidingSession.active){log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
       broadcastPanel();
@@ -232,12 +242,15 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       try{await chrome.tabs.sendMessage(tab.id,{type:"WAIT_FOR_SETTLE"});}catch{await new Promise(resolve=>setTimeout(resolve,1200));}
     }catch{log("error","LOCAL_LLM_UNAVAILABLE");break;}
   }
-  if(agentState.sessionId===sessionId){if(agentState.running&&agentState.guidingSession?.active){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");}agentState.running=false;agentState.pendingChoices=null;cancelCapability(agentState.capability);settlePending({approved:false,candidate:null,code:"SESSION_ENDED"});try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId});}catch{}closeSessionPorts();broadcastPanel();}goalTokens.length=0;
+  if(agentState.sessionId===sessionId){if(agentState.running&&agentState.guidingSession?.active){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");}agentState.running=false;agentState.pendingChoices=null;agentState.approvedLiterals=[];cancelCapability(agentState.capability);settlePending({approved:false,candidate:null,code:"SESSION_ENDED"});try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId});}catch{}closeSessionPorts();broadcastPanel();}goalTokens.length=0;
 }
 function filterCompletedTargets(snapshot,completedSteps,url){return{...snapshot,elements:(snapshot.elements||[]).filter(element=>!wasStepCompleted(completedSteps,element.accessibleName||element.label||element.text||element.placeholder,url))};}
-// Persisted record holds only redacted, non-secret fields; sessionId/tabId let a restarted worker end an orphaned session.
-async function persistGuidingSession(){if(agentState.guidingSession)await chrome.storage.session.set({[SESSION_KEY]:{...agentState.guidingSession,sessionId:agentState.sessionId}});}
-function stopAgent(){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;settlePending({approved:false,candidate:null,code:"STOPPED_BY_USER"});agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId}).catch(()=>{}).finally(closeSessionPorts);else closeSessionPorts();log("info","STOPPED_BY_USER");}
+// Phase 5 minimization: the persisted record holds only what a restarted worker needs to end an orphaned
+// session (sessionId, tabId, active) plus step/status for display. No goal, labels, URLs or paths.
+async function persistGuidingSession(){const g=agentState.guidingSession;if(g)await chrome.storage.session.set({[SESSION_KEY]:{active:g.active===true,status:String(g.status||"").slice(0,20),stepNumber:Number.isSafeInteger(g.stepNumber)?g.stepNumber:0,tabId:Number.isInteger(g.tabId)?g.tabId:null,sessionId:agentState.sessionId}});}
+// Reasons reported by the page enter logs only as a closed-form code, never as free text.
+function pageReason(value){return typeof value==="string"&&/^[a-z_]{1,40}$/.test(value)?value:"TARGET_REJECTED";}
+function stopAgent(){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;agentState.approvedLiterals=[];settlePending({approved:false,candidate:null,code:"STOPPED_BY_USER"});agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId}).catch(()=>{}).finally(closeSessionPorts);else closeSessionPorts();log("info","STOPPED_BY_USER");}
 async function scanExposure(tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCAN_EXPOSURE"});}
 async function scrubExposure(ids,tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCRUB_EXPOSURE",ids});}
 async function record(tab,eventType,actionType,entityCounts,provenance={}){try{await appendReceipt(chrome.storage.local,{origin:new URL(tab.url).origin,eventType,actionType,entityCounts,...provenance});}catch{log("warn","AUDIT_WRITE_FAILED");}}

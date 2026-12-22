@@ -99,12 +99,12 @@
   }
 
   // Executes ONLY the parked proposal with the matching ID, once. `fillValue` is the
-  // background-hydrated goal value; `hydratePage` resolves page placeholders from the
-  // proposal-time snapshot. Everything is re-validated against a fresh snapshot first.
+  // background-hydrated goal value. Page placeholders are never resolved (Phase 5): a value
+  // that still contains any placeholder is refused. Everything is re-validated first.
   // Phase 4: the caller must also present the proposal's binding (issued here, echoed by the
   // service worker after side-panel approval). The parked proposal is consumed by ANY attempt,
   // so a wrong binding cannot be retried; it must still be unexpired and on the same page.
-  async function executeProposal(proposalId,{binding,fillValue,hydratePage=value=>value,refreshSnapshot}={}){
+  async function executeProposal(proposalId,{binding,fillValue,refreshSnapshot}={}){
     if(!pending||!PROPOSAL_ID.test(String(proposalId||""))||pending.proposalId!==proposalId)return{ok:false,executed:false,reason:"unknown_proposal"};
     const parked=pending;pending=null;removePanels();
     if(typeof binding!=="string"||binding!==parked.binding)return{ok:false,executed:false,reason:"binding_mismatch"};
@@ -113,7 +113,7 @@
     if(parked.blockedReason)return{ok:false,executed:false,reason:parked.blockedReason};
     if(typeof refreshSnapshot!=="function")return{ok:false,executed:false,reason:"execution_revalidation_unavailable"};
     const{action,node,record}=parked;
-    let value;if(action.action==="fill")value=hydratePage(typeof fillValue==="string"?fillValue:action.value);
+    let value;if(action.action==="fill"){value=typeof fillValue==="string"?fillValue:action.value;if(/\[[A-Z][A-Z0-9_]*_\d+\]/.test(value))return{ok:false,executed:false,reason:"unresolved_placeholder"};}
     let latest;try{latest=await refreshSnapshot();}catch{latest=null;}
     const records=latest?.snapshot?.elements||[],currentRecord=records.find(item=>window.Redactron.resolveElement(item.rid)===node);
     if(pageKey()!==parked.pageUrl||Date.now()>=parked.expiresAt)return{ok:false,executed:false,reason:"page_changed"};

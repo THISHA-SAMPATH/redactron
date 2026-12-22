@@ -22,14 +22,19 @@ describe("Phase 4 governance boundary", () => {
     expect(authorizeCapability(capability,{sessionId:"s1",origin:"https://example.test",action:"click",now:102})).toBe(false);
   });
 
-  it("hydrates redaction tokens only through the session vault and wipes on stop", async () => {
+  // Phase 5: replaces "hydrates redaction tokens only through the session vault". Page/goal token
+  // hydration was removed from the content script; the vault holds only protected literals.
+  it("vault cannot hydrate tokens at all, holds only bounded protected literals, and wipes on stop", async () => {
     const window={Redactron:{}};
     runInNewContext(await source("src/tokenVault.js"),{window,Map});
     const vault=window.Redactron.createTokenVault();
-    vault.remember([{token:"[EMAIL_1]",original:"person@example.test"}]);
-    expect(vault.hydrate("Send to [EMAIL_1]")).toBe("Send to person@example.test");
+    expect(vault.hydrate).toBeUndefined();expect(vault.remember).toBeUndefined();expect(vault.replacePageValues).toBeUndefined();
+    expect(vault.protectLiterals([{value:"person@example.test",type:"EMAIL"},{value:"x",type:"EMAIL"},{value:"good-value",type:"bad type"}])).toBe(1);
+    expect(vault.protectLiterals(Array.from({length:40},(_,i)=>({value:`literal-${i}`,type:"SECRET"})))).toBe(19);
+    expect(vault.size).toBe(20);
+    vault.literals()[0].value="mutated";expect(vault.literals()[0].value).toBe("person@example.test"); // copies only
     vault.wipe();
-    expect(vault.hydrate("Send to [EMAIL_1]")).toBe("Send to [EMAIL_1]");
+    expect(vault.size).toBe(0);
   });
 
   it("redacts goal PII in the model payload and supplies its placeholder mapping only to the session vault", () => {

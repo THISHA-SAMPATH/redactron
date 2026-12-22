@@ -20,6 +20,7 @@ export const RULES = Object.freeze({
   PROPOSAL_ACTION_MISMATCH:  { effect: "block", text: "The page prepared a different action from the one planned." },
   PROPOSAL_VALUE_MISMATCH:   { effect: "block", text: "The page prepared a different value from the one planned." },
   PROPOSAL_TARGET_MISSING:   { effect: "block", text: "The prepared action has no verifiable target." },
+  PAGE_VALUE_REFERENCE:      { effect: "block", text: "The value refers to redacted page data, which Redactron never copies into fields." },
   FILL_VALUE_TOO_LONG:       { effect: "block", text: `Fill values longer than ${MAX_FILL_LENGTH} characters are not allowed.` },
   PAGE_POLICY_BLOCK:         { effect: "block", text: "The page-side safety check blocked this action." },
   CROSS_ORIGIN:              { effect: "block", text: "The action leads to a different site than the one this guide is for." },
@@ -57,6 +58,8 @@ export function evaluateActionPolicy({ planned, proposed, summary, allowedAction
   if (action === "fill") {
     if (typeof planned?.value !== "string" || proposed?.value !== planned.value) fired.add("PROPOSAL_VALUE_MISMATCH");
     if (typeof planned?.value === "string" && planned.value.length > MAX_FILL_LENGTH) fired.add("FILL_VALUE_TOO_LONG");
+    // Phase 5: only this session's goal placeholders may appear in a fill; page placeholders are one-way.
+    if (typeof planned?.value === "string" && /\[(?!GOAL_)[A-Z][A-Z0-9_]*_\d+\]/.test(planned.value)) fired.add("PAGE_VALUE_REFERENCE");
   } else if ((proposed?.value ?? "") !== "" || planned?.value !== undefined) fired.add("PROPOSAL_VALUE_MISMATCH");
   if (typeof proposed?.groundedRid !== "string" || !RID.test(proposed.groundedRid) || typeof planned?.rid !== "string" || !RID.test(planned.rid)) fired.add("PROPOSAL_TARGET_MISSING");
   else if (proposed.groundedRid !== planned.rid || flags.targetSubstituted) fired.add("TARGET_SUBSTITUTED");

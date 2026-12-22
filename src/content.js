@@ -62,22 +62,22 @@
         if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ok:false,reason:"session_mismatch"}); return false; }
         buildRedactedSnapshot()
           .then(({snapshot})=>window.Redactron.proposeAction(msg.action,snapshot.elements,{proposalId:msg.proposalId,expiresAt:Number.isFinite(msg.expiresAt)?msg.expiresAt:undefined,...guideContext(msg)}))
-          .then(result=>{if(!result?.ok)vault.clearPageValues();sendResponse(result);},()=>{vault.clearPageValues();sendResponse({ok:false,reason:"snapshot_unavailable"});});
+          .then(result=>sendResponse(result),()=>sendResponse({ok:false,reason:"snapshot_unavailable"}));
         return true; // async response
       }
 
       case "EXECUTE_PROPOSAL": {
         if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ok:false,executed:false,reason:"session_mismatch"}); return false; }
-        if (typeof msg.fillValue === "string" && Array.isArray(msg.protectLiterals)) vault.protectLiterals(msg.protectLiterals);
-        window.Redactron.executeProposal(msg.proposalId,{binding:typeof msg.binding==="string"?msg.binding:undefined,fillValue:typeof msg.fillValue==="string"?msg.fillValue:undefined,hydratePage:value=>vault.hydrate(value),refreshSnapshot:buildRedactedSnapshot})
-          .then(result=>sendResponse(result),()=>sendResponse({ok:false,executed:false,reason:"execution_failed"}))
-          .finally(()=>vault.clearPageValues());
+        // Phase 5: literals for an approved fill are registered only once that fill really executed.
+        const literals = typeof msg.fillValue === "string" && Array.isArray(msg.protectLiterals) ? msg.protectLiterals : [];
+        window.Redactron.executeProposal(msg.proposalId,{binding:typeof msg.binding==="string"?msg.binding:undefined,fillValue:typeof msg.fillValue==="string"?msg.fillValue:undefined,refreshSnapshot:buildRedactedSnapshot})
+          .then(result=>{if(result?.ok&&result.executed===true&&activeSession===msg.sessionId)vault.protectLiterals(literals);sendResponse(result);},()=>sendResponse({ok:false,executed:false,reason:"execution_failed"}));
         return true;
       }
 
       case "CANCEL_PROPOSAL": {
         if (msg.sessionId === activeSession) window.Redactron.cancelProposal(msg.proposalId);
-        vault.clearPageValues(); sendResponse({ok:true}); return false;
+        sendResponse({ok:true}); return false;
       }
 
       case "WAIT_FOR_SETTLE": {
@@ -93,12 +93,20 @@
 
       case "BEGIN_SESSION": {
         if (typeof msg.sessionId !== "string" || !msg.sessionId) { sendResponse({ok:false}); return false; }
+        let fresh = false;
         if (activeSession !== msg.sessionId) {
-          vault.wipe(); activeSession = msg.sessionId; openSessionPort(msg.sessionId);
+          vault.wipe(); activeSession = msg.sessionId; openSessionPort(msg.sessionId); fresh = true;
           // Liveness port could not be opened: the session is already ended in this page.
           if (activeSession !== msg.sessionId) { sendResponse({ok:false,code:"SESSION_LOST"}); return false; }
         }
-        window.Redactron.showGuide(guideContext(msg),"Finding the next safe step…");sendResponse({ok:true}); return false;
+        // `fresh`: this document has just joined the session (e.g. after a same-origin navigation) and
+        // holds no protected literals yet; the service worker re-sends the session's approved ones.
+        window.Redactron.showGuide(guideContext(msg),"Finding the next safe step…");sendResponse({ok:true,fresh,literalCount:vault.size}); return false;
+      }
+      case "PROTECT_LITERALS": {
+        // Re-protection of values already filled earlier in this session, after this document joined it.
+        if (!activeSession || msg.sessionId !== activeSession || !Array.isArray(msg.literals)) { sendResponse({ok:false}); return false; }
+        sendResponse({ok:true,added:vault.protectLiterals(msg.literals)}); return false;
       }
       case "END_SESSION": {
         if (!msg.sessionId || activeSession === msg.sessionId) {

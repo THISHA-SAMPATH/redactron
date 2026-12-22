@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — Phase 5 token vault and secret lifecycle
+
+- Page placeholders are now one-way:
+  - The content script no longer keeps any page-value mapping (`src/tokenVault.js` holds only protected literals).
+  - Fills that refer to page placeholders are blocked (`PAGE_VALUE_REFERENCE`).
+  - Any unresolved placeholder is refused, by both the service worker (`PLACEHOLDER_UNRESOLVED`) and the content script.
+  - This fixes wrong-value restoration after snapshot renumbering, and a confused-deputy copy of page secrets.
+- Protected literals:
+  - registered only after a verified execution;
+  - restored to a new same-origin document of the same session tab;
+  - cleared at session end, stop or worker loss;
+  - never used to hydrate or authorize.
+- `storage.session` holds only the recovery fields `{active, status, stepNumber, tabId, sessionId}`: no goal, labels or paths.
+- Logs take page reasons only as closed-form codes.
+- Audit ledger:
+  - retention of 500 receipts or 30 days, with an anchor that keeps the chain verifiable;
+  - bare-origin minimization;
+  - popup-only export (JSON download) and clear (with confirmation).
+- New `docs/DATA_LIFECYCLE.md`, an inventory of every place an original value exists and for how long.
+- Tests: `tests/secretLifecycle.test.js` (19 tests). Four hydration-feature tests were rewritten to assert its removal.
+- Results: 248 unit tests, E2E 1/1 and native 16/16 pass.
+
 ## Unreleased — Phase 4 policy and action governance
 
 - New deterministic action policy (`src/actionPolicy.js`, `docs/POLICY.md`):

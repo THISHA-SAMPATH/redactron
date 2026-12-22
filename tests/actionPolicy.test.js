@@ -39,6 +39,7 @@ describe("action policy: every rule", () => {
     PROPOSAL_ACTION_MISMATCH: { proposed: { action: "focus", value: "", groundedRid: "r1" } },
     PROPOSAL_VALUE_MISMATCH: { planned: { action: "fill", rid: "r1", value: "hello" }, proposed: { action: "fill", value: "hello world", groundedRid: "r1" }, summary: summary({ action: "fill" }) },
     PROPOSAL_TARGET_MISSING: { proposed: { action: "click", value: "" } },
+    PAGE_VALUE_REFERENCE: { planned: { action: "fill", rid: "r1", value: "send [EMAIL_1]" }, proposed: { action: "fill", value: "send [EMAIL_1]", groundedRid: "r1" }, summary: summary({ action: "fill" }) },
     FILL_VALUE_TOO_LONG: { planned: { action: "fill", rid: "r1", value: "x".repeat(MAX_FILL_LENGTH + 1) }, proposed: { action: "fill", value: "x".repeat(MAX_FILL_LENGTH + 1), groundedRid: "r1" }, summary: summary({ action: "fill" }) },
     PAGE_POLICY_BLOCK: { summary: summary({ blockedReason: "form_submission_blocked" }) },
     CROSS_ORIGIN: { summary: summary({ flags: { crossOrigin: true } }) },

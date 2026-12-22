@@ -140,7 +140,7 @@ describe("local privacy boundary",()=>{
     await expect(window.Redactron.executeProposal(PID,{binding:proposal.binding,refreshSnapshot:async()=>({snapshot:{elements:initial}})})).resolves.toMatchObject({ok:false,executed:false,reason:"cross_origin_blocked"});expect(node.clicked).not.toBe(true);
   });
 
-  it("keeps originals private while redacting extraction once and retains only a fill mapping",async()=>{
+  it("keeps originals private while redacting extraction once and retains no page mapping (Phase 5)",async()=>{
     const window={innerWidth:800,innerHeight:600,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"}),Redactron:{}};
     const document={querySelectorAll:()=>[],title:"Contact alice@example.test",getElementById:()=>null};
     await loadContentScript("src/redaction.js",window,document);await loadContentScript("src/tokenVault.js",window,document);await loadContentScript("src/pageStateExtractor.js",window,document);
@@ -148,8 +148,8 @@ describe("local privacy boundary",()=>{
     const result=await window.Redactron.extractSnapshot({vault,detectSensitive:async texts=>{seen.push(...texts.map(item=>item.text));return{status:"fallback_rules_only",spans:{}};}});
     expect(JSON.stringify(result)).not.toContain("alice@example.test");expect(result).not.toHaveProperty("hits");
     expect(seen).toContain("Contact alice@example.test");
-    expect(vault.hydrate(result.snapshot.title)).toBe("Contact alice@example.test");
-    vault.clearPageValues();expect(vault.hydrate(result.snapshot.title)).toBe(result.snapshot.title);
+    // Phase 5: nothing in the vault can map [EMAIL_1] back to the page value.
+    expect(vault.size).toBe(0);expect(JSON.stringify(vault.literals())).not.toContain("alice@example.test");expect(vault.hydrate).toBeUndefined();
   });
 
   it("rejects execution when the target identity changes after confirmation",async()=>{
@@ -196,18 +196,21 @@ describe("local privacy boundary",()=>{
     expect(node._value).toBe("alice@example.test");expect(result.action.value).toBe("[GOAL_EMAIL_1]");expect(JSON.stringify(result)).not.toContain("alice@example.test");
   });
 
-  it.each([{executed:false,reason:"cancelled"},{executed:false,reason:"stale_or_modified_target"}])("clears page-value mappings after $reason",async outcome=>{
+  // Phase 5: replaces "clears page-value mappings after …". Execution gets no page hydrator, and
+  // protected literals sent with a fill are registered only if that fill really executed.
+  it.each([{ok:false,executed:false,reason:"cancelled"},{ok:false,executed:false,reason:"stale_or_modified_target"},{ok:true,executed:true}])("registers fill literals only after a real execution ($reason)",async outcome=>{
     let listener,response,activeVault;const window={Redactron:{showGuide(){}}};
     await loadContentScript("src/tokenVault.js",window,{});
-    window.Redactron.extractSnapshot=async options=>{activeVault=options.vault;options.vault.replacePageValues([{token:"[EMAIL_1]",original:"alice@example.test"}]);return{snapshot:{elements:[]}};};
+    window.Redactron.extractSnapshot=async options=>{activeVault=options.vault;return{snapshot:{elements:[]}};};
     window.Redactron.proposeAction=async()=>({ok:true,proposal:{proposalId:PID}});
-    window.Redactron.executeProposal=async(_id,{hydratePage})=>{expect(hydratePage("[EMAIL_1]")).toBe("alice@example.test");return{ok:outcome.reason==="cancelled",...outcome};};
+    window.Redactron.executeProposal=async(_id,options)=>{expect(options).not.toHaveProperty("hydratePage");return outcome;};
     const chromeMock={runtime:{id:"unit-extension",onMessage:{addListener:fn=>{listener=fn;}},sendMessage:async()=>({}),connect:()=>({onDisconnect:{addListener(){}},postMessage(){},disconnect(){}})}};
     await loadContentScript("src/content.js",window,{}, {chrome:chromeMock,addEventListener(){},MutationObserver:function(){}});
     listener({type:"BEGIN_SESSION",sessionId:"s1"},{},()=>{});
     listener({type:"PROPOSE_ACTION",sessionId:"s1",proposalId:PID,action:{action:"fill",rid:"r1"}},{},()=>{});
     await new Promise(resolve=>setTimeout(resolve,0));
-    listener({type:"EXECUTE_PROPOSAL",sessionId:"s1",proposalId:PID},{},value=>{response=value;});
-    await new Promise(resolve=>setTimeout(resolve,0));expect(response).toMatchObject(outcome);expect(activeVault.hydrate("[EMAIL_1]")).toBe("[EMAIL_1]");
+    listener({type:"EXECUTE_PROPOSAL",sessionId:"s1",proposalId:PID,fillValue:"alice@example.test",protectLiterals:[{value:"alice@example.test",type:"EMAIL"}]},{},value=>{response=value;});
+    await new Promise(resolve=>setTimeout(resolve,0));expect(response).toMatchObject(outcome);
+    expect(activeVault.size).toBe(outcome.executed?1:0);
   });
 });
