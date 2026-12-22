@@ -112,3 +112,22 @@ describe("rules v2 regressions (phone / IBAN / PAN)", async () => {
     expect(types("Bearer bonds rallied")).toEqual(["BEARER_TOKEN:Bearer bonds"]); // keyword collision
   });
 });
+
+describe("rules + NER merge (Phase 3 step 1 harness)", () => {
+  it("passes only spans at or above the threshold, lets rules win overlaps, and can cut spans at a line break", async () => {
+    const { mergeNerArm, loadRedactron } = await import("../benchmarks/js/cli.mjs");
+    const { api } = await loadRedactron();
+    const rows = [{ case_id: "x", text: "patient name: Leila Lopez\n\nRegards, mail leila@example.test" }];
+    const at = s => rows[0].text.indexOf(s);
+    const ner = [{ case_id: "x", predictions: [
+      { start: at("Leila Lopez"), end: at("Regards") + 7, label: "PERSON", score: 0.5 },
+      { start: at("leila@"), end: at("leila@") + 5, label: "PERSON", score: 0.9 },
+      { start: 0, end: 7, label: "ADDRESS", score: 0.1 },
+    ] }];
+    const spans = rec => rec[0].predictions.map(p => `${p.label}:${rows[0].text.slice(p.start, p.end)}`);
+    expect(spans(mergeNerArm(api, rows, ner, 0.2, { trimLines: true }))).toEqual(["PERSON:Leila Lopez", "EMAIL:leila@example.test"]);
+    expect(spans(mergeNerArm(api, rows, ner, 0.2))).toEqual(["PERSON:Leila Lopez\n\nRegards", "EMAIL:leila@example.test"]);
+    expect(spans(mergeNerArm(api, rows, ner, 0.6))).toEqual(["EMAIL:leila@example.test"]);
+    expect(() => mergeNerArm(api, rows, [], 0.2)).toThrow(/no model predictions/);
+  });
+});

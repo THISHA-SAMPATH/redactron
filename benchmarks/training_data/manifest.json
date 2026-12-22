@@ -1,0 +1,105 @@
+{
+ "generator": "benchmarks/training_data/generate.mjs",
+ "version": "1.0.0",
+ "seed": 3101,
+ "splits": {
+  "train": {
+   "records": 6000,
+   "sha256": "2a4791d36b9045543742b361a8a2cf2c07aa711cfb60b6a246c04291ec270429",
+   "categories": {
+    "PERSON": 1200,
+    "ADDRESS": 1500,
+    "DATE_OF_BIRTH": 600,
+    "PASSWORD": 600,
+    "MULTI": 1000,
+    "NEGATIVE": 1100
+   },
+   "entities": {
+    "PERSON": 2306,
+    "ADDRESS": 2326,
+    "DATE_OF_BIRTH": 1085,
+    "PASSWORD": 951
+   },
+   "multiline_addresses": 358,
+   "templates": {
+    "distinct": 60,
+    "min_uses": 9,
+    "max_uses": 177
+   },
+   "address_structures": {
+    "IN_flat": 182,
+    "UK_comma": 214,
+    "UK_multiline": 188,
+    "IN_locality": 203,
+    "PARTIAL_street": 202,
+    "IE_comma": 194,
+    "US_apt": 181,
+    "US_comma": 197,
+    "SG_blk": 188,
+    "US_multiline": 170,
+    "AU_unit": 214,
+    "DE_comma": 193
+   }
+  },
+  "dev": {
+   "records": 1200,
+   "sha256": "d175494b4cf1922010f3e0b750f3c9ca4270e68adca33db31010bfb127a9579f",
+   "categories": {
+    "PERSON": 200,
+    "ADDRESS": 250,
+    "DATE_OF_BIRTH": 100,
+    "PASSWORD": 100,
+    "MULTI": 250,
+    "NEGATIVE": 300
+   },
+   "entities": {
+    "PERSON": 450,
+    "ADDRESS": 423,
+    "DATE_OF_BIRTH": 265,
+    "PASSWORD": 177
+   },
+   "multiline_addresses": 109,
+   "templates": {
+    "distinct": 23,
+    "min_uses": 3,
+    "max_uses": 98
+   },
+   "address_structures": {
+    "US_pobox": 105,
+    "CA_comma": 108,
+    "IN_multiline": 109,
+    "PARTIAL_street_city": 101
+   }
+  },
+  "gval": {
+   "records": 1200,
+   "sha256": "3422e2397a076a111654dc9735c9adf799f8ac17ccd343f11128449cc76746eb",
+   "categories": {
+    "PERSON": 200,
+    "ADDRESS": 250,
+    "DATE_OF_BIRTH": 100,
+    "PASSWORD": 100,
+    "MULTI": 250,
+    "NEGATIVE": 300
+   },
+   "entities": {
+    "PERSON": 450,
+    "ADDRESS": 425,
+    "DATE_OF_BIRTH": 262,
+    "PASSWORD": 188
+   },
+   "multiline_addresses": 222,
+   "templates": {
+    "distinct": 23,
+    "min_uses": 3,
+    "max_uses": 96
+   },
+   "address_structures": {
+    "AU_multiline": 129,
+    "IE_multiline": 93,
+    "US_suite_nocomma": 96,
+    "UK_flat_house": 107
+   }
+  }
+ }
+}

@@ -84,7 +84,7 @@ v2 uses `example.com/.org/.net` and runs spaCy.
 - Latency differs between runs on the same machine by about 2×. Treat it as indicative.
 
 How to read this:
-- **Overall recall stays at 68%.** PERSON, ADDRESS, DATE_OF_BIRTH and PASSWORD have no rule support: 130 of the 408 test entities, all missed. Presidio finds PERSON, at 64.7% precision.
+- **Overall recall was 68% at the end of Phase 2.** PERSON, ADDRESS, DATE_OF_BIRTH and PASSWORD had no rule support: 130 of the 408 test entities, all missed. Phase 3 step 0 added keyword-context DATE_OF_BIRTH and PASSWORD rules, which raise recall to 83.3% (see below); PERSON and ADDRESS (68 entities) are still missed. Presidio finds PERSON, at 64.7% precision.
 - **The rules beat Presidio on structured identifiers mainly on precision.** Presidio flags IN_PAN-shaped strings and dates widely.
 - **These figures overstate real-world performance.** Value formats come from the same generators in every split. Isolation covers contexts and pools, not number formats. Rules were tuned on train/dev of this generator, so 100% PHONE on test is a ceiling, not an estimate. A hand-written set of 15 international phone formats the generator never produces exposed a regression in an intermediate version (`+33 1 …`, `+61 2 …`), which was fixed. That set is now a regression test, not an unbiased estimate.
 - **Remaining false positives on hard negatives (current rules):**
@@ -94,3 +94,39 @@ How to read this:
   - a 13-digit timestamp that happened to pass Luhn (1/10)
 
   Bare 10-digit reference numbers without a keyword (e.g. "PO 4500123456") are still indistinguishable from phone numbers.
+
+## Phase 3 step 0: keyword-context DATE_OF_BIRTH and PASSWORD
+
+The acceptance criteria were fixed before measurement in `docs/research/PHASE3_PREREGISTRATION.md`. `npm run bench:redactron` now also runs `benchmarks/ablation/phase3/0_phase2_final.js` (the committed Phase 2 rules, sha `d67ccee2ab51`) in both profiles.
+
+| Test split | Exact P | Exact R | Exact F1 | Hard-negative FPR | DOB P/R | PASSWORD P/R |
+|---|---|---|---|---|---|---|
+| Phase 2 final, page | 95.5 | 68.1 | 79.5 | 16.4% (23/140) | — | — |
+| Step 0, page | 96.3 | 83.3 | 89.4 | 16.4% (23/140) | 100 / 100 | 100 / 100 |
+| Step 0, goal profile | 96.0 | 83.3 | 89.2 | 17.1% (24/140) | 100 / 100 | 100 / 100 |
+
+- Predictions for every other category are identical on all 2,500 records.
+- The perfect DOB/PASSWORD scores mean the rules match the generator's keyword-led phrasings, nothing more. See the result log in the pre-registration for what is not covered.
+- A hand-written probe (`benchmarks/data/phase3_probe.json`): 12/12 positives found, 0/16 UI-copy negatives flagged. It was written by the same author as the rules, so it is weak evidence.
+- The Phase 2 "current" prediction files are now named `p3_0_phase2_final*`; they are byte-for-byte the same rules (sha `d67ccee2ab51`).
+
+## Phase 3 step 1: GLiNER feasibility spike (not integrated)
+
+Full gate table: the step 1 result log in `docs/research/PHASE3_PREREGISTRATION.md`. Test-split numbers: `benchmarks/results/phase3_step1/STEP1_TEST.md`.
+
+| Test split | PERSON exact F1 | ADDRESS overlap F1 | ADDRESS exact F1 | Micro exact F1 | Hard-negative FPR | ORT-Web WASM p95 |
+|---|---|---|---|---|---|---|
+| Rules only (step 0) | 0 | 0 | 0 | 89.4 | 23/140 | — |
+| Rules + `gliner_multi_pii-v1` INT8 (t=0.20) | 90.1 | 88.9 | 3.2 | 90.0 | 26/140 | ≈ 365 ms |
+| Rules + `gliner-pii-small-v1.0` INT8 (t=0.80) | 70.2 | 92.3 | 49.2 | 92.3 | 27/140 | ≈ 145 ms |
+
+Reproduce. Weights live outside the repository, e.g. under `D:/redactron-ml`. Python needs `gliner` 0.2.30, `onnxruntime`, and torch < 2.11 (torch 2.16 removed `torch.jit.script`, which transformers' DeBERTa still uses).
+
+```
+python -I benchmarks/gliner/run_gliner.py --model-dir <onnx dir> --onnx-file model_quantized.onnx --name multi_pii_v1_int8 \
+    --labels "person=PERSON,address=ADDRESS" --threshold 0.05 --splits test --out-dir benchmarks/results/phase3_step1 --dump-inputs <inputs.json>
+node benchmarks/gliner/gate_report.mjs
+node benchmarks/gliner/ortweb_latency.mjs --ort <dir with onnxruntime-web 1.22.0> --model <model.onnx> --inputs <inputs.json>
+```
+
+Thresholds, label prompts and the line-break cut were chosen on dev only.

@@ -63,13 +63,49 @@ async function cmdRedactron(fileArg = arg("redaction"), label = arg("label", "cu
   console.log(`wrote predictions_redactron_${label}.json (${records.length} records, redaction.js sha256 ${codeHash.slice(0, 12)})`);
 }
 
-// Phase 2 ablation: frozen copies of redaction.js before each rule change (benchmarks/ablation/phase2) + the current file.
+// Ablation: frozen copies of redaction.js before each rule change (benchmarks/ablation/phase2, phase3)
+// + the current file. phase3/0_phase2_final.js is the committed Phase 2 result (commit a851c64).
 async function cmdAblation() {
-  const dir = path.join(ROOT, "benchmarks/ablation/phase2");
-  for (const f of (await readdir(dir)).filter(f => f.endsWith(".js")).sort()) await cmdRedactron(path.join(dir, f), `p2_${f.replace(/\.js$/, "")}`);
-  await cmdRedactron(undefined, "p2_4_current_page", undefined);
+  for (const phase of ["phase2", "phase3"]) {
+    const dir = path.join(ROOT, "benchmarks/ablation", phase);
+    for (const f of (await readdir(dir)).filter(f => f.endsWith(".js")).sort()) await cmdRedactron(path.join(dir, f), `${phase.replace("phase", "p")}_${f.replace(/\.js$/, "")}`);
+  }
+  await cmdRedactron(path.join(ROOT, "benchmarks/ablation/phase3/0_phase2_final.js"), "p3_0_phase2_final_goal_profile", "goal");
+  await cmdRedactron(undefined, "p3_1_dob_password_page", undefined);
   // The goal profile is what user goals and every worker-side sink use; measured separately.
-  await cmdRedactron(undefined, "p2_4_current_goal_profile", "goal");
+  await cmdRedactron(undefined, "p3_1_dob_password_goal_profile", "goal");
+}
+
+// Rules + model: the shipped redactText() with a GLiNER prediction file's spans (score >= threshold)
+// passed as nerSpans, so overlaps are resolved by the extension's own mergeSpans (rules win).
+// Latency is the rules step only; model latency is in the model's own prediction file.
+// trimLines: cut each model span at its first line break (and trailing whitespace); chosen on dev only.
+export function mergeNerArm(api, rows, nerRecords, threshold, { profile, trimLines = false } = {}) {
+  const byId = new Map(nerRecords.map(r => [r.case_id, r]));
+  const options = profile ? { profile } : {};
+  return rows.map(row => {
+    const ner = byId.get(row.case_id);
+    if (!ner || ner.skipped) throw new Error(`no model predictions for ${row.case_id}`);
+    const spans = ner.predictions.filter(p => p.score >= threshold).map(p => {
+      let end = p.end;
+      if (trimLines) { const nl = row.text.slice(p.start, p.end).search(/[\r\n]/); if (nl >= 0) end = p.start + nl; while (end > p.start && /\s/.test(row.text[end - 1])) end--; }
+      return { start: p.start, end, type: p.label, score: p.score };
+    }).filter(span => span.end > span.start);
+    const t0 = performance.now(); const result = api.redactText(row.text, {}, spans, options); const ms = performance.now() - t0;
+    return { case_id: row.case_id, latency_ms: ms, unverified: !result.verified, predictions: result.hits.map(h => ({ start: h.start, end: h.end, label: h.type, source: h.source })) };
+  });
+}
+
+async function cmdNerMerge() {
+  const nerFile = arg("ner"), threshold = Number(arg("threshold")), label = arg("label"), trimLines = process.argv.includes("--trim-lines");
+  if (!nerFile || !(threshold > 0) || !label) { console.error("usage: cli.mjs ner-merge --ner predictions_gliner_X.json --threshold 0.5 --label name"); process.exit(2); }
+  const rows = await loadCorpus(), ner = JSON.parse(await readFile(path.resolve(nerFile), "utf8"));
+  const { api, sha256: codeHash, file } = await loadRedactron();
+  const corpusHash = createHash("sha256").update(await readFile(CORPUS)).digest("hex");
+  if (ner.corpus_sha256 !== corpusHash) throw new Error("model predictions were made on a different corpus");
+  const payload = { arm: `redactron_rules_ner_${label}`, family: "redactron_rules_ner", config: { detector: `src/redaction.js redactText() with ${ner.arm} spans score >= ${threshold}${trimLines ? ", cut at first line break" : ""} as nerSpans`, file, sha256: codeHash, model_config: ner.config.detector }, corpus_sha256: corpusHash, environment: { runtime: `node ${process.version}` }, records: mergeNerArm(api, rows, ner.records, threshold, { trimLines }) };
+  await writeFile(path.join(OUT, `predictions_redactron_rules_ner_${label}.json`), JSON.stringify(payload) + "\n");
+  console.log(`wrote predictions_redactron_rules_ner_${label}.json`);
 }
 
 export async function buildReport(rows, armPayloads, labelMap) {
@@ -95,7 +131,7 @@ async function cmdReport() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const cmd = process.argv[2];
-  const run = { corpus: cmdCorpus, redactron: () => cmdRedactron(), ablation: cmdAblation, report: cmdReport }[cmd];
+  const run = { corpus: cmdCorpus, redactron: () => cmdRedactron(), ablation: cmdAblation, "ner-merge": cmdNerMerge, report: cmdReport }[cmd];
   if (!run) { console.error("usage: cli.mjs corpus | redactron [--redaction file] [--label name] | ablation | report"); process.exit(2); }
   await run();
 }

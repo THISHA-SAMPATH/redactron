@@ -1,0 +1,11 @@
+{
+ "runtime": "onnxruntime-web 1.22.0 wasm, numThreads 1, simd",
+ "node": "v24.12.0",
+ "model": "model_quantized.onnx",
+ "model_bytes": 349099560,
+ "session_load_ms": 2440,
+ "runs": 500,
+ "p50_ms": 214.7,
+ "p95_ms": 365.3,
+ "max_ms": 1067.9
+}

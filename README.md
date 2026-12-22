@@ -104,7 +104,7 @@ The v2 benchmark measures the shipped `src/redaction.js` (rules only), with Pres
 npm run bench:corpus && npm run bench:redactron && npm run bench:report
 ```
 
-Current test-split result for the rules: 95.5% exact precision and 68.1% recall. The rules cannot detect names, street addresses, dates of birth or free-form passwords, and the figures come from synthetic data, so they overstate real-world accuracy. The v1 Python harness (`benchmarks/run_benchmark.py`) re-implemented the rules and is superseded.
+Current test-split result for the rules: 96.3% exact precision and 83.3% recall. The rules cannot detect names or street addresses, and find dates of birth and passwords only after a keyword such as "DOB" or "password:", and the figures come from synthetic data, so they overstate real-world accuracy. The v1 Python harness (`benchmarks/run_benchmark.py`) re-implemented the rules and is superseded.
 
 For synthetic training data and ONNX export, follow the exact offline setup and commands in [ai/README.md](ai/README.md). The extension stays in rules-only NER mode until a packaged ONNX artifact and tokenizer pass manifest verification.
 

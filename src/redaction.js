@@ -6,6 +6,7 @@
  * (scope = globalThis), so page snapshots and user goals use identical rules. */
 (function () {
   const scope = typeof window !== "undefined" ? window : globalThis;
+  const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
   const PATTERNS = [
     { type: "PRIVATE_KEY", regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g },
     { type: "BEARER_TOKEN", regex: /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi },
@@ -33,6 +34,12 @@
     // Digit-by-digit spelling ("9 8 4 5 0 1 2 3 4 5", "9-8-4-...", optional +country code): every
     // group one digit, one separator kind throughout, 10–15 digits, same reference-number context check.
     { type: "PHONE", regex: /(?<![\w.\/:+-])(?:\+\d{1,3}[ -])?\d(?:[ -]\d){9,14}(?![\w\/:]|[.-]\d|[ -]\d)/g, validate: spacedPhoneCheck },
+    // Keyword-context rules: only the value after an explicit keyword is redacted; bare dates and
+    // words are left alone. DOB must be a real calendar date with a year from 1900 to this year.
+    { type: "DATE_OF_BIRTH", regex: new RegExp(`(?<=\\b(?:dob|d\\.o\\.b\\.?|date of birth|birth[ -]?date|birthday|born)\\W{0,3}(?:(?:is|was|on|of)\\W{1,3}){0,2})(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH}\\.?,?\\s+\\d{4}|${MONTH}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4})\\b`, "gi"), validate: dobCheck },
+    // PASSWORD: value after password/passwd/pwd/passphrase/passcode with ":", "=", "is", "was" or a
+    // space; 6–64 characters, at least one non-letter, no trailing sentence punctuation.
+    { type: "PASSWORD", regex: /(?<=\b(?:pass(?:word|wd|phrase|code)|pwd)(?:\s*[:=]\s*|\s+(?:(?:is|was)\s+)?))[^\s"'<>()[\]{}]{5,63}[^\s"'<>()[\]{}.,;:]/gi, validate: passwordCheck },
     { type: "NUMERIC_ID", regex: /\b\d{16,19}\b/g },
     { type: "UUID", regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
   ];
@@ -64,6 +71,15 @@
     if(PAN_KEYWORD.test(text.slice(Math.max(0,index-32),index)))return true;
     return profile==="goal"&&/^[a-z]{3}[abcfghjlpt]/i.test(raw);
   }
+  const MONTH_INDEX={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  function dobCheck(raw) {
+    const validDay=(y,m,d)=>y>=1900&&y<=new Date().getFullYear()&&m>=1&&m<=12&&d>=1&&d<=new Date(Date.UTC(y,m,0)).getUTCDate();
+    let m=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(m)return validDay(+m[1],+m[2],+m[3]);
+    m=raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);if(m)return validDay(+m[3],+m[2],+m[1])||validDay(+m[3],+m[1],+m[2]);
+    const year=+raw.match(/\d{4}$/)[0],month=MONTH_INDEX[raw.match(/[a-z]{3}/i)[0].toLowerCase()],day=+raw.match(/\d{1,2}(?=\D)/)[0];
+    return validDay(year,month,day);
+  }
+  function passwordCheck(raw) { return /[^A-Za-z]/.test(raw); }
   function luhnCheck(raw) { const digits=raw.replace(/\D/g, "");if(digits.length<13||digits.length>19)return false;let sum=0,alt=false;for(let i=digits.length-1;i>=0;i--){let n=+digits[i];if(alt){n*=2;if(n>9)n-=9;}sum+=n;alt=!alt;}return sum%10===0; }
 
   // options.profile: "page" (default) or "goal". options.literals: [{value,type}] exact values to

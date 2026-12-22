@@ -5,10 +5,25 @@
     "redactron_rules": {
       "map": {
         "EMAIL": "EMAIL", "PHONE": "PHONE", "CREDIT_CARD": "CREDIT_CARD", "AADHAAR": "IN_AADHAAR", "PAN": "IN_PAN", "IBAN": "IBAN", "SSN": "US_SSN", "IPV4": "IP_ADDRESS",
-        "PRIVATE_KEY": "SECRET", "BEARER_TOKEN": "SECRET", "JWT": "SECRET", "AWS_ARN": "SECRET", "AWS_ACCESS_KEY": "SECRET", "GITHUB_TOKEN": "SECRET", "VENDOR_SECRET_KEY": "SECRET", "GOOGLE_API_KEY": "SECRET"
+        "PRIVATE_KEY": "SECRET", "BEARER_TOKEN": "SECRET", "JWT": "SECRET", "AWS_ARN": "SECRET", "AWS_ACCESS_KEY": "SECRET", "GITHUB_TOKEN": "SECRET", "VENDOR_SECRET_KEY": "SECRET", "GOOGLE_API_KEY": "SECRET",
+        "DATE_OF_BIRTH": "DATE_OF_BIRTH", "PASSWORD": "PASSWORD"
       },
-      "unsupported": ["PERSON", "ADDRESS", "DATE_OF_BIRTH", "PASSWORD"],
+      "unsupported": ["PERSON", "ADDRESS"],
       "unmapped_note": "AZURE_ID, UUID and NUMERIC_ID have no gold category; they are excluded from P/R/F1 but count toward hard-negative record FPR."
+    },
+    "gliner": {
+      "map": { "PERSON": "PERSON", "ADDRESS": "ADDRESS" },
+      "unsupported": ["EMAIL", "PHONE", "CREDIT_CARD", "IN_AADHAAR", "IN_PAN", "IBAN", "US_SSN", "IP_ADDRESS", "SECRET", "DATE_OF_BIRTH", "PASSWORD"],
+      "unmapped_note": "Model-only arm (Phase 3 step 1 spike): only PERSON and ADDRESS are requested from the model."
+    },
+    "redactron_rules_ner": {
+      "map": {
+        "EMAIL": "EMAIL", "PHONE": "PHONE", "CREDIT_CARD": "CREDIT_CARD", "AADHAAR": "IN_AADHAAR", "PAN": "IN_PAN", "IBAN": "IBAN", "SSN": "US_SSN", "IPV4": "IP_ADDRESS",
+        "PRIVATE_KEY": "SECRET", "BEARER_TOKEN": "SECRET", "JWT": "SECRET", "AWS_ARN": "SECRET", "AWS_ACCESS_KEY": "SECRET", "GITHUB_TOKEN": "SECRET", "VENDOR_SECRET_KEY": "SECRET", "GOOGLE_API_KEY": "SECRET",
+        "DATE_OF_BIRTH": "DATE_OF_BIRTH", "PASSWORD": "PASSWORD", "PERSON": "PERSON", "ADDRESS": "ADDRESS"
+      },
+      "unsupported": [],
+      "unmapped_note": "Rules + GLiNER PERSON/ADDRESS spans merged by the shipped mergeSpans (rules win overlaps)."
     },
     "presidio": {
       "map": {

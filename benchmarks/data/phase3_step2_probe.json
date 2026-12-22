@@ -1,0 +1,36 @@
+{
+  "description": "Hand-written Phase 3 step 2 PERSON/ADDRESS probe, written 2026-12-22 before any step 2 model was trained. Phrasings, names, streets and places are outside both the evaluation corpus and the training generator pools (checked by tests/trainingData.test.js). Same author as both generators: weak, not independent, evidence. 'value' is the exact gold span.",
+  "written": "2026-12-22",
+  "positives": [
+    { "label": "PERSON", "text": "Quick one: did Henrietta Okoro ever send the signed lease?", "value": "Henrietta Okoro" },
+    { "label": "PERSON", "text": "Signed,\nAugustin Lemaire\nHead of Facilities", "value": "Augustin Lemaire" },
+    { "label": "PERSON", "text": "Per Ms. Ingeborg Haugen, the audit closes Monday.", "value": "Ingeborg Haugen" },
+    { "label": "PERSON", "text": "reviewer: rosalind mbeki (lowercase in the export)", "value": "rosalind mbeki" },
+    { "label": "PERSON", "text": "The baby, Theodora Vance-Whitlock, arrived early.", "value": "Theodora Vance-Whitlock" },
+    { "label": "PERSON", "text": "Thanks again, Bartholomew!", "value": "Bartholomew" },
+    { "label": "PERSON", "text": "From: Soren Albrektsen <billing@example.test>", "value": "Soren Albrektsen" },
+    { "label": "ADDRESS", "text": "Please courier it to 17 Kittiwake Mews, Whitby YO21 3PL by noon.", "value": "17 Kittiwake Mews, Whitby YO21 3PL" },
+    { "label": "ADDRESS", "text": "Ship to:\n2208 Bellflower Ave\nSandusky, OH 44870\nThanks", "value": "2208 Bellflower Ave\nSandusky, OH 44870" },
+    { "label": "ADDRESS", "text": "Our office moved to Plot 9, Hiranandani Estate, Thane West, Thane 400607 last week.", "value": "Plot 9, Hiranandani Estate, Thane West, Thane 400607" },
+    { "label": "ADDRESS", "text": "Unit 5, 88 Corella Crescent, Townsville QLD 4810 is the billing site.", "value": "Unit 5, 88 Corella Crescent, Townsville QLD 4810" },
+    { "label": "ADDRESS", "text": "address on the claim form = 41 rue des Tanneurs, 67000 Strasbourg", "value": "41 rue des Tanneurs, 67000 Strasbourg" },
+    { "label": "ADDRESS", "text": "I'm at 6 Puffin Wynd, come round the back.", "value": "6 Puffin Wynd" },
+    { "label": "ADDRESS", "text": "Return to sender: P.O. Box 4471, Kingston, ON K7L 4X2", "value": "P.O. Box 4471, Kingston, ON K7L 4X2" }
+  ],
+  "negatives": [
+    "Lincoln Electric shares rose 4% today.",
+    "Victoria Station is closed for engineering works.",
+    "We sail from Portsmouth to Bilbao in May.",
+    "Grace period ends after 30 days.",
+    "The Smith chart is useful for impedance matching.",
+    "Kittiwake numbers are down along the coast this year.",
+    "Room 4471 is reserved for the board.",
+    "Abbey Road Studios hosted the session.",
+    "Order 2208-OH-44870 was refunded.",
+    "Penny saved is a penny earned.",
+    "Use the Jordan curve theorem here.",
+    "Downing Street issued a statement this morning.",
+    "Marks and grades are released on Friday.",
+    "Build 17.4.2 ships with the Bellflower theme."
+  ]
+}

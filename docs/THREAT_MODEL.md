@@ -100,7 +100,7 @@ Not verified natively:
 
 - `inspectConsequence` cannot see `addEventListener` handlers, so most SPA buttons are rated LOW and need no acknowledgement. The approval is still required, but the risk label can understate impact.
 - Ranking can be steered by 1×1 px or `aria-label`-only decoys; the side panel now shows what will be clicked, but the label itself is page-controlled.
-- Detection gaps (measured in Phase 2, `benchmarks/README.md`): no rule detection of names, street addresses, dates of birth or free-form passwords in page text or goals. Remaining false positives: IPv4-shaped version strings, UUIDs as `AZURE_ID`, "Bearer <word>" collisions, and bare 10-digit reference numbers as PHONE.
+- Detection gaps (measured in Phase 2, `benchmarks/README.md`): no rule detection of names or street addresses in page text or goals. Dates of birth and passwords are detected only after an explicit keyword ("DOB", "born on", "password:", "pwd", …); a password with no non-letter character, or a birth date or password with no keyword, is missed. Remaining false positives: IPv4-shaped version strings, UUIDs as `AZURE_ID`, "Bearer <word>" collisions, and bare 10-digit reference numbers as PHONE.
 - Phase 2 trade-offs, resolved before commit:
   - **IBAN** is case-insensitive again everywhere, still gated by the ISO 13616 length and mod-97 checksum.
   - **PAN** matches upper case, or any case after a "PAN" keyword. User goals and all worker-side sinks additionally accept any case with a valid holder-type 4th character (the `goal` profile). The cost: lower-case booking codes with such a character are tokenised in goals (6 of 2,500 corpus negatives).

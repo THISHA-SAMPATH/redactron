@@ -120,3 +120,35 @@ describe("goal and page enforcement stay consistent", () => {
     expect(seenVault.literals()).toEqual([]);
   });
 });
+
+describe("Phase 3 step 0: keyword-context DATE_OF_BIRTH and PASSWORD", async () => {
+  const probe = JSON.parse(await source("benchmarks/data/phase3_probe.json"));
+
+  it.each(["page", "goal"])("finds every hand-written probe value exactly in the %s profile", profile => {
+    for (const { label, text, value } of probe.positives) expect(spans(text, profile), text).toContain(`${label}:${value}`);
+  });
+
+  it.each(["page", "goal"])("flags no DATE_OF_BIRTH/PASSWORD in the probe negatives in the %s profile", profile => {
+    for (const text of probe.negatives) expect(spans(text, profile).filter(s => /^(DATE_OF_BIRTH|PASSWORD):/.test(s)), text).toEqual([]);
+  });
+
+  it("rejects impossible dates, bare dates and future birth years", () => {
+    for (const text of ["DOB: 31/02/1990", "DOB 1990-13-01", "born on 1899-12-31", `born on ${new Date().getFullYear() + 1}-01-01`, "meeting on 1990-01-01", "invoice dated 12/04/1965"]) {
+      expect(spans(text, "page").filter(s => s.startsWith("DATE_OF_BIRTH:")), text).toEqual([]);
+    }
+    expect(spans("DOB: 29/02/2000", "page")).toEqual(["DATE_OF_BIRTH:29/02/2000"]);
+  });
+
+  it("tokenises goal DOB/password values and types them for protected literals", () => {
+    const goal = "sign up with password: S3cure!pass and DOB 03/07/1988";
+    const redacted = goalRedact(goal);
+    expect(redacted).toBe("sign up with password: [GOAL_PASSWORD_1] and DOB [GOAL_DATE_OF_BIRTH_1]");
+    const tokens = collectSensitiveTokens(goal);
+    expect(goalLiteralsFor("[GOAL_PASSWORD_1] [GOAL_DATE_OF_BIRTH_1]", tokens)).toEqual([{ value: "S3cure!pass", type: "PASSWORD" }, { value: "03/07/1988", type: "DATE_OF_BIRTH" }]);
+  });
+
+  it("verification still passes on redacted output (no keyword-led residue)", () => {
+    const result = api.redactText("password: hunter2!! and DOB: 1990-01-01", {}, []);
+    expect(result).toMatchObject({ redacted: "password: [PASSWORD_1] and DOB: [DATE_OF_BIRTH_1]", verified: true });
+  });
+});

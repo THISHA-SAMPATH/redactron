@@ -1,0 +1,1162 @@
+{
+ "rules_sha256": "71b315696a7b0b2ab218ae2b33a3e800eec55d30af9e539292eaa524261f298a",
+ "configs": [
+  {
+   "name": "multi_pii_v1_int8",
+   "file": "predictions_gliner_multi_pii_v1_int8.json",
+   "threshold": 0.2,
+   "trimLines": true
+  },
+  {
+   "name": "pii_small_v1_int8",
+   "file": "predictions_gliner_pii_small_v1_int8.json",
+   "threshold": 0.8,
+   "trimLines": true
+  }
+ ],
+ "arms": {
+  "rules_only": {
+   "records": 500,
+   "micro": {
+    "exact": {
+     "tp": 340,
+     "fp": 13,
+     "fn": 68,
+     "precision": 0.9631728045325779,
+     "recall": 0.8333333333333334,
+     "f1": 0.8935611038107754,
+     "fnr": 0.16666666666666666
+    },
+    "overlap": {
+     "tp": 340,
+     "fp": 13,
+     "fn": 68,
+     "precision": 0.9631728045325779,
+     "recall": 0.8333333333333334,
+     "f1": 0.8935611038107754,
+     "fnr": 0.16666666666666666
+    }
+   },
+   "categories": {
+    "EMAIL": {
+     "exact": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "PHONE": {
+     "exact": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "CREDIT_CARD": {
+     "exact": {
+      "tp": 31,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.96875,
+      "recall": 1,
+      "f1": 0.9841269841269841,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 31,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.96875,
+      "recall": 1,
+      "f1": 0.9841269841269841,
+      "fnr": 0
+     }
+    },
+    "IN_AADHAAR": {
+     "exact": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "IN_PAN": {
+     "exact": {
+      "tp": 27,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 27,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "IBAN": {
+     "exact": {
+      "tp": 36,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 36,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "US_SSN": {
+     "exact": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "IP_ADDRESS": {
+     "exact": {
+      "tp": 28,
+      "fp": 10,
+      "fn": 0,
+      "precision": 0.7368421052631579,
+      "recall": 1,
+      "f1": 0.8484848484848484,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 10,
+      "fn": 0,
+      "precision": 0.7368421052631579,
+      "recall": 1,
+      "f1": 0.8484848484848484,
+      "fnr": 0
+     }
+    },
+    "SECRET": {
+     "exact": {
+      "tp": 28,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.9333333333333333,
+      "recall": 1,
+      "f1": 0.9655172413793104,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.9333333333333333,
+      "recall": 1,
+      "f1": 0.9655172413793104,
+      "fnr": 0
+     }
+    },
+    "PERSON": {
+     "exact": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 35,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "fnr": 1
+     },
+     "overlap": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 35,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "fnr": 1
+     }
+    },
+    "ADDRESS": {
+     "exact": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 33,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "fnr": 1
+     },
+     "overlap": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 33,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "fnr": 1
+     }
+    },
+    "DATE_OF_BIRTH": {
+     "exact": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "PASSWORD": {
+     "exact": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    }
+   },
+   "hard_negatives": {
+    "records": 140,
+    "flagged": 23,
+    "record_fpr": 0.16428571428571428,
+    "by_category": {
+     "BOOKING_REF": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "REQUEST_UUID": {
+      "records": 10,
+      "flagged": 10,
+      "labels": {
+       "AZURE_ID": 10
+      }
+     },
+     "TRACKING_NUMBER": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "ORDER_NUMBER": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "MONEY": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "CALENDAR_DATE": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "WORD_COLLISIONS": {
+      "records": 10,
+      "flagged": 2,
+      "labels": {
+       "BEARER_TOKEN": 2
+      }
+     },
+     "GIT_SHA": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "ISBN": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "UNIX_TIMESTAMP": {
+      "records": 10,
+      "flagged": 1,
+      "labels": {
+       "CREDIT_CARD": 1
+      }
+     },
+     "COORDINATES_MEASURES": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "VERSION_STRING": {
+      "records": 10,
+      "flagged": 10,
+      "labels": {
+       "IPV4": 10
+      }
+     },
+     "PART_NUMBER": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "CLEAN_PROSE": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     }
+    }
+   },
+   "unmapped_predictions": {
+    "AZURE_ID": 10
+   },
+   "unverified_records": 0
+  },
+  "rules+multi_pii_v1_int8": {
+   "records": 500,
+   "micro": {
+    "exact": {
+     "tp": 372,
+     "fp": 47,
+     "fn": 36,
+     "precision": 0.8878281622911695,
+     "recall": 0.9117647058823529,
+     "f1": 0.8996372430471584,
+     "fnr": 0.08823529411764706
+    },
+    "overlap": {
+     "tp": 400,
+     "fp": 19,
+     "fn": 8,
+     "precision": 0.954653937947494,
+     "recall": 0.9803921568627451,
+     "f1": 0.9673518742442563,
+     "fnr": 0.0196078431372549
+    }
+   },
+   "categories": {
+    "EMAIL": {
+     "exact": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "PHONE": {
+     "exact": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "CREDIT_CARD": {
+     "exact": {
+      "tp": 31,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.96875,
+      "recall": 1,
+      "f1": 0.9841269841269841,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 31,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.96875,
+      "recall": 1,
+      "f1": 0.9841269841269841,
+      "fnr": 0
+     }
+    },
+    "IN_AADHAAR": {
+     "exact": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "IN_PAN": {
+     "exact": {
+      "tp": 26,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.9629629629629629,
+      "recall": 0.9629629629629629,
+      "f1": 0.9629629629629629,
+      "fnr": 0.037037037037037035
+     },
+     "overlap": {
+      "tp": 27,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "IBAN": {
+     "exact": {
+      "tp": 36,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 36,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "US_SSN": {
+     "exact": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "IP_ADDRESS": {
+     "exact": {
+      "tp": 28,
+      "fp": 10,
+      "fn": 0,
+      "precision": 0.7368421052631579,
+      "recall": 1,
+      "f1": 0.8484848484848484,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 10,
+      "fn": 0,
+      "precision": 0.7368421052631579,
+      "recall": 1,
+      "f1": 0.8484848484848484,
+      "fnr": 0
+     }
+    },
+    "SECRET": {
+     "exact": {
+      "tp": 28,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.9333333333333333,
+      "recall": 1,
+      "f1": 0.9655172413793104,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.9333333333333333,
+      "recall": 1,
+      "f1": 0.9655172413793104,
+      "fnr": 0
+     }
+    },
+    "PERSON": {
+     "exact": {
+      "tp": 32,
+      "fp": 4,
+      "fn": 3,
+      "precision": 0.8888888888888888,
+      "recall": 0.9142857142857143,
+      "f1": 0.9014084507042254,
+      "fnr": 0.08571428571428572
+     },
+     "overlap": {
+      "tp": 32,
+      "fp": 4,
+      "fn": 3,
+      "precision": 0.8888888888888888,
+      "recall": 0.9142857142857143,
+      "f1": 0.9014084507042254,
+      "fnr": 0.08571428571428572
+     }
+    },
+    "ADDRESS": {
+     "exact": {
+      "tp": 1,
+      "fp": 29,
+      "fn": 32,
+      "precision": 0.03333333333333333,
+      "recall": 0.030303030303030304,
+      "f1": 0.03174603174603175,
+      "fnr": 0.9696969696969697
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 2,
+      "fn": 5,
+      "precision": 0.9333333333333333,
+      "recall": 0.8484848484848485,
+      "f1": 0.888888888888889,
+      "fnr": 0.15151515151515152
+     }
+    },
+    "DATE_OF_BIRTH": {
+     "exact": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "PASSWORD": {
+     "exact": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    }
+   },
+   "hard_negatives": {
+    "records": 140,
+    "flagged": 26,
+    "record_fpr": 0.18571428571428572,
+    "by_category": {
+     "BOOKING_REF": {
+      "records": 10,
+      "flagged": 2,
+      "labels": {
+       "ADDRESS": 1,
+       "PERSON": 1
+      }
+     },
+     "REQUEST_UUID": {
+      "records": 10,
+      "flagged": 10,
+      "labels": {
+       "AZURE_ID": 10
+      }
+     },
+     "TRACKING_NUMBER": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "ORDER_NUMBER": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "MONEY": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "CALENDAR_DATE": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "WORD_COLLISIONS": {
+      "records": 10,
+      "flagged": 2,
+      "labels": {
+       "BEARER_TOKEN": 2
+      }
+     },
+     "GIT_SHA": {
+      "records": 10,
+      "flagged": 1,
+      "labels": {
+       "PERSON": 1
+      }
+     },
+     "ISBN": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "UNIX_TIMESTAMP": {
+      "records": 10,
+      "flagged": 1,
+      "labels": {
+       "CREDIT_CARD": 1
+      }
+     },
+     "COORDINATES_MEASURES": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "VERSION_STRING": {
+      "records": 10,
+      "flagged": 10,
+      "labels": {
+       "IPV4": 10
+      }
+     },
+     "PART_NUMBER": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "CLEAN_PROSE": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     }
+    }
+   },
+   "unmapped_predictions": {
+    "AZURE_ID": 10
+   },
+   "unverified_records": 0
+  },
+  "rules+pii_small_v1_int8": {
+   "records": 500,
+   "micro": {
+    "exact": {
+     "tp": 376,
+     "fp": 31,
+     "fn": 32,
+     "precision": 0.9238329238329238,
+     "recall": 0.9215686274509803,
+     "f1": 0.9226993865030675,
+     "fnr": 0.0784313725490196
+    },
+    "overlap": {
+     "tp": 390,
+     "fp": 17,
+     "fn": 18,
+     "precision": 0.9582309582309583,
+     "recall": 0.9558823529411765,
+     "f1": 0.9570552147239265,
+     "fnr": 0.04411764705882353
+    }
+   },
+   "categories": {
+    "EMAIL": {
+     "exact": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "PHONE": {
+     "exact": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "CREDIT_CARD": {
+     "exact": {
+      "tp": 31,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.96875,
+      "recall": 1,
+      "f1": 0.9841269841269841,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 31,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.96875,
+      "recall": 1,
+      "f1": 0.9841269841269841,
+      "fnr": 0
+     }
+    },
+    "IN_AADHAAR": {
+     "exact": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "IN_PAN": {
+     "exact": {
+      "tp": 27,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 27,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "IBAN": {
+     "exact": {
+      "tp": 36,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 36,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "US_SSN": {
+     "exact": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "IP_ADDRESS": {
+     "exact": {
+      "tp": 28,
+      "fp": 10,
+      "fn": 0,
+      "precision": 0.7368421052631579,
+      "recall": 1,
+      "f1": 0.8484848484848484,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 10,
+      "fn": 0,
+      "precision": 0.7368421052631579,
+      "recall": 1,
+      "f1": 0.8484848484848484,
+      "fnr": 0
+     }
+    },
+    "SECRET": {
+     "exact": {
+      "tp": 28,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.9333333333333333,
+      "recall": 1,
+      "f1": 0.9655172413793104,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.9333333333333333,
+      "recall": 1,
+      "f1": 0.9655172413793104,
+      "fnr": 0
+     }
+    },
+    "PERSON": {
+     "exact": {
+      "tp": 20,
+      "fp": 2,
+      "fn": 15,
+      "precision": 0.9090909090909091,
+      "recall": 0.5714285714285714,
+      "f1": 0.7017543859649122,
+      "fnr": 0.42857142857142855
+     },
+     "overlap": {
+      "tp": 20,
+      "fp": 2,
+      "fn": 15,
+      "precision": 0.9090909090909091,
+      "recall": 0.5714285714285714,
+      "f1": 0.7017543859649122,
+      "fnr": 0.42857142857142855
+     }
+    },
+    "ADDRESS": {
+     "exact": {
+      "tp": 16,
+      "fp": 16,
+      "fn": 17,
+      "precision": 0.5,
+      "recall": 0.48484848484848486,
+      "f1": 0.49230769230769234,
+      "fnr": 0.5151515151515151
+     },
+     "overlap": {
+      "tp": 30,
+      "fp": 2,
+      "fn": 3,
+      "precision": 0.9375,
+      "recall": 0.9090909090909091,
+      "f1": 0.923076923076923,
+      "fnr": 0.09090909090909091
+     }
+    },
+    "DATE_OF_BIRTH": {
+     "exact": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    },
+    "PASSWORD": {
+     "exact": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     },
+     "overlap": {
+      "tp": 34,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fnr": 0
+     }
+    }
+   },
+   "hard_negatives": {
+    "records": 140,
+    "flagged": 27,
+    "record_fpr": 0.19285714285714287,
+    "by_category": {
+     "BOOKING_REF": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "REQUEST_UUID": {
+      "records": 10,
+      "flagged": 10,
+      "labels": {
+       "AZURE_ID": 10
+      }
+     },
+     "TRACKING_NUMBER": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "ORDER_NUMBER": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "MONEY": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "CALENDAR_DATE": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "WORD_COLLISIONS": {
+      "records": 10,
+      "flagged": 2,
+      "labels": {
+       "BEARER_TOKEN": 2
+      }
+     },
+     "GIT_SHA": {
+      "records": 10,
+      "flagged": 2,
+      "labels": {
+       "PERSON": 2
+      }
+     },
+     "ISBN": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "UNIX_TIMESTAMP": {
+      "records": 10,
+      "flagged": 1,
+      "labels": {
+       "CREDIT_CARD": 1
+      }
+     },
+     "COORDINATES_MEASURES": {
+      "records": 10,
+      "flagged": 2,
+      "labels": {
+       "ADDRESS": 2
+      }
+     },
+     "VERSION_STRING": {
+      "records": 10,
+      "flagged": 10,
+      "labels": {
+       "IPV4": 10
+      }
+     },
+     "PART_NUMBER": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     },
+     "CLEAN_PROSE": {
+      "records": 10,
+      "flagged": 0,
+      "labels": {}
+     }
+    }
+   },
+   "unmapped_predictions": {
+    "AZURE_ID": 10
+   },
+   "unverified_records": 0
+  }
+ },
+ "modelLatency": {
+  "multi_pii_v1_int8": {
+   "runtime": "GLiNER predict_entities, labels {\"person\": \"PERSON\", \"address\": \"ADDRESS\"}, min threshold 0.05, onnxruntime CPU 1 thread, model_quantized.onnx",
+   "p50_ms": 101.8,
+   "p95_ms": 201.3
+  },
+  "pii_small_v1_int8": {
+   "runtime": "GLiNER predict_entities, labels {\"person\": \"PERSON\", \"address\": \"ADDRESS\"}, min threshold 0.05, onnxruntime CPU 1 thread, model_quint8.onnx",
+   "p50_ms": 36.1,
+   "p95_ms": 69.6
+  }
+ }
+}

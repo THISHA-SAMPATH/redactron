@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "seed": 3101,
+  "dob_years": [1938, 2010],
+  "counts": {
+    "train": { "PERSON": 1200, "ADDRESS": 1500, "DOB": 600, "PASSWORD": 600, "MULTI": 1000, "NEGATIVE": 1100 },
+    "dev": { "PERSON": 200, "ADDRESS": 250, "DOB": 100, "PASSWORD": 100, "MULTI": 250, "NEGATIVE": 300 },
+    "gval": { "PERSON": 200, "ADDRESS": 250, "DOB": 100, "PASSWORD": 100, "MULTI": 250, "NEGATIVE": 300 }
+  }
+}

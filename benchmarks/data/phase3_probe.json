@@ -1,0 +1,36 @@
+{
+  "description": "Hand-written Phase 3 probe, written before the step-0 rules were implemented. Phrasings and negatives that benchmarks/js/corpus.mjs does not generate. Values are synthetic. 'value' is the exact span that must be detected.",
+  "written": "2026-12-22",
+  "positives": [
+    { "label": "DATE_OF_BIRTH", "text": "Patient DOB 03/07/1988, allergies none.", "value": "03/07/1988" },
+    { "label": "DATE_OF_BIRTH", "text": "D.O.B.: 1979-11-02", "value": "1979-11-02" },
+    { "label": "DATE_OF_BIRTH", "text": "I was born 5 June 1992 in Kochi.", "value": "5 June 1992" },
+    { "label": "DATE_OF_BIRTH", "text": "Birth date - Aug 9, 2001", "value": "Aug 9, 2001" },
+    { "label": "DATE_OF_BIRTH", "text": "date of birth: 12.04.1965", "value": "12.04.1965" },
+    { "label": "DATE_OF_BIRTH", "text": "Her birthday is 21/12/1999 and she likes cake.", "value": "21/12/1999" },
+    { "label": "PASSWORD", "text": "login is admin and password = S3cure!pass", "value": "S3cure!pass" },
+    { "label": "PASSWORD", "text": "New passphrase: correct-horse-77", "value": "correct-horse-77" },
+    { "label": "PASSWORD", "text": "my passwd is qwerty#2024 please change it", "value": "qwerty#2024" },
+    { "label": "PASSWORD", "text": "Wi-Fi: HomeNet, PASSWORD: Mango_Tree_9", "value": "Mango_Tree_9" },
+    { "label": "PASSWORD", "text": "the passcode was Zx9!kLm2.", "value": "Zx9!kLm2" },
+    { "label": "PASSWORD", "text": "Use password hunter2 to log in", "value": "hunter2" }
+  ],
+  "negatives": [
+    "Forgot your password? Reset it here.",
+    "A password reset link was sent to your inbox.",
+    "Password must contain at least 8 characters.",
+    "Open your password manager 1Password to continue.",
+    "Change password",
+    "The password policy changed on 2026-01-15.",
+    "Set a strong password (min. 12 chars).",
+    "born-again startup raised funds on 2025-03-01",
+    "Birthday party on 14/02/2026 at 6pm",
+    "Date of birth field is required.",
+    "Released 12/04/2026; date of issue 01/01/2020",
+    "pin 12.9716, 77.5946 on the map",
+    "Enter PIN 4821 at the terminal",
+    "The DOB column was renamed in v2.3.1",
+    "Passwords are hashed with bcrypt(12).",
+    "password_hash = sha256(salt + value)"
+  ]
+}

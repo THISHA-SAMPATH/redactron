@@ -6,24 +6,28 @@ Headline split: **test** (500 records; frames, phrase templates and value pools 
 ## Arms
 
 - **presidio_en_core_web_lg** — detector: AnalyzerEngine d…; presidio_analyzer: 2.2.366; spacy: 3.8.21; model: en_core_web_lg 3.8.0; recognizers: CreditCardRecogn…. Runtime: python 3.12.4. Unsupported categories: SECRET, ADDRESS, PASSWORD.
-- **redactron_rules_p2_0_baseline** — detector: src/redaction.js…; file: benchmarks/ablation/phase2/0_baseline.js; sha256: f618ed27eabef8c4502aed003d572e56c25facc1677ff47a8658bc151a4c2eab. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS, DATE_OF_BIRTH, PASSWORD.
-- **redactron_rules_p2_1_iban** — detector: src/redaction.js…; file: benchmarks/ablation/phase2/1_iban.js; sha256: 4e46d77544976e4692462d9507dd607ffce75a263a1080511f23689365f5804a. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS, DATE_OF_BIRTH, PASSWORD.
-- **redactron_rules_p2_2_pan** — detector: src/redaction.js…; file: benchmarks/ablation/phase2/2_pan.js; sha256: 4496409b2b74ca9dbe465100f445610e519730c1801a4ef8eebcd5a7139a1975. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS, DATE_OF_BIRTH, PASSWORD.
-- **redactron_rules_p2_3_phone** — detector: src/redaction.js…; file: benchmarks/ablation/phase2/3_phone.js; sha256: 06e584a8f70271e7283c91a13b5aa07af7d0f177690ac55f6b04fd09a863e61d. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS, DATE_OF_BIRTH, PASSWORD.
-- **redactron_rules_p2_4_current_goal_profile** — detector: src/redaction.js redactText() rules only, no NER spans, profile goal; file: src/redaction.js; sha256: d67ccee2ab512b816cacf51557459f7ac46671f3bb522c69c4c4a9525de0e2c3. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS, DATE_OF_BIRTH, PASSWORD.
-- **redactron_rules_p2_4_current_page** — detector: src/redaction.js…; file: src/redaction.js; sha256: d67ccee2ab512b816cacf51557459f7ac46671f3bb522c69c4c4a9525de0e2c3. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS, DATE_OF_BIRTH, PASSWORD.
+- **redactron_rules_p2_0_baseline** — detector: src/redaction.js…; file: benchmarks/ablation/phase2/0_baseline.js; sha256: f618ed27eabef8c4502aed003d572e56c25facc1677ff47a8658bc151a4c2eab. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS.
+- **redactron_rules_p2_1_iban** — detector: src/redaction.js…; file: benchmarks/ablation/phase2/1_iban.js; sha256: 4e46d77544976e4692462d9507dd607ffce75a263a1080511f23689365f5804a. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS.
+- **redactron_rules_p2_2_pan** — detector: src/redaction.js…; file: benchmarks/ablation/phase2/2_pan.js; sha256: 4496409b2b74ca9dbe465100f445610e519730c1801a4ef8eebcd5a7139a1975. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS.
+- **redactron_rules_p2_3_phone** — detector: src/redaction.js…; file: benchmarks/ablation/phase2/3_phone.js; sha256: 06e584a8f70271e7283c91a13b5aa07af7d0f177690ac55f6b04fd09a863e61d. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS.
+- **redactron_rules_p3_0_phase2_final** — detector: src/redaction.js…; file: benchmarks/ablation/phase3/0_phase2_final.js; sha256: d67ccee2ab512b816cacf51557459f7ac46671f3bb522c69c4c4a9525de0e2c3. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS.
+- **redactron_rules_p3_0_phase2_final_goal_profile** — detector: src/redaction.js redactText() rules only, no NER spans, profile goal; file: benchmarks/ablation/phase3/0_phase2_final.js; sha256: d67ccee2ab512b816cacf51557459f7ac46671f3bb522c69c4c4a9525de0e2c3. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS.
+- **redactron_rules_p3_1_dob_password_goal_profile** — detector: src/redaction.js redactText() rules only, no NER spans, profile goal; file: src/redaction.js; sha256: 71b315696a7b0b2ab218ae2b33a3e800eec55d30af9e539292eaa524261f298a. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS.
+- **redactron_rules_p3_1_dob_password_page** — detector: src/redaction.js…; file: src/redaction.js; sha256: 71b315696a7b0b2ab218ae2b33a3e800eec55d30af9e539292eaa524261f298a. Runtime: node v24.12.0. Unsupported categories: PERSON, ADDRESS.
 
 ## Overall (test)
 
 | Arm | Exact P | Exact R | Exact F1 | Overlap F1 | FNR | Hard-negative record FPR | p50 ms | p95 ms |
 |---|---|---|---|---|---|---|---|---|
 | presidio_en_core_web_lg | 53.7 | 75.0 | 62.6 | 62.6 | 25.0 | 57.9 (81/140) | 7.528 | 11.601 |
-| redactron_rules_p2_0_baseline | 74.7 | 62.3 | 67.9 | 67.9 | 37.7 | 51.4 (72/140) | 0.053 | 0.087 |
-| redactron_rules_p2_1_iban | 85.1 | 67.2 | 75.1 | 75.1 | 32.8 | 41.4 (58/140) | 0.053 | 0.094 |
-| redactron_rules_p2_2_pan | 85.9 | 67.2 | 75.4 | 75.4 | 32.8 | 39.3 (55/140) | 0.056 | 0.120 |
-| redactron_rules_p2_3_phone | 95.5 | 68.1 | 79.5 | 79.5 | 31.9 | 16.4 (23/140) | 0.055 | 0.099 |
-| redactron_rules_p2_4_current_goal_profile | 95.2 | 68.1 | 79.4 | 79.4 | 31.9 | 17.1 (24/140) | 0.018 | 0.033 |
-| redactron_rules_p2_4_current_page | 95.5 | 68.1 | 79.5 | 79.5 | 31.9 | 16.4 (23/140) | 0.019 | 0.042 |
+| redactron_rules_p2_0_baseline | 74.7 | 62.3 | 67.9 | 67.9 | 37.7 | 51.4 (72/140) | 0.015 | 0.028 |
+| redactron_rules_p2_1_iban | 85.1 | 67.2 | 75.1 | 75.1 | 32.8 | 41.4 (58/140) | 0.017 | 0.035 |
+| redactron_rules_p2_2_pan | 85.9 | 67.2 | 75.4 | 75.4 | 32.8 | 39.3 (55/140) | 0.015 | 0.026 |
+| redactron_rules_p2_3_phone | 95.5 | 68.1 | 79.5 | 79.5 | 31.9 | 16.4 (23/140) | 0.016 | 0.027 |
+| redactron_rules_p3_0_phase2_final | 95.5 | 68.1 | 79.5 | 79.5 | 31.9 | 16.4 (23/140) | 0.020 | 0.035 |
+| redactron_rules_p3_0_phase2_final_goal_profile | 95.2 | 68.1 | 79.4 | 79.4 | 31.9 | 17.1 (24/140) | 0.018 | 0.029 |
+| redactron_rules_p3_1_dob_password_goal_profile | 96.0 | 83.3 | 89.2 | 89.2 | 16.7 | 17.1 (24/140) | 0.031 | 0.057 |
+| redactron_rules_p3_1_dob_password_page | 96.3 | 83.3 | 89.4 | 89.4 | 16.7 | 16.4 (23/140) | 0.030 | 0.058 |
 
 Micro averages include categories an arm does not support (they contribute only false negatives).
 
@@ -36,45 +40,47 @@ Micro averages include categories an arm does not support (they contribute only 
 | redactron_rules_p2_1_iban | 84.2 | 98.4 | 90.8 | 246/46/4 |
 | redactron_rules_p2_2_pan | 85.1 | 98.4 | 91.3 | 246/43/4 |
 | redactron_rules_p2_3_phone | 95.8 | 100.0 | 97.8 | 250/11/0 |
-| redactron_rules_p2_4_current_goal_profile | 95.4 | 100.0 | 97.7 | 250/12/0 |
-| redactron_rules_p2_4_current_page | 95.8 | 100.0 | 97.8 | 250/11/0 |
+| redactron_rules_p3_0_phase2_final | 95.8 | 100.0 | 97.8 | 250/11/0 |
+| redactron_rules_p3_0_phase2_final_goal_profile | 95.4 | 100.0 | 97.7 | 250/12/0 |
+| redactron_rules_p3_1_dob_password_goal_profile | 95.4 | 100.0 | 97.7 | 250/12/0 |
+| redactron_rules_p3_1_dob_password_page | 95.8 | 100.0 | 97.8 | 250/11/0 |
 
 ## Per category, exact span (test)
 
-| Category | presidio_en_core_web_lg P / R / F1 (TP/FP/FN) | redactron_rules_p2_0_baseline P / R / F1 (TP/FP/FN) | redactron_rules_p2_1_iban P / R / F1 (TP/FP/FN) | redactron_rules_p2_2_pan P / R / F1 (TP/FP/FN) | redactron_rules_p2_3_phone P / R / F1 (TP/FP/FN) | redactron_rules_p2_4_current_goal_profile P / R / F1 (TP/FP/FN) | redactron_rules_p2_4_current_page P / R / F1 (TP/FP/FN) |
-|---|---|---|---|---|---|---|---|
-| EMAIL | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) |
-| PHONE | 58.1 / 83.3 / 68.5 (25/18/5) | 32.9 / 86.7 / 47.7 (26/53/4) | 44.8 / 86.7 / 59.1 (26/32/4) | 44.8 / 86.7 / 59.1 (26/32/4) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) |
-| CREDIT_CARD | 96.9 / 100.0 / 98.4 (31/1/0) | 88.6 / 100.0 / 93.9 (31/4/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) |
-| IN_AADHAAR | 91.9 / 100.0 / 95.8 (34/3/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) |
-| IN_PAN | 33.3 / 100.0 / 50.0 (27/54/0) | 90.0 / 100.0 / 94.7 (27/3/0) | 90.0 / 100.0 / 94.7 (27/3/0) | 100.0 / 100.0 / 100.0 (27/0/0) | 100.0 / 100.0 / 100.0 (27/0/0) | 96.4 / 100.0 / 98.2 (27/1/0) | 100.0 / 100.0 / 100.0 (27/0/0) |
-| IBAN | 100.0 / 100.0 / 100.0 (36/0/0) | 53.3 / 44.4 / 48.5 (16/14/20) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) |
-| US_SSN | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) |
-| IP_ADDRESS | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) |
-| SECRET | n/a / 0.0 / 0.0 (0/0/28) *unsupported* | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) |
-| PERSON | 64.7 / 94.3 / 76.7 (33/18/2) | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* |
-| ADDRESS | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* |
-| DATE_OF_BIRTH | 14.9 / 100.0 / 25.9 (28/160/0) | n/a / 0.0 / 0.0 (0/0/28) *unsupported* | n/a / 0.0 / 0.0 (0/0/28) *unsupported* | n/a / 0.0 / 0.0 (0/0/28) *unsupported* | n/a / 0.0 / 0.0 (0/0/28) *unsupported* | n/a / 0.0 / 0.0 (0/0/28) *unsupported* | n/a / 0.0 / 0.0 (0/0/28) *unsupported* |
-| PASSWORD | n/a / 0.0 / 0.0 (0/0/34) *unsupported* | n/a / 0.0 / 0.0 (0/0/34) *unsupported* | n/a / 0.0 / 0.0 (0/0/34) *unsupported* | n/a / 0.0 / 0.0 (0/0/34) *unsupported* | n/a / 0.0 / 0.0 (0/0/34) *unsupported* | n/a / 0.0 / 0.0 (0/0/34) *unsupported* | n/a / 0.0 / 0.0 (0/0/34) *unsupported* |
+| Category | presidio_en_core_web_lg P / R / F1 (TP/FP/FN) | redactron_rules_p2_0_baseline P / R / F1 (TP/FP/FN) | redactron_rules_p2_1_iban P / R / F1 (TP/FP/FN) | redactron_rules_p2_2_pan P / R / F1 (TP/FP/FN) | redactron_rules_p2_3_phone P / R / F1 (TP/FP/FN) | redactron_rules_p3_0_phase2_final P / R / F1 (TP/FP/FN) | redactron_rules_p3_0_phase2_final_goal_profile P / R / F1 (TP/FP/FN) | redactron_rules_p3_1_dob_password_goal_profile P / R / F1 (TP/FP/FN) | redactron_rules_p3_1_dob_password_page P / R / F1 (TP/FP/FN) |
+|---|---|---|---|---|---|---|---|---|---|
+| EMAIL | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) |
+| PHONE | 58.1 / 83.3 / 68.5 (25/18/5) | 32.9 / 86.7 / 47.7 (26/53/4) | 44.8 / 86.7 / 59.1 (26/32/4) | 44.8 / 86.7 / 59.1 (26/32/4) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) | 100.0 / 100.0 / 100.0 (30/0/0) |
+| CREDIT_CARD | 96.9 / 100.0 / 98.4 (31/1/0) | 88.6 / 100.0 / 93.9 (31/4/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) | 96.9 / 100.0 / 98.4 (31/1/0) |
+| IN_AADHAAR | 91.9 / 100.0 / 95.8 (34/3/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) |
+| IN_PAN | 33.3 / 100.0 / 50.0 (27/54/0) | 90.0 / 100.0 / 94.7 (27/3/0) | 90.0 / 100.0 / 94.7 (27/3/0) | 100.0 / 100.0 / 100.0 (27/0/0) | 100.0 / 100.0 / 100.0 (27/0/0) | 100.0 / 100.0 / 100.0 (27/0/0) | 96.4 / 100.0 / 98.2 (27/1/0) | 96.4 / 100.0 / 98.2 (27/1/0) | 100.0 / 100.0 / 100.0 (27/0/0) |
+| IBAN | 100.0 / 100.0 / 100.0 (36/0/0) | 53.3 / 44.4 / 48.5 (16/14/20) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) | 100.0 / 100.0 / 100.0 (36/0/0) |
+| US_SSN | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) |
+| IP_ADDRESS | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) | 73.7 / 100.0 / 84.8 (28/10/0) |
+| SECRET | n/a / 0.0 / 0.0 (0/0/28) *unsupported* | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) | 93.3 / 100.0 / 96.6 (28/2/0) |
+| PERSON | 64.7 / 94.3 / 76.7 (33/18/2) | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* | n/a / 0.0 / 0.0 (0/0/35) *unsupported* |
+| ADDRESS | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* | n/a / 0.0 / 0.0 (0/0/33) *unsupported* |
+| DATE_OF_BIRTH | 14.9 / 100.0 / 25.9 (28/160/0) | n/a / 0.0 / 0.0 (0/0/28) | n/a / 0.0 / 0.0 (0/0/28) | n/a / 0.0 / 0.0 (0/0/28) | n/a / 0.0 / 0.0 (0/0/28) | n/a / 0.0 / 0.0 (0/0/28) | n/a / 0.0 / 0.0 (0/0/28) | 100.0 / 100.0 / 100.0 (28/0/0) | 100.0 / 100.0 / 100.0 (28/0/0) |
+| PASSWORD | n/a / 0.0 / 0.0 (0/0/34) *unsupported* | n/a / 0.0 / 0.0 (0/0/34) | n/a / 0.0 / 0.0 (0/0/34) | n/a / 0.0 / 0.0 (0/0/34) | n/a / 0.0 / 0.0 (0/0/34) | n/a / 0.0 / 0.0 (0/0/34) | n/a / 0.0 / 0.0 (0/0/34) | 100.0 / 100.0 / 100.0 (34/0/0) | 100.0 / 100.0 / 100.0 (34/0/0) |
 
 ## Hard negatives by type (test): flagged records / records, and labels emitted
 
-| Negative type | presidio_en_core_web_lg | redactron_rules_p2_0_baseline | redactron_rules_p2_1_iban | redactron_rules_p2_2_pan | redactron_rules_p2_3_phone | redactron_rules_p2_4_current_goal_profile | redactron_rules_p2_4_current_page |
-|---|---|---|---|---|---|---|---|
-| BOOKING_REF | 5/10 (IN_PAN×3, ORGANIZATION×2) | 7/10 (IBAN×4, PAN×3) | 3/10 (PAN×3) | 0/10 | 0/10 | 1/10 (PAN×1) | 0/10 |
-| CALENDAR_DATE | 10/10 (DATE_TIME×10, IN_PAN×3) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| CLEAN_PROSE | 6/10 (DATE_TIME×6) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| COORDINATES_MEASURES | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| GIT_SHA | 2/10 (PERSON×1, DATE_TIME×1) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| ISBN | 6/10 (IN_PAN×6) | 10/10 (PHONE×10) | 10/10 (PHONE×10) | 10/10 (PHONE×10) | 0/10 | 0/10 | 0/10 |
-| MONEY | 4/10 (DATE_TIME×4, US_DRIVER_LICENSE×3) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| ORDER_NUMBER | 10/10 (UK_NHS×2, DATE_TIME×5, PHONE_NUMBER×6, US_BANK_NUMBER×10, IN_PAN×5, US_DRIVER_LICENSE×10, PERSON×1) | 10/10 (PHONE×10) | 10/10 (PHONE×10) | 10/10 (PHONE×10) | 0/10 | 0/10 | 0/10 |
-| PART_NUMBER | 4/10 (ORGANIZATION×1, NRP×1, DATE_TIME×1, LOCATION×1) | 10/10 (IBAN×10) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| REQUEST_UUID | 8/10 (US_DRIVER_LICENSE×5, IN_PAN×7, PERSON×1) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) |
-| TRACKING_NUMBER | 2/10 (DATE_TIME×2, US_BANK_NUMBER×1) | 3/10 (PHONE×3) | 3/10 (PHONE×3) | 3/10 (PHONE×3) | 0/10 | 0/10 | 0/10 |
-| UNIX_TIMESTAMP | 10/10 (DATE_TIME×5, US_BANK_NUMBER×10, US_DRIVER_LICENSE×10) | 10/10 (PHONE×9, CREDIT_CARD×1) | 10/10 (PHONE×9, CREDIT_CARD×1) | 10/10 (PHONE×9, CREDIT_CARD×1) | 1/10 (CREDIT_CARD×1) | 1/10 (CREDIT_CARD×1) | 1/10 (CREDIT_CARD×1) |
-| VERSION_STRING | 10/10 (IP_ADDRESS×10, DATE_TIME×2) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) |
-| WORD_COLLISIONS | 4/10 (DATE_TIME×4) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) |
+| Negative type | presidio_en_core_web_lg | redactron_rules_p2_0_baseline | redactron_rules_p2_1_iban | redactron_rules_p2_2_pan | redactron_rules_p2_3_phone | redactron_rules_p3_0_phase2_final | redactron_rules_p3_0_phase2_final_goal_profile | redactron_rules_p3_1_dob_password_goal_profile | redactron_rules_p3_1_dob_password_page |
+|---|---|---|---|---|---|---|---|---|---|
+| BOOKING_REF | 5/10 (IN_PAN×3, ORGANIZATION×2) | 7/10 (IBAN×4, PAN×3) | 3/10 (PAN×3) | 0/10 | 0/10 | 0/10 | 1/10 (PAN×1) | 1/10 (PAN×1) | 0/10 |
+| CALENDAR_DATE | 10/10 (DATE_TIME×10, IN_PAN×3) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| CLEAN_PROSE | 6/10 (DATE_TIME×6) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| COORDINATES_MEASURES | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| GIT_SHA | 2/10 (PERSON×1, DATE_TIME×1) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| ISBN | 6/10 (IN_PAN×6) | 10/10 (PHONE×10) | 10/10 (PHONE×10) | 10/10 (PHONE×10) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| MONEY | 4/10 (DATE_TIME×4, US_DRIVER_LICENSE×3) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| ORDER_NUMBER | 10/10 (UK_NHS×2, DATE_TIME×5, PHONE_NUMBER×6, US_BANK_NUMBER×10, IN_PAN×5, US_DRIVER_LICENSE×10, PERSON×1) | 10/10 (PHONE×10) | 10/10 (PHONE×10) | 10/10 (PHONE×10) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| PART_NUMBER | 4/10 (ORGANIZATION×1, NRP×1, DATE_TIME×1, LOCATION×1) | 10/10 (IBAN×10) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| REQUEST_UUID | 8/10 (US_DRIVER_LICENSE×5, IN_PAN×7, PERSON×1) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) | 10/10 (AZURE_ID×10) |
+| TRACKING_NUMBER | 2/10 (DATE_TIME×2, US_BANK_NUMBER×1) | 3/10 (PHONE×3) | 3/10 (PHONE×3) | 3/10 (PHONE×3) | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| UNIX_TIMESTAMP | 10/10 (DATE_TIME×5, US_BANK_NUMBER×10, US_DRIVER_LICENSE×10) | 10/10 (PHONE×9, CREDIT_CARD×1) | 10/10 (PHONE×9, CREDIT_CARD×1) | 10/10 (PHONE×9, CREDIT_CARD×1) | 1/10 (CREDIT_CARD×1) | 1/10 (CREDIT_CARD×1) | 1/10 (CREDIT_CARD×1) | 1/10 (CREDIT_CARD×1) | 1/10 (CREDIT_CARD×1) |
+| VERSION_STRING | 10/10 (IP_ADDRESS×10, DATE_TIME×2) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) | 10/10 (IPV4×10) |
+| WORD_COLLISIONS | 4/10 (DATE_TIME×4) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) | 2/10 (BEARER_TOKEN×2) |
 
 ## All splits, exact micro F1 (for drift checks; rules were tuned on train/dev only)
 
@@ -85,8 +91,10 @@ Micro averages include categories an arm does not support (they contribute only 
 | redactron_rules_p2_1_iban | 68.7 | 76.0 | 75.1 | 71.3 |
 | redactron_rules_p2_2_pan | 69.1 | 76.3 | 75.4 | 71.6 |
 | redactron_rules_p2_3_phone | 80.9 | 80.6 | 79.5 | 80.6 |
-| redactron_rules_p2_4_current_goal_profile | 80.8 | 80.6 | 79.4 | 80.5 |
-| redactron_rules_p2_4_current_page | 80.9 | 80.6 | 79.5 | 80.6 |
+| redactron_rules_p3_0_phase2_final | 80.9 | 80.6 | 79.5 | 80.6 |
+| redactron_rules_p3_0_phase2_final_goal_profile | 80.8 | 80.6 | 79.4 | 80.5 |
+| redactron_rules_p3_1_dob_password_goal_profile | 90.0 | 90.2 | 89.2 | 89.9 |
+| redactron_rules_p3_1_dob_password_page | 90.2 | 90.2 | 89.4 | 90.0 |
 
 ## Diagnostics
 
@@ -95,7 +103,9 @@ Micro averages include categories an arm does not support (they contribute only 
 - **redactron_rules_p2_1_iban**: unmapped labels {"AZURE_ID":10}; records that failed closed to [REDACTED_UNVERIFIED]: 0.
 - **redactron_rules_p2_2_pan**: unmapped labels {"AZURE_ID":10}; records that failed closed to [REDACTED_UNVERIFIED]: 0.
 - **redactron_rules_p2_3_phone**: unmapped labels {"AZURE_ID":10}; records that failed closed to [REDACTED_UNVERIFIED]: 0.
-- **redactron_rules_p2_4_current_goal_profile**: unmapped labels {"AZURE_ID":10}; records that failed closed to [REDACTED_UNVERIFIED]: 0.
-- **redactron_rules_p2_4_current_page**: unmapped labels {"AZURE_ID":10}; records that failed closed to [REDACTED_UNVERIFIED]: 0.
+- **redactron_rules_p3_0_phase2_final**: unmapped labels {"AZURE_ID":10}; records that failed closed to [REDACTED_UNVERIFIED]: 0.
+- **redactron_rules_p3_0_phase2_final_goal_profile**: unmapped labels {"AZURE_ID":10}; records that failed closed to [REDACTED_UNVERIFIED]: 0.
+- **redactron_rules_p3_1_dob_password_goal_profile**: unmapped labels {"AZURE_ID":10}; records that failed closed to [REDACTED_UNVERIFIED]: 0.
+- **redactron_rules_p3_1_dob_password_page**: unmapped labels {"AZURE_ID":10}; records that failed closed to [REDACTED_UNVERIFIED]: 0.
 
 Latency is per record, single thread, after warm-up, on the machine named in report.json; Presidio latency includes spaCy NER. It is indicative, not a cross-machine benchmark.

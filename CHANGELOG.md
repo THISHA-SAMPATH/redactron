@@ -20,6 +20,21 @@
   - PHONE requires token boundaries and phone structure, rejects ISBN-style groups and reference-number context, and now accepts `(202) 555-0100`
 
   Test split: exact precision 74.7 → 95.5, recall 62.3 → 68.1, hard-negative record FPR 51.4% → 16.4%.
+- Phase 3 step 2A (no training yet):
+  - pre-registered protocol for a compact token classifier: `docs/research/phase3_step2_preregistration.md`
+  - independent synthetic training-data generator `benchmarks/training_data/`: 8,400 records, split-isolated train/dev/gval, manifest-hashed
+  - leakage and isolation tests in `tests/trainingData.test.js`
+  - hand-written PERSON/ADDRESS probe `benchmarks/data/phase3_step2_probe.json`
+- Phase 3 step 1: GLiNER feasibility spike, not integrated.
+  - `gliner_multi_pii-v1` INT8 passes the accuracy gates on test (PERSON exact F1 0.90, ADDRESS overlap F1 0.89, FPR +3).
+  - It fails the in-browser latency gate: ONNX Runtime Web WASM p95 ≈ 365 ms against a budget of 150 ms.
+  - The smaller knowledgator model fails the accuracy gates.
+  - New harness pieces: `benchmarks/gliner/`, `cli.mjs ner-merge`, results in `benchmarks/results/phase3_step1/`.
+- Phase 3 step 0: keyword-context DATE_OF_BIRTH and PASSWORD rules (value after "DOB", "date of birth", "born on", "password", "pwd", "passcode", …).
+  - DOB values must be valid calendar dates from 1900 to the current year.
+  - Password values need 6–64 characters with at least one non-letter.
+  - Test split: overall exact F1 79.5 → 89.4; hard-negative FPR and every other category unchanged.
+  - Pre-registered criteria: `docs/research/PHASE3_PREREGISTRATION.md`.
 - Security regressions found in Phase 2 review, fixed before commit:
   - lower-case PAN/IBAN in goals and spaced-digit phone numbers are detected again
   - IBAN is case-insensitive with its checksum
