@@ -1,0 +1,126 @@
+/* Hybrid redaction: deterministic structured recognizers always run locally;
+ * optional NER spans are accepted only from the verified local ONNX worker.
+ *
+ * Single source of truth for rule-based detection. Loaded as a classic content
+ * script (scope = window) and imported for side effects by the service worker
+ * (scope = globalThis), so page snapshots and user goals use identical rules. */
+(function () {
+  const scope = typeof window !== "undefined" ? window : globalThis;
+  const PATTERNS = [
+    { type: "PRIVATE_KEY", regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g },
+    { type: "BEARER_TOKEN", regex: /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi },
+    { type: "JWT", regex: /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g },
+    { type: "AWS_ARN", regex: /\barn:aws:[a-zA-Z0-9-]+:[a-zA-Z0-9-]*:\d{0,12}:[^\s"'<>]+/g },
+    { type: "AWS_ACCESS_KEY", regex: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
+    { type: "GITHUB_TOKEN", regex: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g },
+    { type: "VENDOR_SECRET_KEY", regex: /\b(?:sk|pk|rk)[-_](?:live|test|proj|ant)?[-_]?(?:api\d{0,2}[-_])?[A-Za-z0-9]{10,}(?:[-_][A-Za-z0-9]{4,})*\b/gi },
+    { type: "GOOGLE_API_KEY", regex: /\bAIza[0-9A-Za-z_-]{35}\b/g },
+    // PAN is issued in upper case; matching case-insensitively flagged lower-case-suffixed booking codes.
+    { type: "PAN", regex: /\b[A-Z]{5}[0-9]{4}[A-Z]\b/g },
+    { type: "AADHAAR", regex: /\b[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}\b/g, validate: verhoeffCheck },
+    { type: "SSN", regex: /\b\d{3}-\d{2}-\d{4}\b/g },
+    { type: "CREDIT_CARD", regex: /\b\d(?:[ -]?\d){12,18}\b/g, validate: luhnCheck },
+    // IBAN: uppercase, compact or in groups of 4, and only if the ISO 13616 country length and
+    // ISO 7064 mod-97 checksum both hold (part numbers and booking codes rarely pass).
+    { type: "IBAN", regex: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b/g, validate: ibanCheck },
+    { type: "AZURE_ID", regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
+    { type: "EMAIL", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
+    { type: "IPV4", regex: /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g },
+    // PHONE: whole tokens only (not inside IBANs, ISBNs, timestamps, tracking or version numbers), then phoneCheck.
+    { type: "PHONE", regex: /(?<![\w.\/:+-])(?:\+\d{1,3}[ .-]?)?(?:\(\d{1,5}\)[ .-]?)?\d{1,5}(?:[ .-]?\d{1,5}){1,6}(?![\w\/:]|[.-]\d)/g, validate: phoneCheck },
+    { type: "NUMERIC_ID", regex: /\b\d{16,19}\b/g },
+    { type: "UUID", regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
+  ];
+  const NER_TYPES = new Set(["PERSON", "ORG", "LOC", "ADDRESS", "ID_NUM", "EMAIL", "PHONE", "SECRET"]);
+  const D = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
+  const P = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
+  function verhoeffCheck(raw) { const digits=raw.replace(/\D/g, "").split("").reverse().map(Number); if(digits.length!==12)return false; let c=0;for(let i=0;i<digits.length;i++)c=D[c][P[i%8][digits[i]]];return c===0; }
+  const IBAN_LENGTHS={AD:24,AE:23,AL:28,AT:20,AZ:28,BA:20,BE:16,BG:22,BH:22,BR:29,CH:21,CR:22,CY:28,CZ:24,DE:22,DK:18,DO:28,EE:20,EG:29,ES:24,FI:18,FO:18,FR:27,GB:22,GE:22,GI:23,GL:18,GR:27,GT:28,HR:21,HU:28,IE:22,IL:23,IQ:23,IS:26,IT:27,JO:30,KW:30,KZ:20,LB:28,LC:32,LI:21,LT:20,LU:20,LV:21,MC:27,MD:24,ME:22,MK:19,MR:27,MT:31,MU:30,NL:18,NO:15,PK:24,PL:28,PS:29,PT:25,QA:29,RO:24,RS:22,SA:24,SC:31,SE:24,SI:19,SK:24,SM:27,TN:24,TR:26,UA:29,VA:22,VG:24,XK:20};
+  function ibanCheck(raw) { const s=raw.replace(/ /g,"");if(IBAN_LENGTHS[s.slice(0,2)]!==s.length)return false;let m=0;for(const ch of s.slice(4)+s.slice(0,4)){const v=ch>="A"?String(ch.charCodeAt(0)-55):ch;for(const d of v)m=(m*10+(+d))%97;}return m===1; }
+  // 10–15 digits; unseparated runs must look like a national/international number (10 digits, 0+10, 91+10,
+  // or "+" prefixed); separated numbers may not contain ISBN-style single-digit groups;
+  // and a reference-number keyword immediately before the value (order/invoice/tracking/ts=...) rejects it.
+  const PHONE_NEGATIVE_CONTEXT=/(?:order|invoice|tracking|awb|consignment|shipment|isbn|ref(?:erence)?|pnr|ticket|ts|timestamp|created_at|id)\s*(?:no\.?|number|#|id)?\s*[:#=]?\s*$/i;
+  function phoneCheck(raw,text="",index=0) {
+    const digits=raw.replace(/\D/g,"");if(digits.length<10||digits.length>15)return false;
+    const groups=raw.replace(/^\+/,"").split(/[ .()-]+/).filter(Boolean);
+    if(groups.length===1&&!raw.startsWith("+")&&!(digits.length===10||(digits.length===11&&digits[0]==="0")||(digits.length===12&&digits.startsWith("91"))))return false;
+    // A one-digit area code is allowed only right after an explicit +country code (+33 1 ..., +61 2 ...).
+    if(groups.some((group,i)=>group.length===1&&!(i===0&&groups.length>1)&&!(i===1&&raw.startsWith("+"))))return false;
+    return !PHONE_NEGATIVE_CONTEXT.test(text.slice(Math.max(0,index-24),index));
+  }
+  function luhnCheck(raw) { const digits=raw.replace(/\D/g, "");if(digits.length<13||digits.length>19)return false;let sum=0,alt=false;for(let i=digits.length-1;i>=0;i--){let n=+digits[i];if(alt){n*=2;if(n>9)n-=9;}sum+=n;alt=!alt;}return sum%10===0; }
+
+  function collectRuleSpans(text) {
+    const spans=[];
+    for(const pattern of PATTERNS){pattern.regex.lastIndex=0;for(const match of text.matchAll(pattern.regex)){if(pattern.validate&&!pattern.validate(match[0],text,match.index))continue;spans.push({start:match.index,end:match.index+match[0].length,type:pattern.type,source:"rule",priority:1,score:1,original:match[0]});}}
+    return spans;
+  }
+
+  function mergeSpans(ruleSpans, nerSpans=[], textLength=Infinity) {
+    const candidates=[...(ruleSpans||[]),...(nerSpans||[]).map(span=>{
+      const [start,end,type,score]=Array.isArray(span)?span:[span.start,span.end,span.type,span.score];
+      return {start,end,type,score,source:"ner",priority:2};
+    })].filter(span=>Number.isInteger(span.start)&&Number.isInteger(span.end)&&span.start>=0&&span.end>span.start&&span.end<=textLength&&typeof span.type==="string"&&(span.source==="rule"||NER_TYPES.has(span.type)));
+    candidates.sort((a,b)=>a.start-b.start||a.priority-b.priority||(b.end-b.start)-(a.end-a.start)||(b.score||0)-(a.score||0)||a.type.localeCompare(b.type));
+    const groups=[];
+    for(const span of candidates){
+      const group=groups[groups.length-1];
+      if(group&&span.start<group.end){group.end=Math.max(group.end,span.end);group.members.push(span);}
+      else groups.push({start:span.start,end:span.end,members:[span]});
+    }
+    return groups.map(group=>{
+      group.members.sort((a,b)=>a.priority-b.priority||(b.score||0)-(a.score||0)||(b.end-b.start)-(a.end-a.start)||a.type.localeCompare(b.type));
+      const winner=group.members[0];
+      return {start:group.start,end:group.end,type:winner.type,source:winner.source,priority:winner.priority,score:winner.score||1,original:undefined};
+    });
+  }
+
+  function verifyRedaction(text) {
+    const residual=collectRuleSpans(text);
+    return {ok:residual.length===0,residualCount:residual.length};
+  }
+
+  function redactText(text,counters={},nerSpans=[],options={}) {
+    const namespace=typeof options?.namespace==="string"&&/^[A-Z]*_?$/.test(options.namespace)?options.namespace:"";
+    if(typeof text!=="string"||!text)return {redacted:text,hits:[],verified:true};
+    const rules=collectRuleSpans(text);
+    const spans=mergeSpans(rules,nerSpans,text.length);
+    const hits=spans.map(span=>{
+      counters[span.type]=(counters[span.type]||0)+1;
+      return {...span,token:`[${namespace}${span.type}_${counters[span.type]}]`,original:text.slice(span.start,span.end)};
+    });
+    let redacted=text;
+    for(let i=hits.length-1;i>=0;i--){const hit=hits[i];redacted=redacted.slice(0,hit.start)+hit.token+redacted.slice(hit.end);}
+    let verified=verifyRedaction(redacted).ok;
+    if(!verified){redacted="[REDACTED_UNVERIFIED]";verified=verifyRedaction(redacted).ok;}
+    return {redacted,hits,verified};
+  }
+
+  function redactSnapshot(snapshot,nerByField={}) {
+    const counters={},allHits=[];
+    const elements=snapshot.elements.map((element,index)=>{
+      const copy={...element};
+      for(const field of ["text","label","accessibleName","semanticDescriptor","value","placeholder","destination","testId"]){
+        if(field==="accessibleName"&&element.accessibleName&&element.accessibleName===element.label){copy.accessibleName=copy.label;continue;}
+        if(copy[field]){const result=redactText(copy[field],counters,nerByField[`${index}:${field}`]||[]);copy[field]=result.redacted;allHits.push(...result.hits);}
+      }
+      return copy;
+    });
+    let title=snapshot.title,url=snapshot.url;
+    if(title){const result=redactText(title,counters,nerByField.title||[]);title=result.redacted;allHits.push(...result.hits);}
+    if(url){const result=redactText(url,counters,nerByField.url||[]);url=result.redacted;allHits.push(...result.hits);}
+    const headings=(snapshot.headings||[]).map((heading,index)=>{const result=redactText(heading,counters,nerByField[`heading:${index}`]||[]);allHits.push(...result.hits);return result.redacted;});
+    const textFields=elements.flatMap(el=>[el.text,el.label,el.accessibleName,el.semanticDescriptor,el.value,el.placeholder,el.destination,el.testId]).filter(Boolean);
+    if(title)textFields.push(title);if(url)textFields.push(url);
+    textFields.push(...headings);
+    return {snapshot:{...snapshot,title,url,headings,elements},hits:allHits,verified:textFields.every(value=>verifyRedaction(value).ok)};
+  }
+
+  scope.Redactron=scope.Redactron||{};
+  scope.Redactron.collectRuleSpans=collectRuleSpans;
+  scope.Redactron.mergeSpans=mergeSpans;
+  scope.Redactron.verifyRedaction=verifyRedaction;
+  scope.Redactron.redactText=redactText;
+  scope.Redactron.redactSnapshot=redactSnapshot;
+})();

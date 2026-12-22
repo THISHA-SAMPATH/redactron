@@ -77,7 +77,7 @@
     raw.elements.forEach((element,index)=>{for(const field of ["text","accessibleName","label","value","placeholder","testId"]){if(typeof element[field]==="string"&&element[field])texts.push({key:`${index}:${field}`,text:element[field].slice(0,2000)});}});
     let ner={status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}};
     if(texts.length&&typeof opts.detectSensitive==="function")try{ner=await opts.detectSensitive(texts)||ner;}catch{ner={status:"fallback_rules_only",code:"LOCAL_DETECTOR_UNAVAILABLE",spans:{}};}
-    const {snapshot,hits,verified}=window.Redactron.redactSnapshot(raw,ner?.status==="ready"?ner.spans:{});
+    const {snapshot,hits,verified}=window.Redactron.redactSnapshot(raw,ner?.status==="ready"?ner.spans:{},{literals:typeof opts.vault?.literals==="function"?opts.vault.literals():[]});
     if(opts.vault&&typeof opts.vault.replacePageValues==="function")opts.vault.replacePageValues(hits);
     const hitsByType={};for(const hit of hits)hitsByType[hit.type]=(hitsByType[hit.type]||0)+1;
     return {snapshot,hitCount:hits.length,hitsByType,verified,nerStatus:ner?.status==="ready"?"ready":"fallback_rules_only",nerCode:ner?.code||"MODEL_NOT_INSTALLED"};

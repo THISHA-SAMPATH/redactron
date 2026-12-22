@@ -29,7 +29,7 @@ flowchart TD
 1. Opening the extension action grants temporary `activeTab` access. The popup asks the MV3 service worker to scan or guide the current tab.
 2. The worker injects packaged scripts into that tab on demand. `src/pageStateExtractor.js` filters password/hidden/secret controls and invisible/off-viewport elements before reading eligible values. Page URL is origin plus pathname.
 3. `src/content.js` sends eligible text to the local NER worker. `src/redaction.js` merges local ONNX spans (only after digest verification) with checksum-aware rules, replaces exact original offsets with typed placeholders, and verifies residual structured leaks.
-4. The page snapshot returned to the worker/popup contains redacted strings and entity counts. User goal text is similarly sanitized before a model prompt. Goal placeholder-to-original mappings stay in service-worker memory and are hydrated there only for a fill approved in the side panel; page mappings are held in content-script RAM for the current proposal.
+4. The page snapshot returned to the worker/popup contains redacted strings and entity counts. User goal text is similarly sanitized before a model prompt. Goal text is redacted with the `goal` rule profile, which is a strict superset of the page profile (it adds lower-case PANs with a valid holder-type character). Goal placeholder-to-original mappings stay in service-worker memory and are hydrated there only for a fill approved in the side panel. That fill also carries the originals as protected literals, which the content script redacts in every later snapshot of the session; page mappings are held in content-script RAM for the current proposal.
 5. `src/background.js` sends only the redacted goal and PII-redacted semantic descriptors to the offscreen document. The ONNX NER and CPU WASM sentence-embedding models run in separate Web Workers. Missing semantic weights select deterministic TF-IDF + character-trigram scoring.
 6. A model candidate must pass JSON schema parsing and `src/capabilityBroker.js` checks. The content script resolves only the current RID to a visible, connected, expected control. `src/actionGrounder.js` parks the action under an extension-issued proposal ID and returns consequence metadata; approval happens only in the side panel (`sidepanel/`, `src/confirmationBroker.js`), after which the parked action is re-validated and executed once.
 7. Exposure findings contain opaque IDs, storage area, and entity counts across the extension message boundary. Exact keys remain in content-script RAM until the user selects scrub. Stop and page unload clear session token mappings.
@@ -70,6 +70,5 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-python benchmarks\generate_eval_corpus.py --out benchmarks\data\eval_corpus.jsonl --seed 2027
-python benchmarks\run_benchmark.py
+npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```

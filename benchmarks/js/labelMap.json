@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "canonical_categories": ["EMAIL", "PHONE", "CREDIT_CARD", "IN_AADHAAR", "IN_PAN", "IBAN", "US_SSN", "IP_ADDRESS", "SECRET", "PERSON", "ADDRESS", "DATE_OF_BIRTH", "PASSWORD"],
+  "arms": {
+    "redactron_rules": {
+      "map": {
+        "EMAIL": "EMAIL", "PHONE": "PHONE", "CREDIT_CARD": "CREDIT_CARD", "AADHAAR": "IN_AADHAAR", "PAN": "IN_PAN", "IBAN": "IBAN", "SSN": "US_SSN", "IPV4": "IP_ADDRESS",
+        "PRIVATE_KEY": "SECRET", "BEARER_TOKEN": "SECRET", "JWT": "SECRET", "AWS_ARN": "SECRET", "AWS_ACCESS_KEY": "SECRET", "GITHUB_TOKEN": "SECRET", "VENDOR_SECRET_KEY": "SECRET", "GOOGLE_API_KEY": "SECRET"
+      },
+      "unsupported": ["PERSON", "ADDRESS", "DATE_OF_BIRTH", "PASSWORD"],
+      "unmapped_note": "AZURE_ID, UUID and NUMERIC_ID have no gold category; they are excluded from P/R/F1 but count toward hard-negative record FPR."
+    },
+    "presidio": {
+      "map": {
+        "EMAIL_ADDRESS": "EMAIL", "PHONE_NUMBER": "PHONE", "CREDIT_CARD": "CREDIT_CARD", "IN_AADHAAR": "IN_AADHAAR", "IN_PAN": "IN_PAN", "IBAN_CODE": "IBAN", "US_SSN": "US_SSN", "IP_ADDRESS": "IP_ADDRESS",
+        "PERSON": "PERSON", "DATE_TIME": "DATE_OF_BIRTH"
+      },
+      "unsupported": ["SECRET", "ADDRESS", "PASSWORD"],
+      "unmapped_note": "LOCATION is not mapped to ADDRESS (it marks place names, not street addresses; overlap with ADDRESS is listed as unmapped). DATE_TIME is mapped to DATE_OF_BIRTH, so every date it flags in a hard negative is counted. Other labels (NRP, URL, US_DRIVER_LICENSE, ...) are excluded from P/R/F1 but count toward record FPR."
+    }
+  }
+}

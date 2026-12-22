@@ -11,13 +11,22 @@ if(typeof RULES?.redactText!=="function")throw new Error("REDACTION_RULES_UNAVAI
 const ruleRedact=RULES.redactText;
 function redactTextWithTokens(value,namespace="GOAL_") {
   if(typeof value!=="string")return{text:value,tokens:[]};
-  const result=ruleRedact(value,{},[],{namespace});
+  const result=ruleRedact(value,{},[],{namespace,profile:"goal"});
   if(!result.verified||result.redacted==="[REDACTED_UNVERIFIED]")return{text:"[REDACTED_UNVERIFIED]",tokens:[]};
   return{text:result.redacted,tokens:result.hits.map(hit=>({token:hit.token,original:hit.original}))};
 }
 const GOAL_TOKEN=/\[GOAL_[A-Z][A-Z0-9_]*_\d+\]/g;
 // Background-only: replaces goal placeholders with originals immediately before an
 // approved fill is dispatched to the tab. Unknown placeholders are left untouched.
+// Goal originals referenced by an approved fill value, with their detected type. Sent with that fill
+// only, so the content script keeps them redacted in later page snapshots (page rules are stricter
+// than goal rules, e.g. lower-case PAN). Never sent before approval.
+function goalLiteralsFor(value,tokens=[]){
+  if(typeof value!=="string")return [];
+  const byToken=new Map((tokens||[]).filter(item=>typeof item?.token==="string"&&typeof item.original==="string").map(item=>[item.token,item.original]));
+  const literals=[];for(const token of new Set(value.match(GOAL_TOKEN)||[])){const original=byToken.get(token);if(original)literals.push({value:original,type:token.slice(6).replace(/_\d+\]$/,"")});}
+  return literals.slice(0,20);
+}
 function hydrateGoalValue(value,tokens=[]){
   if(typeof value!=="string")return value;
   const map=new Map((tokens||[]).filter(item=>typeof item?.token==="string"&&typeof item.original==="string").map(item=>[item.token,item.original]));
@@ -153,4 +162,4 @@ function searchFirstFallback(goal,snapshot,sequence={}){
 }
 function alreadyCompleted(element,steps,pathname){const label=String(element.accessibleName||element.label||element.text||element.placeholder||"").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");return(steps||[]).some(step=>step.pathname===pathname&&step.normalizedLabel===label);}
 
-export {SYSTEM_PROMPT,hydrateGoalValue,buildUserPrompt,parseAgentResponse,validateAgentProposal,validateDisambiguation,proposalFromScores,redactText,collectSensitiveTokens,deterministicPlan};
+export {SYSTEM_PROMPT,hydrateGoalValue,goalLiteralsFor,buildUserPrompt,parseAgentResponse,validateAgentProposal,validateDisambiguation,proposalFromScores,redactText,collectSensitiveTokens,deterministicPlan};

@@ -1,3 +1,5 @@
+> **Superseded (Phase 2).** This v1 report came from a Python re-implementation of the rules with mock NER and pattern-only Presidio. It does not measure the shipped extension. See `benchmarks/README.md` and `benchmarks/results/v2/BENCHMARK_V2.md`.
+
 # Redactron PII Benchmark
 
 - Seed: `2027`

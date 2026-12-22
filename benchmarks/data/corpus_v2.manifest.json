@@ -1,0 +1,167 @@
+{
+  "corpus_version": "2.0.0",
+  "seed": 2027,
+  "records": 2500,
+  "splits": {
+    "train": {
+      "records": 1500,
+      "positive": 1080,
+      "negative": 420,
+      "entities": 1224
+    },
+    "dev": {
+      "records": 500,
+      "positive": 360,
+      "negative": 140,
+      "entities": 408
+    },
+    "test": {
+      "records": 500,
+      "positive": 360,
+      "negative": 140,
+      "entities": 408
+    }
+  },
+  "entity_counts": {
+    "PHONE": {
+      "train": 100,
+      "dev": 31,
+      "test": 30
+    },
+    "IN_PAN": {
+      "train": 90,
+      "dev": 31,
+      "test": 27
+    },
+    "US_SSN": {
+      "train": 99,
+      "dev": 36,
+      "test": 34
+    },
+    "EMAIL": {
+      "train": 100,
+      "dev": 32,
+      "test": 30
+    },
+    "IBAN": {
+      "train": 87,
+      "dev": 33,
+      "test": 36
+    },
+    "CREDIT_CARD": {
+      "train": 90,
+      "dev": 33,
+      "test": 31
+    },
+    "PERSON": {
+      "train": 97,
+      "dev": 33,
+      "test": 35
+    },
+    "PASSWORD": {
+      "train": 89,
+      "dev": 32,
+      "test": 34
+    },
+    "ADDRESS": {
+      "train": 90,
+      "dev": 28,
+      "test": 33
+    },
+    "SECRET": {
+      "train": 98,
+      "dev": 29,
+      "test": 28
+    },
+    "IP_ADDRESS": {
+      "train": 99,
+      "dev": 29,
+      "test": 28
+    },
+    "IN_AADHAAR": {
+      "train": 95,
+      "dev": 31,
+      "test": 34
+    },
+    "DATE_OF_BIRTH": {
+      "train": 90,
+      "dev": 30,
+      "test": 28
+    }
+  },
+  "hard_negative_counts": {
+    "ISBN": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "COORDINATES_MEASURES": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "VERSION_STRING": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "CLEAN_PROSE": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "WORD_COLLISIONS": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "BOOKING_REF": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "REQUEST_UUID": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "TRACKING_NUMBER": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "UNIX_TIMESTAMP": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "GIT_SHA": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "MONEY": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "ORDER_NUMBER": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "CALENDAR_DATE": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    },
+    "PART_NUMBER": {
+      "train": 30,
+      "dev": 10,
+      "test": 10
+    }
+  },
+  "synthetic_only": true,
+  "sha256": "8fd4204de528e5ef10be419904865082b51dc49d21349eb88615a4fc9bc3c5eb",
+  "generator": "benchmarks/js/corpus.mjs"
+}

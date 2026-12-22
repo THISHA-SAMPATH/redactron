@@ -98,14 +98,13 @@ The synthetic Presidio benchmark and Python training/export pipeline have separa
 
 ## Benchmark and model development
 
-The benchmark corpus is synthetic and identity-isolated. Its Presidio arm is pattern-only unless a local spaCy model is provided; Redactron NER arms use a clearly labeled fallback when ONNX weights are absent. Do not treat fallback scores as trained-model quality measurements. Run the harness with:
+The v2 benchmark measures the shipped `src/redaction.js` (rules only), with Presidio + spaCy as a reference arm. It uses a 2,500-record synthetic corpus with template-disjoint train/dev/test splits and hard negatives. Method, reproduction commands and caveats are in [benchmarks/README.md](benchmarks/README.md), and generated results in [benchmarks/results/v2/BENCHMARK_V2.md](benchmarks/results/v2/BENCHMARK_V2.md).
 
-```powershell
-python benchmarks\generate_eval_corpus.py --out benchmarks\data\eval_corpus.jsonl --seed 2027
-python benchmarks\run_benchmark.py
+```bash
+npm run bench:corpus && npm run bench:redactron && npm run bench:report
 ```
 
-If the pinned English spaCy model has also been prepared locally, pass `--presidio-model en_core_web_sm` to enable Presidio's NLP recognizers; otherwise the benchmark labels that arm pattern-only.
+Current test-split result for the rules: 95.5% exact precision and 68.1% recall. The rules cannot detect names, street addresses, dates of birth or free-form passwords, and the figures come from synthetic data, so they overstate real-world accuracy. The v1 Python harness (`benchmarks/run_benchmark.py`) re-implemented the rules and is superseded.
 
 For synthetic training data and ONNX export, follow the exact offline setup and commands in [ai/README.md](ai/README.md). The extension stays in rules-only NER mode until a packaged ONNX artifact and tokenizer pass manifest verification.
 

@@ -100,7 +100,13 @@ Not verified natively:
 
 - `inspectConsequence` cannot see `addEventListener` handlers, so most SPA buttons are rated LOW and need no acknowledgement. The approval is still required, but the risk label can understate impact.
 - Ranking can be steered by 1×1 px or `aria-label`-only decoys; the side panel now shows what will be clicked, but the label itself is page-controlled.
-- Regex false positives (bare 10–19 digit runs as PHONE/NUMERIC_ID, case-insensitive IBAN/PAN) and no detection of names, addresses or free-form passwords.
+- Detection gaps (measured in Phase 2, `benchmarks/README.md`): no rule detection of names, street addresses, dates of birth or free-form passwords in page text or goals. Remaining false positives: IPv4-shaped version strings, UUIDs as `AZURE_ID`, "Bearer <word>" collisions, and bare 10-digit reference numbers as PHONE.
+- Phase 2 trade-offs, resolved before commit:
+  - **IBAN** is case-insensitive again everywhere, still gated by the ISO 13616 length and mod-97 checksum.
+  - **PAN** matches upper case, or any case after a "PAN" keyword. User goals and all worker-side sinks additionally accept any case with a valid holder-type 4th character (the `goal` profile). The cost: lower-case booking codes with such a character are tokenised in goals (6 of 2,500 corpus negatives).
+  - **Spaced-digit phone numbers** are detected again by a dedicated rule: one digit per group, a single separator kind, 10–15 digits, and the same reference-number context check.
+  - **Protected literals:** goal originals hydrated into an approved fill stay redacted in later page snapshots, even where the page profile would not recognise them (`src/tokenVault.js`, `goalLiteralsFor`).
+- Still not handled: PAN values that are lower case, have no "PAN" keyword, and appear only in page text (not from the goal). Mixed-separator digit spellings ("9 8-4 5…"). Phone formats beyond those tested; no claim of international coverage is made.
 - The audit ledger stores plaintext origins without a size cap; its hash chain is unkeyed.
 - The service worker holds goal originals in memory for the session. If Chrome terminates it, the session ends fail-closed and must be restarted; there is no resume.
 - The session-port and side-panel pings are expected to keep the worker alive during a long review. This has not been verified natively over minutes.

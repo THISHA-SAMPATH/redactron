@@ -282,6 +282,27 @@ describe("service worker confirmation flow", () => {
     expect(env.runtimeMessages.some(m => m.entry?.code === "GUIDING_STEP_COMPLETE")).toBe(true);
   });
 
+  it("keeps lower-case PAN/IBAN and spaced-digit phone goal values out of every sink and protects them after the fill", async () => {
+    const values = ["abcpe1234f", "de89370400440532013000", "9 8 4 5 0 1 2 3 4 5"];
+    const env = await boot();
+    const panel = env.connectPanel();
+    await expect(env.message({ type: "START_AGENT", goal: `type ${values.join(" ")}`, tabId: 7 }, POPUP)).resolves.toMatchObject({ ok: true });
+    const pendingState = await waitFor(() => [...panel.posted].reverse().find(state => state.pending?.kind === "confirm"), "confirmation request");
+    const { sessionId, proposalId } = pendingState.pending;
+    panel.send({ type: "DECIDE", sessionId, proposalId, approve: true, acknowledged: true });
+    const execute = await waitFor(() => env.tabMessages.find(m => m.type === "EXECUTE_PROPOSAL"), "execution");
+    await waitFor(() => env.tabMessages.some(m => m.type === "END_SESSION"), "session end");
+    for (const raw of values) expect(execute.fillValue).toContain(raw);
+    expect(execute.protectLiterals).toEqual([{ value: values[0], type: "PAN" }, { value: values[1], type: "IBAN" }, { value: values[2], type: "PHONE" }]);
+    const clean = (label, data) => { const text = JSON.stringify(data); for (const raw of values) expect(text, `${label} leaked ${raw}`).not.toContain(raw); };
+    clean("tab messages before the approved fill", env.tabMessages.filter(m => m !== execute));
+    expect(env.tabMessages.find(m => m.type === "PROPOSE_ACTION").action.value).toMatch(/\[GOAL_PAN_1\].*\[GOAL_IBAN_1\].*\[GOAL_PHONE_1\]/);
+    clean("session storage", env.sessionWrites);
+    clean("logs", env.runtimeMessages);
+    clean("side panel state", panel.posted);
+    clean("audit ledger", env.localStore);
+  });
+
   it("declining in the side panel cancels the parked proposal and never executes", async () => {
     const env = await boot();
     const panel = env.connectPanel();

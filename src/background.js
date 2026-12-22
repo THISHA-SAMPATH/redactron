@@ -1,4 +1,4 @@
-import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase, hydrateGoalValue } from "./agentLoop.js";
+import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase, hydrateGoalValue, goalLiteralsFor } from "./agentLoop.js";
 import { createCapability, authorizeCapability, cancelCapability, capabilityStatus, recordUserActivity, remainingCapabilityMs } from "./capabilityBroker.js";
 import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary, DECISION_TTL_MS } from "./confirmationBroker.js";
 import { appendReceipt, verifyLedger } from "./auditLedger.js";
@@ -207,7 +207,8 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       if(!recordUserActivity(agentState.capability,{sessionId,origin:agentState.origin})){await cancelInPage();endForCapability();break;}
       // 4) Goal originals are hydrated here (service worker) and sent only to this tab, only for an approved fill.
       const fillValue=action.action==="fill"?hydrateGoalValue(String(action.value??""),goalTokens):undefined;
-      const result=await chrome.tabs.sendMessage(tab.id,{type:"EXECUTE_PROPOSAL",sessionId,proposalId,...(fillValue!==undefined?{fillValue}:{})});
+      const protectLiterals=action.action==="fill"?goalLiteralsFor(String(action.value??""),goalTokens):[];
+      const result=await chrome.tabs.sendMessage(tab.id,{type:"EXECUTE_PROPOSAL",sessionId,proposalId,...(fillValue!==undefined?{fillValue}:{}),...(protectLiterals.length?{protectLiterals}:{})});
       if(!result?.ok){log("error","TARGET_REJECTED",undefined,undefined,typeof result?.reason==="string"?result.reason:"TARGET_REJECTED");break;}if(!result.executed)break;
       const executedAction=result.action||action,executedLabel=result.label||planningSnapshot.elements.find(element=>element.rid===executedAction.rid)?.accessibleName||"control";agentState.history.push({action:executedAction.action,rid:executedAction.rid,label:executedLabel});agentState.guidingSession=recordCompletedStep(agentState.guidingSession,executedLabel,currentTab.url,executedAction.rid);agentState.stepCount++;await persistGuidingSession();await record(currentTab,"action",executedAction.action,response.hitsByType);log("step","GUIDING_STEP_COMPLETE",agentState.guidingSession.stepNumber-1,undefined,`Completed step ${agentState.guidingSession.stepNumber-1}: ${redactText(executedLabel).slice(0,80)}`);
       if(!agentState.guidingSession.active){log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}

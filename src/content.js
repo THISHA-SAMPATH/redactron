@@ -68,6 +68,7 @@
 
       case "EXECUTE_PROPOSAL": {
         if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ok:false,executed:false,reason:"session_mismatch"}); return false; }
+        if (typeof msg.fillValue === "string" && Array.isArray(msg.protectLiterals)) vault.protectLiterals(msg.protectLiterals);
         window.Redactron.executeProposal(msg.proposalId,{fillValue:typeof msg.fillValue==="string"?msg.fillValue:undefined,hydratePage:value=>vault.hydrate(value),refreshSnapshot:buildRedactedSnapshot})
           .then(result=>sendResponse(result),()=>sendResponse({ok:false,executed:false,reason:"execution_failed"}))
           .finally(()=>vault.clearPageValues());
