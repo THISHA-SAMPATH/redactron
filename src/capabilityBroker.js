@@ -12,3 +12,8 @@ export function authorizeCapability(capability, { sessionId, origin, action, now
 }
 
 export function cancelCapability(capability) { if (capability) capability.cancelled = true; }
+
+// Non-consuming re-check used immediately before an approved action executes.
+export function isCapabilityActive(capability, { sessionId, origin, now = Date.now() }) {
+  return !!capability && !capability.cancelled && capability.sessionId === sessionId && capability.allowedOrigin === origin && now < capability.expiresAt;
+}

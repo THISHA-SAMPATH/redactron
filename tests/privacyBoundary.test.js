@@ -4,6 +4,8 @@ import { runInNewContext } from "node:vm";
 import { buildUserPrompt, parseAgentResponse } from "../src/agentLoop.js";
 
 const root = new URL("../", import.meta.url);
+const PID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b";
+const GROUNDER_ENV = {location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
 async function source(path) { return readFile(new URL(path, root), "utf8"); }
 function mockElement(){return{style:{},className:"",listeners:{},children:[],setAttribute(){},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(child){this.children.push(child);},append(...children){this.children.push(...children);},attachShadow(){const shadow={children:[],appendChild(child){this.children.push(child);},querySelectorAll(){return[];}};this.shadowRoot=shadow;return shadow;},set textContent(value){this._text=value;},get textContent(){return`${this._text||""}${(this.children||[]).map(child=>child.textContent||"").join(" ")}`;},remove(){}};}
 
@@ -101,42 +103,40 @@ describe("local privacy boundary",()=>{
     const code=await source("src/actionGrounder.js");
     const children=[];const document={documentElement:{appendChild:n=>children.push(n)},querySelectorAll:()=>[],createElement:mockElement};
     const stale={isConnected:false};const window={Redactron:{resolveElement:()=>stale}};
-    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
-    await expect(window.Redactron.proposeAction({action:"click",rid:"invalid"},[])).resolves.toMatchObject({ok:false,reason:"invalid_target"});
-    await expect(window.Redactron.proposeAction({action:"click",rid:"r1"},[{rid:"r1"}])).resolves.toMatchObject({ok:false});
+    runInNewContext(code,{window,document,...GROUNDER_ENV});
+    await expect(window.Redactron.proposeAction({action:"click",rid:"r1"},[{rid:"r1"}],{})).resolves.toMatchObject({ok:false,reason:"invalid_proposal_id"});
+    await expect(window.Redactron.proposeAction({action:"click",rid:"invalid"},[],{proposalId:PID})).resolves.toMatchObject({ok:false,reason:"invalid_target"});
+    await expect(window.Redactron.proposeAction({action:"click",rid:"r1"},[{rid:"r1"}],{proposalId:PID})).resolves.toMatchObject({ok:false});
   });
 
   it("recovers a stale RID only through one exact accessible-name and role match",async()=>{
     const code=await source("src/actionGrounder.js"),created=[];
     const element={isConnected:true,nodeType:1,tagName:"BUTTON",type:"button",innerText:"Continue",disabled:false,readOnly:false,tabIndex:0,parentElement:null,getAttribute:name=>name==="aria-label"?"Continue":null,getBoundingClientRect:()=>({x:10,y:10,width:100,height:30,right:110,bottom:40,top:10,left:10}),closest:()=>null,scrollIntoView(){},click(){this.clicked=true;}};
     const document={documentElement:{appendChild:node=>created.push(node)},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:rid=>rid==="r0"?element:null}};
-    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
+    runInNewContext(code,{window,document,...GROUNDER_ENV});
     const elements=[{rid:"r0",tag:"button",type:"button",role:"button",accessibleName:"Continue",disabled:false}];
-    const pending=window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button",reason:"Continue setup"},elements,undefined,{},async()=>({snapshot:{elements}}));
-    const hud=created.find(node=>node.id==="redactron-quick-guide"),panel=hud.shadowRoot.children.find(node=>node.className==="guide-panel"),flatten=node=>[node,...(node.children||[]).flatMap(flatten)];
-    flatten(panel).find(node=>node.className==="guide-button guide-primary").listeners.click();
-    await expect(pending).resolves.toMatchObject({ok:true,executed:true,label:"Continue"});expect(element.clicked).toBe(true);
+    const proposed=await window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button",reason:"Continue setup"},elements,{proposalId:PID});
+    expect(proposed).toMatchObject({ok:true,proposal:{proposalId:PID,action:"click",label:"Continue",blockedReason:null}});expect(element.clicked).not.toBe(true);
+    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>({snapshot:{elements}})})).resolves.toMatchObject({ok:true,executed:true,label:"Continue"});expect(element.clicked).toBe(true);
   });
 
   it("rejects stale RID recovery when the exact role and accessible name are ambiguous",async()=>{
     const code=await source("src/actionGrounder.js"),document={documentElement:{appendChild(){}},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:()=>null}};
-    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
+    runInNewContext(code,{window,document,...GROUNDER_ENV});
     const elements=[{rid:"r1",role:"button",accessibleName:"Continue",disabled:false},{rid:"r2",role:"button",accessibleName:"Continue",disabled:false}];
-    await expect(window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button"},elements)).resolves.toMatchObject({ok:false,reason:"stale_element"});
+    await expect(window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button"},elements,{proposalId:PID})).resolves.toMatchObject({ok:false,reason:"stale_element"});
   });
 
-  it("flags cross-origin form destinations and high-impact actions before confirmation",async()=>{
+  it("flags cross-origin form destinations and high-impact actions and refuses to execute them",async()=>{
     const code=await source("src/actionGrounder.js");const created=[];
     const document={documentElement:{appendChild:n=>created.push(n)},querySelectorAll:()=>[],createElement:mockElement};
     const node={isConnected:true,tagName:"BUTTON",type:"submit",innerText:"Delete account",parentElement:null,disabled:false,getBoundingClientRect:()=>({x:10,y:10,width:90,height:30,right:100,bottom:40,top:10,left:10}),getAttribute:()=>null,closest:selector=>selector==="form"?{action:"https://payments.example/transfer"}:null,scrollIntoView(){},click(){this.clicked=true;}};
     const window={Redactron:{resolveElement:()=>node}};
-    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
+    runInNewContext(code,{window,document,...GROUNDER_ENV});
     const initial=[{rid:"r1",tag:"button",type:"submit",role:"button",accessibleName:"Delete account",disabled:false}];
-    const pending=window.Redactron.proposeAction({action:"click",rid:"r1",reason:"Delete this account"},initial,undefined,{},async()=>({snapshot:{elements:initial}}));
-    const hud=created.find(n=>n.id==="redactron-quick-guide"),panel=hud.shadowRoot.children.find(n=>n.className==="guide-panel");
-    expect(panel.textContent).toContain("Cross-origin destination");expect(panel.textContent).toContain("High-impact action");
-    const flatten=node=>[node,...(node.children||[]).flatMap(flatten)],confirmButton=flatten(panel).find(n=>n.className==="guide-button guide-primary");expect(confirmButton.textContent).toBe("Blocked by safety policy");confirmButton.listeners.click();
-    await expect(pending).resolves.toMatchObject({ok:false,executed:false,reason:"cross_origin_blocked"});expect(node.clicked).not.toBe(true);
+    const {proposal}=await window.Redactron.proposeAction({action:"click",rid:"r1",reason:"Delete this account"},initial,{proposalId:PID});
+    expect(proposal.display).toMatchObject({crossOrigin:true,highRisk:true,risk:"HIGH"});expect(proposal.blockedReason).toBe("cross_origin_blocked");
+    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>({snapshot:{elements:initial}})})).resolves.toMatchObject({ok:false,executed:false,reason:"cross_origin_blocked"});expect(node.clicked).not.toBe(true);
   });
 
   it("keeps originals private while redacting extraction once and retains only a fill mapping",async()=>{
@@ -155,12 +155,10 @@ describe("local privacy boundary",()=>{
     const code=await source("src/actionGrounder.js"),created=[];
     const target={isConnected:true,nodeType:1,tagName:"BUTTON",type:"button",innerText:"Continue",disabled:false,readOnly:false,tabIndex:0,parentElement:null,getAttribute:name=>name==="aria-label"?"Continue":name==="type"?target.type:null,getBoundingClientRect:()=>({x:10,y:10,width:100,height:30,right:110,bottom:40,top:10,left:10}),closest:()=>null,scrollIntoView(){},click(){this.clicked=true;}};
     const document={documentElement:{appendChild:node=>created.push(node)},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:()=>target}};
-    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
+    runInNewContext(code,{window,document,...GROUNDER_ENV});
     const initial=[{rid:"r1",tag:"button",type:"button",role:"button",accessibleName:"Continue",disabled:false}],changed=[{...initial[0],accessibleName:"Delete account"}];
-    const pending=window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"button"},initial,undefined,{},async()=>({snapshot:{elements:changed}}));
-    const panel=created.find(node=>node.id==="redactron-quick-guide").shadowRoot.children.find(node=>node.className==="guide-panel"),flatten=node=>[node,...(node.children||[]).flatMap(flatten)];
-    flatten(panel).find(node=>node.className==="guide-button guide-primary").listeners.click();
-    await expect(pending).resolves.toMatchObject({ok:false,reason:"stale_or_modified_target"});expect(target.clicked).not.toBe(true);
+    await window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"button"},initial,{proposalId:PID});
+    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>({snapshot:{elements:changed}})})).resolves.toMatchObject({ok:false,reason:"stale_or_modified_target"});expect(target.clicked).not.toBe(true);
   });
 
   it("rejects a cross-origin destination changed after the user reviewed the confirmation",async()=>{
@@ -168,42 +166,47 @@ describe("local privacy boundary",()=>{
     const target={isConnected:true,nodeType:1,tagName:"A",type:"",innerText:"Continue",disabled:false,readOnly:false,tabIndex:0,parentElement:null,href:"",getAttribute:name=>name==="href"?"/safe":null,getBoundingClientRect:()=>({x:10,y:10,width:100,height:30,right:110,bottom:40,top:10,left:10}),closest:selector=>selector==="a[href]"?target:null,scrollIntoView(){},click(){this.clicked=true;}};
     target.href="https://example.test/safe";
     const document={documentElement:{appendChild:node=>created.push(node)},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:()=>target,redactText:value=>({redacted:value})}};
-    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
-    const elements=[{rid:"r1",tag:"a",type:"",role:"link",accessibleName:"Continue",disabled:false}],pending=window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"link"},elements,undefined,{},async()=>{target.href="https://evil.example/collect";return{snapshot:{elements}};});
-    const panel=created.find(node=>node.id==="redactron-quick-guide").shadowRoot.children.find(node=>node.className==="guide-panel"),flatten=node=>[node,...(node.children||[]).flatMap(flatten)];
-    const ack=flatten(panel).find(node=>node.className==="guide-ack");ack.children[0].checked=true;flatten(panel).find(node=>node.className==="guide-button guide-primary").listeners.click();
-    await expect(pending).resolves.toMatchObject({ok:false,reason:"cross_origin_blocked"});expect(target.clicked).not.toBe(true);
+    runInNewContext(code,{window,document,...GROUNDER_ENV});
+    const elements=[{rid:"r1",tag:"a",type:"",role:"link",accessibleName:"Continue",disabled:false}];
+    const {proposal}=await window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"link"},elements,{proposalId:PID});
+    expect(proposal).toMatchObject({requiresAcknowledgement:true,blockedReason:null});
+    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>{target.href="https://evil.example/collect";return{snapshot:{elements}};}})).resolves.toMatchObject({ok:false,reason:"cross_origin_blocked"});expect(target.clicked).not.toBe(true);
   });
 
   it("blocks controls with inspectable page-side handlers whose effects cannot be verified",async()=>{
     const code=await source("src/actionGrounder.js"),created=[],target={isConnected:true,nodeType:1,tagName:"BUTTON",type:"button",innerText:"Continue",onclick(){},disabled:false,readOnly:false,tabIndex:0,parentElement:null,getAttribute:name=>name==="aria-label"?"Continue":name==="type"?"button":null,getBoundingClientRect:()=>({x:10,y:10,width:100,height:30,right:110,bottom:40,top:10,left:10}),closest:()=>null,scrollIntoView(){},click(){this.clicked=true;}};
     const document={documentElement:{appendChild:node=>created.push(node)},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:()=>target}};
-    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
-    const elements=[{rid:"r1",tag:"button",type:"button",role:"button",accessibleName:"Continue",disabled:false}],pending=window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"button"},elements,undefined,{},async()=>({snapshot:{elements}}));
-    const panel=created.find(node=>node.id==="redactron-quick-guide").shadowRoot.children.find(node=>node.className==="guide-panel"),flatten=node=>[node,...(node.children||[]).flatMap(flatten)];
-    expect(panel.textContent).toContain("unverified page effect");flatten(panel).find(node=>node.className==="guide-button guide-primary").listeners.click();
-    await expect(pending).resolves.toMatchObject({ok:false,reason:"unverified_page_effect"});expect(target.clicked).not.toBe(true);
+    runInNewContext(code,{window,document,...GROUNDER_ENV});
+    const elements=[{rid:"r1",tag:"button",type:"button",role:"button",accessibleName:"Continue",disabled:false}];
+    const {proposal}=await window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"button"},elements,{proposalId:PID});
+    expect(proposal.blockedReason).toBe("unverified_page_effect");
+    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>({snapshot:{elements}})})).resolves.toMatchObject({ok:false,reason:"unverified_page_effect"});expect(target.clicked).not.toBe(true);
   });
 
-  it("hydrates a confirmed fill locally but never returns the original to the caller",async()=>{
+  it("fills an approved value but never returns the original to the caller",async()=>{
     const code=await source("src/actionGrounder.js"),created=[],proto={};Object.defineProperty(proto,"value",{set(value){this._value=value;}});
     const node={isConnected:true,nodeType:1,tagName:"INPUT",type:"text",innerText:"",value:"",disabled:false,readOnly:false,tabIndex:0,parentElement:null,getAttribute:name=>name==="type"?"text":name==="aria-label"?"Email":null,getBoundingClientRect:()=>({x:10,y:10,width:160,height:30,right:170,bottom:40,top:10,left:10}),closest:()=>null,scrollIntoView(){},dispatchEvent(){}};
     const document={documentElement:{appendChild:item=>created.push(item)},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:()=>node}};
-    runInNewContext(code,{window,document,location:{href:"https://example.test/",origin:"https://example.test"},URL,HTMLInputElement:{prototype:proto},Event:function(){},innerHeight:600,innerWidth:800,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})});
+    runInNewContext(code,{window,document,...GROUNDER_ENV,HTMLInputElement:{prototype:proto},Event:function(){}});
     const elements=[{rid:"r1",tag:"input",type:"text",role:"textbox",accessibleName:"Email",disabled:false}],action={action:"fill",rid:"r1",targetName:"Email",targetRole:"textbox",value:"[GOAL_EMAIL_1]"};
-    const pending=window.Redactron.proposeAction(action,elements,value=>value.replace("[GOAL_EMAIL_1]","alice@example.test"),{},async()=>({snapshot:{elements}}));
-    const panel=created.find(item=>item.id==="redactron-quick-guide").shadowRoot.children.find(item=>item.className==="guide-panel"),flatten=item=>[item,...(item.children||[]).flatMap(flatten)];
-    const ack=flatten(panel).find(item=>item.className==="guide-ack");expect(ack).toBeTruthy();ack.children[0].checked=true;flatten(panel).find(item=>item.className==="guide-button guide-primary").listeners.click();
-    const result=await pending;expect(node._value).toBe("alice@example.test");expect(result.action.value).toBe("[GOAL_EMAIL_1]");expect(JSON.stringify(result)).not.toContain("alice@example.test");
+    const {proposal}=await window.Redactron.proposeAction(action,elements,{proposalId:PID});
+    expect(proposal).toMatchObject({requiresAcknowledgement:true,value:"[GOAL_EMAIL_1]"});expect(proposal.display.sensitiveValue).toBe(true);
+    const result=await window.Redactron.executeProposal(PID,{fillValue:"alice@example.test",refreshSnapshot:async()=>({snapshot:{elements}})});
+    expect(node._value).toBe("alice@example.test");expect(result.action.value).toBe("[GOAL_EMAIL_1]");expect(JSON.stringify(result)).not.toContain("alice@example.test");
   });
 
   it.each([{executed:false,reason:"cancelled"},{executed:false,reason:"stale_or_modified_target"}])("clears page-value mappings after $reason",async outcome=>{
     let listener,response,activeVault;const window={Redactron:{showGuide(){}}};
-    await loadContentScript("src/tokenVault.js",window,{});window.Redactron.extractSnapshot=async options=>{activeVault=options.vault;options.vault.replacePageValues([{token:"[EMAIL_1]",original:"alice@example.test"}]);return{snapshot:{elements:[]}};};window.Redactron.proposeAction=async(_action,_elements,hydrate)=>{expect(hydrate("[EMAIL_1]")).toBe("alice@example.test");return{ok:outcome.reason==="cancelled",...outcome};};
-    const chromeMock={runtime:{onMessage:{addListener:fn=>{listener=fn;}},sendMessage:async()=>({})}};
+    await loadContentScript("src/tokenVault.js",window,{});
+    window.Redactron.extractSnapshot=async options=>{activeVault=options.vault;options.vault.replacePageValues([{token:"[EMAIL_1]",original:"alice@example.test"}]);return{snapshot:{elements:[]}};};
+    window.Redactron.proposeAction=async()=>({ok:true,proposal:{proposalId:PID}});
+    window.Redactron.executeProposal=async(_id,{hydratePage})=>{expect(hydratePage("[EMAIL_1]")).toBe("alice@example.test");return{ok:outcome.reason==="cancelled",...outcome};};
+    const chromeMock={runtime:{id:"unit-extension",onMessage:{addListener:fn=>{listener=fn;}},sendMessage:async()=>({})}};
     await loadContentScript("src/content.js",window,{}, {chrome:chromeMock,addEventListener(){},MutationObserver:function(){}});
-    listener({type:"BEGIN_SESSION",sessionId:"s1",tokens:[]},{},()=>{});
-    listener({type:"PROPOSE_ACTION",action:{action:"fill",rid:"r1"},context:{sessionId:"s1"}},{},value=>{response=value;});
+    listener({type:"BEGIN_SESSION",sessionId:"s1"},{},()=>{});
+    listener({type:"PROPOSE_ACTION",sessionId:"s1",proposalId:PID,action:{action:"fill",rid:"r1"}},{},()=>{});
+    await new Promise(resolve=>setTimeout(resolve,0));
+    listener({type:"EXECUTE_PROPOSAL",sessionId:"s1",proposalId:PID},{},value=>{response=value;});
     await new Promise(resolve=>setTimeout(resolve,0));expect(response).toMatchObject(outcome);expect(activeVault.hydrate("[EMAIL_1]")).toBe("[EMAIL_1]");
   });
 });

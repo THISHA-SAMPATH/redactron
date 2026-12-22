@@ -148,7 +148,9 @@ describe("Phase 4 governance boundary", () => {
     expect(app).toContain("if(!response?.ok){setRunning(false)");
     expect(app).toContain("setRunning(false);addLocalEntry({type:\"error\",text:\"That candidate is no longer available");
     expect(app).toContain("chrome.runtime.sendMessage({type:\"STOP_AGENT\"})");
-    expect(grounder).toContain('reason:"stale_candidate"');
+    // Candidate choice moved out of the page: the grounder has no chooser; stale choices are rejected by the broker.
+    expect(grounder).not.toContain("chooseCandidates");expect(grounder).not.toContain("selectCandidate");
+    expect(await source("src/confirmationBroker.js")).toContain('"INVALID_CHOICE"');
   });
 
   it("persists guiding progress and prevents repeating the same control on the same route",()=>{

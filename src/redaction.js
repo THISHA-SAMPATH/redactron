@@ -1,6 +1,11 @@
 /* Hybrid redaction: deterministic structured recognizers always run locally;
- * optional NER spans are accepted only from the verified local ONNX worker. */
+ * optional NER spans are accepted only from the verified local ONNX worker.
+ *
+ * Single source of truth for rule-based detection. Loaded as a classic content
+ * script (scope = window) and imported for side effects by the service worker
+ * (scope = globalThis), so page snapshots and user goals use identical rules. */
 (function () {
+  const scope = typeof window !== "undefined" ? window : globalThis;
   const PATTERNS = [
     { type: "PRIVATE_KEY", regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g },
     { type: "BEARER_TOKEN", regex: /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi },
@@ -19,6 +24,7 @@
     { type: "EMAIL", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
     { type: "IPV4", regex: /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g },
     { type: "PHONE", regex: /(?:\+\d{1,3}[ .()-]?)?(?:\d[ .()-]?){9,13}\d/g, validate: value => value.replace(/\D/g, "").length >= 10 && value.replace(/\D/g, "").length <= 15 },
+    { type: "NUMERIC_ID", regex: /\b\d{16,19}\b/g },
     { type: "UUID", regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
   ];
   const NER_TYPES = new Set(["PERSON", "ORG", "LOC", "ADDRESS", "ID_NUM", "EMAIL", "PHONE", "SECRET"]);
@@ -57,13 +63,14 @@
     return {ok:residual.length===0,residualCount:residual.length};
   }
 
-  function redactText(text,counters={},nerSpans=[]) {
+  function redactText(text,counters={},nerSpans=[],options={}) {
+    const namespace=typeof options?.namespace==="string"&&/^[A-Z]*_?$/.test(options.namespace)?options.namespace:"";
     if(typeof text!=="string"||!text)return {redacted:text,hits:[],verified:true};
     const rules=collectRuleSpans(text);
     const spans=mergeSpans(rules,nerSpans,text.length);
     const hits=spans.map(span=>{
       counters[span.type]=(counters[span.type]||0)+1;
-      return {...span,token:`[${span.type}_${counters[span.type]}]`,original:text.slice(span.start,span.end)};
+      return {...span,token:`[${namespace}${span.type}_${counters[span.type]}]`,original:text.slice(span.start,span.end)};
     });
     let redacted=text;
     for(let i=hits.length-1;i>=0;i--){const hit=hits[i];redacted=redacted.slice(0,hit.start)+hit.token+redacted.slice(hit.end);}
@@ -92,10 +99,10 @@
     return {snapshot:{...snapshot,title,url,headings,elements},hits:allHits,verified:textFields.every(value=>verifyRedaction(value).ok)};
   }
 
-  window.Redactron=window.Redactron||{};
-  window.Redactron.collectRuleSpans=collectRuleSpans;
-  window.Redactron.mergeSpans=mergeSpans;
-  window.Redactron.verifyRedaction=verifyRedaction;
-  window.Redactron.redactText=redactText;
-  window.Redactron.redactSnapshot=redactSnapshot;
+  scope.Redactron=scope.Redactron||{};
+  scope.Redactron.collectRuleSpans=collectRuleSpans;
+  scope.Redactron.mergeSpans=mergeSpans;
+  scope.Redactron.verifyRedaction=verifyRedaction;
+  scope.Redactron.redactText=redactText;
+  scope.Redactron.redactSnapshot=redactSnapshot;
 })();

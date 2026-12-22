@@ -107,14 +107,25 @@ export default function App() {
     setEntries((prev) => [{ ...entry, id: nextId() }, ...prev]);
   }, []);
 
+  // Approvals happen only in the side panel. sidePanel.open() needs the click's user
+  // gesture, so it is called synchronously, before any await, with a pre-fetched window id.
+  const [windowId, setWindowId] = useState(null);
+  useEffect(() => { chrome.windows?.getCurrent?.().then(win => setWindowId(win?.id ?? null)).catch(() => {}); }, []);
+  const openApprovalPanel = useCallback(() => {
+    if (!chrome.sidePanel?.open || !Number.isInteger(windowId)) return Promise.resolve(false);
+    return chrome.sidePanel.open({ windowId }).then(() => true, () => false);
+  }, [windowId]);
+
   const startAgent = async () => {
     if (!goal.trim()) return;
+    const panelOpening = openApprovalPanel();
     setEntries([]);
     setRedactedCount(0);
     setRunning(true);
     try {
       const response=await chrome.runtime.sendMessage({ type: "START_AGENT", goal: goal.trim(), tabId: await targetTabId() });
       if(!response?.ok){setRunning(false);addLocalEntry({type:"error",text:"Could not start the guide; no action was taken."});}
+      else if(!(await panelOpening))addLocalEntry({type:"warn",text:"Open the Redactron side panel to approve actions."});
     } catch {
       setRunning(false);addLocalEntry({type:"error",text:"Could not start the guide; no action was taken."});
       chrome.runtime.sendMessage({type:"STOP_AGENT"}).catch(()=>{});
@@ -166,6 +177,7 @@ export default function App() {
         setGoal={setGoal}
         running={running}
         onStart={startAgent}
+        onOpenPanel={openApprovalPanel}
         onStop={stopAgent}
         onScan={scanPage}
         scanning={scanning}

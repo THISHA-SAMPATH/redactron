@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Play, Square, ScanEye, Loader2 } from "lucide-react";
 import DoodleArrow from "./DoodleArrow.jsx";
 
-export default function GoalPanel({ goal, setGoal, running, onStart, onStop, onScan, scanning, onScanExposure, onScrubExposure, exposureFindings=[] }) {
+export default function GoalPanel({ goal, setGoal, running, onStart, onOpenPanel, onStop, onScan, scanning, onScanExposure, onScrubExposure, exposureFindings=[] }) {
   const showDoodle = !goal.trim() && !running;
 
   return (
@@ -60,6 +60,7 @@ export default function GoalPanel({ goal, setGoal, running, onStart, onStop, onS
         </motion.button>
       </div>
 
+      {running && <button className="btn btn-ghost" onClick={() => onOpenPanel?.()}>open approval side panel</button>}
       <motion.button
         className="btn btn-ghost"
         onClick={onScan}

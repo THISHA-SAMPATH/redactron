@@ -8,7 +8,7 @@ Redactron scans visible page text and controls only after a person opens the ext
 
 The extension has no telemetry, analytics, advertising, account, or remote inference endpoint. Optional Chrome host permission is requested only when the user presses the local model download button. That action downloads the pinned quantized sentence-embedding model and tokenizer artifacts from Hugging Face into IndexedDB; it does not upload page content, goals, prompts, or identifiers. Scanning and inference do not use external hosts. This describes the code paths in this repository; it is not a claim that the browser, operating system, host page, or future dependencies make no network requests.
 
-Original values needed to fill a confirmed action are held in a short-lived JavaScript `Map` in the content-script isolated world (`src/tokenVault.js`). The map is not written to extension storage and is wiped when its session ends. The page itself may retain values entered into its DOM, and browser/OS memory behavior is outside this extension's control.
+Original values from your goal are held only in service-worker memory for the session and are sent to the page only for a fill you approved in the side panel. Page values needed for a fill are held in a short-lived JavaScript `Map` in the content-script isolated world (`src/tokenVault.js`). The map is not written to extension storage and is wiped when its session ends. The page itself may retain values entered into its DOM, and browser/OS memory behavior is outside this extension's control.
 
 The extension stores a sanitized hash-chained audit ledger in `chrome.storage.local`: timestamp, page origin, event/action type, entity counts, and hashes. It is not designed to store raw page values, goals, or model prompts. Local model assets, if supplied, are stored as package files or browser-managed IndexedDB cache; users can remove extension data through Chrome settings.
 
@@ -17,7 +17,8 @@ The extension stores a sanitized hash-chained audit ledger in `chrome.storage.lo
 | Permission | Purpose and use |
 |---|---|
 | `activeTab` | Grants temporary access to the tab after the user invokes the extension; no broad host permission is requested. |
-| `scripting` | Injects the extractor, redactor, grounding, exposure scan, and confirmation overlay into that user-permitted tab. |
+| `scripting` | Injects the extractor, redactor, grounding, exposure scan, and display-only guide overlay into that user-permitted tab. |
+| `sidePanel` | Shows the approval panel. Actions are approved only there, in extension UI that web pages cannot script. |
 | `storage` | Persists sanitized audit receipts in `chrome.storage.local` and supports removal of legacy provider-key entries during startup migration. It is not used to store page values or API keys. |
 | `offscreen` | Creates a packaged extension offscreen document to host local inference Web Workers where MV3 service workers cannot own those workers. |
 

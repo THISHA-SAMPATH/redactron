@@ -11,6 +11,7 @@ required.add("dist/semantic/ort-wasm-simd-threaded.jsep.mjs");
 const manifest = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
 required.add(manifest.background.service_worker);
 required.add(manifest.action.default_popup);
+required.add(manifest.side_panel.default_path);
 
 async function inspectHtml(relativePath) {
   const html = await readFile(join(root, relativePath), "utf8");
@@ -22,6 +23,7 @@ async function inspectHtml(relativePath) {
 }
 
 await inspectHtml(manifest.action.default_popup);
+await inspectHtml(manifest.side_panel.default_path);
 await inspectHtml("src/nerHost.html");
 
 const hostSource = await readFile(join(root, "src/nerHost.js"), "utf8");

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Phase 1.5 security fixes
+
+- Security: action approval and candidate choice moved from the in-page overlay to the extension side panel; page overlay is display-only in a closed shadow root. Fixes page scripts being able to approve actions.
+- Security: goal redaction now uses the shared `src/redaction.js` rules (adds JWT, Google API key, PEM private key, IBAN, checksum-validated cards/Aadhaar) and the goal is no longer sent to the page. Adds a `NUMERIC_ID` rule for bare 16–19 digit runs.
+- Adds `sidePanel` permission.
+
 ## 1.0.0 — Local privacy and governed actions
 
 This release evolves Redactron from a cloud-dependent browser-assistant prototype into a local-first, confirmation-governed privacy platform.

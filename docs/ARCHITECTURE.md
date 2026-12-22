@@ -17,7 +17,7 @@ flowchart TD
   LW -->|candidate similarity scores| B
   B -->|origin/action/expiry capability| G[actionGrounder]
   G -->|risk and destination metadata| U
-  U -->|explicit confirm| G
+  U -->|approve in side panel| G
   G -->|approved action; hydrate placeholder in memory| DOM
   C -->|local/session storage findings (counts only)| P
   B -->|SHA-256 receipt metadata| AL[chrome.storage.local audit ledger]
@@ -29,9 +29,9 @@ flowchart TD
 1. Opening the extension action grants temporary `activeTab` access. The popup asks the MV3 service worker to scan or guide the current tab.
 2. The worker injects packaged scripts into that tab on demand. `src/pageStateExtractor.js` filters password/hidden/secret controls and invisible/off-viewport elements before reading eligible values. Page URL is origin plus pathname.
 3. `src/content.js` sends eligible text to the local NER worker. `src/redaction.js` merges local ONNX spans (only after digest verification) with checksum-aware rules, replaces exact original offsets with typed placeholders, and verifies residual structured leaks.
-4. The page snapshot returned to the worker/popup contains redacted strings and entity counts. User goal text is similarly sanitized before a model prompt. Goal/page placeholder-to-original mappings are held in content-script RAM for the session and are used only after the user confirms a fill.
+4. The page snapshot returned to the worker/popup contains redacted strings and entity counts. User goal text is similarly sanitized before a model prompt. Goal placeholder-to-original mappings stay in service-worker memory and are hydrated there only for a fill approved in the side panel; page mappings are held in content-script RAM for the current proposal.
 5. `src/background.js` sends only the redacted goal and PII-redacted semantic descriptors to the offscreen document. The ONNX NER and CPU WASM sentence-embedding models run in separate Web Workers. Missing semantic weights select deterministic TF-IDF + character-trigram scoring.
-6. A model candidate must pass JSON schema parsing and `src/capabilityBroker.js` checks. The content script resolves only the current RID to a visible, connected, expected control. `src/actionGrounder.js` exposes consequence metadata and waits for explicit confirmation.
+6. A model candidate must pass JSON schema parsing and `src/capabilityBroker.js` checks. The content script resolves only the current RID to a visible, connected, expected control. `src/actionGrounder.js` parks the action under an extension-issued proposal ID and returns consequence metadata; approval happens only in the side panel (`sidepanel/`, `src/confirmationBroker.js`), after which the parked action is re-validated and executed once.
 7. Exposure findings contain opaque IDs, storage area, and entity counts across the extension message boundary. Exact keys remain in content-script RAM until the user selects scrub. Stop and page unload clear session token mappings.
 8. `src/auditLedger.js` stores a chain of hashes over timestamp, origin, event/action type, entity counts, and previous hash. No raw DOM strings, goal text, original values, or model output are receipts.
 

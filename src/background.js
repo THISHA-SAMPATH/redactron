@@ -1,5 +1,6 @@
-import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase } from "./agentLoop.js";
-import { createCapability, authorizeCapability, cancelCapability } from "./capabilityBroker.js";
+import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase, hydrateGoalValue } from "./agentLoop.js";
+import { createCapability, authorizeCapability, cancelCapability, isCapabilityActive } from "./capabilityBroker.js";
+import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary } from "./confirmationBroker.js";
 import { appendReceipt, verifyLedger } from "./auditLedger.js";
 import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "./guidingSession.js";
 
@@ -17,6 +18,39 @@ const pending=new Map();let offscreenCreation;let sequence=0;
 const MODEL_DOWNLOAD_ORIGINS=["https://huggingface.co/*","https://*.huggingface.co/*","https://hf.co/*","https://*.hf.co/*"];
 let modelDownloadTask=null,modelDownloadCancelled=false;
 
+/* ---- Side panel: the only context that can approve an action or pick a candidate ---- */
+const SIDE_PANEL_PATH="sidepanel/sidepanel.html",SIDE_PANEL_PORT="redactron-sidepanel";
+const panelPorts=new Set();
+let pendingDecision=null,lastPanelEvent=null;
+// Content scripts report the *page* URL as sender.url, and sidepanel.html is not web-accessible,
+// so only an extension-origin document at this exact path can pass.
+function isSidePanelSender(sender){return !!sender&&sender.id===chrome.runtime.id&&typeof sender.url==="string"&&sender.url.startsWith(chrome.runtime.getURL(SIDE_PANEL_PATH));}
+chrome.runtime.onConnect?.addListener(port=>{
+  if(port.name!==SIDE_PANEL_PORT||!isSidePanelSender(port.sender)){try{port.disconnect();}catch{}return;}
+  panelPorts.add(port);
+  port.onDisconnect.addListener(()=>panelPorts.delete(port));
+  port.onMessage.addListener(message=>handlePanelMessage(message));
+  try{port.postMessage(panelState());}catch{}
+});
+function panelState(){return{type:"STATE",running:!!agentState.running,sessionId:agentState.sessionId,goal:agentState.goal?redactText(String(agentState.goal)).slice(0,200):"",stepNumber:agentState.guidingSession?.stepNumber||0,pending:panelView(pendingDecision?.state),last:lastPanelEvent};}
+function broadcastPanel(){const state=panelState();for(const port of panelPorts){try{port.postMessage(state);}catch{panelPorts.delete(port);}}}
+function panelEvent(kind,code,reason){lastPanelEvent={kind,code,...(typeof reason==="string"?{reason:redactText(reason).slice(0,160)}:{}),ts:Date.now()};broadcastPanel();}
+function handlePanelMessage(message){
+  if(!message||typeof message.type!=="string")return;
+  if(message.type==="PING"||message.type==="GET_STATE"){broadcastPanel();return;}
+  if(message.type==="STOP"){stopAgent();return;}
+  if(message.type==="DECIDE"){const verdict=evaluateDecision(pendingDecision?.state,message);if(!verdict.ok){panelEvent("error",verdict.code);return;}settlePending({approved:verdict.approved});return;}
+  if(message.type==="CHOOSE"){const verdict=evaluateChoice(pendingDecision?.state,message);if(!verdict.ok){panelEvent("error",verdict.code);return;}settlePending({candidate:verdict.candidate});}
+}
+function awaitDecision(state){
+  settlePending({approved:false,candidate:null,code:"SUPERSEDED"});
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>{if(pendingDecision?.state===state){state.settled=true;settlePending({approved:false,candidate:null,code:state.kind==="confirm"?"CONFIRMATION_EXPIRED":"CHOICE_EXPIRED"});}},Math.max(0,state.expiresAt-Date.now()));
+    pendingDecision={state,resolve,timer};broadcastPanel();
+  });
+}
+function settlePending(result){const current=pendingDecision;if(!current)return;pendingDecision=null;clearTimeout(current.timer);current.state.settled=true;current.resolve(result);broadcastPanel();}
+
 chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
   if(!msg||typeof msg.type!=="string")return false;
   if((msg.type==="NER_RESULT"||msg.type==="LLM_RESULT")&&msg.target==="background"){
@@ -28,12 +62,11 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
     case"STOP_AGENT":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}stopAgent();sendResponse({ok:true});return false;
     case"STOP_GUIDING_FROM_PAGE":if(!sender.tab?.id||sender.tab.id!==agentState.tabId||msg.sessionId!==agentState.sessionId){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}stopAgent();sendResponse({ok:true});return false;
     case"AGENT_CANDIDATE_SELECTED":{
-      const fromPage=!!sender.tab?.id&&sender.tab.id===agentState.tabId,fromPopup=isPopupSender(sender);
-      if(!agentState.running||msg.sessionId!==agentState.sessionId||(!fromPage&&!fromPopup)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}
-      const candidate=agentState.pendingChoices?.get(msg.rid);
-      if(!candidate||!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:candidate.action})){sendResponse({ok:false,code:"CAPABILITY_REJECTED"});return false;}
-      if(fromPopup)chrome.tabs.sendMessage(agentState.tabId,{type:"EXTERNAL_CANDIDATE_SELECTED",sessionId:agentState.sessionId,rid:msg.rid}).catch(()=>{});
-      agentState.pendingChoices=null;sendResponse({ok:true});return false;
+      // Extension UI only (popup or side panel). Page/content-script senders are rejected.
+      if(!agentState.running||(!isPopupSender(sender)&&!isSidePanelSender(sender))){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}
+      const state=pendingDecision?.state,verdict=evaluateChoice(state,{sessionId:msg.sessionId,choiceId:state?.choiceId,rid:msg.rid});
+      if(!verdict.ok){sendResponse({ok:false,code:verdict.code});return false;}
+      settlePending({candidate:verdict.candidate});sendResponse({ok:true});return false;
     }
     case"SCAN_PAGE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}relayScan(msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"SCAN_EXPOSURE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}scanExposure(msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
@@ -78,12 +111,16 @@ async function startAgent(goal,tabId){
   const tab=await activeTab(tabId);if(!tab?.id||!tab.url){log("error","PAGE_UNAVAILABLE");return;}let origin;try{origin=new URL(tab.url).origin;}catch{log("error","PAGE_UNAVAILABLE");return;}try{await inject(tab.id);}catch{log("error","PAGE_UNAVAILABLE");return;}
   const goalTokens=collectSensitiveTokens(goal);goal=redactText(goal);
   const sessionId=crypto.randomUUID(),decomposition=decomposeGoal(goal),guidingSession=createGuidingSession({tabId:tab.id,goal,targetTopic:decomposition.targetTopic,terminalIntent:decomposition.terminalIntent,maxSteps:MAX_STEPS}),capability=createCapability({sessionId,allowedOrigin:origin,maxSteps:MAX_STEPS});
-  agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0,guidingSession,pendingChoices:null};await chrome.storage.session.set({[SESSION_KEY]:guidingSession});await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:goalTokens});
+  agentState={running:true,sessionId,capability,goal,tabId:tab.id,origin,history:[],stepCount:0,guidingSession,pendingChoices:null};lastPanelEvent=null;broadcastPanel();await chrome.storage.session.set({[SESSION_KEY]:guidingSession});
+  // The page receives only the session ID and step number: never the goal or its original values.
+  const pageContext=()=>({stepNumber:agentState.guidingSession.stepNumber});
+  const beginSession=()=>chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,context:pageContext()});
+  await beginSession();
   while(agentState.running&&agentState.stepCount<MAX_STEPS){
     try{
       const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}
-      try{await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:goalTokens,context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal}});}catch{await inject(tab.id);await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:goalTokens,context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal}});}
-      let response;try{response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}catch{await inject(tab.id);await chrome.tabs.sendMessage(tab.id,{type:"BEGIN_SESSION",sessionId,tokens:goalTokens,context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal}});response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}
+      try{await beginSession();}catch{await inject(tab.id);await beginSession();}
+      let response;try{response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}catch{await inject(tab.id);await beginSession();response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}
       const planningSnapshot=filterCompletedTargets(response.snapshot,agentState.guidingSession.completedSteps,currentTab.url),phase=getGuidePhase(goal,planningSnapshot,agentState.guidingSession.completedSteps),sequenceContext={completedSteps:agentState.guidingSession.completedSteps,pathname:new URL(currentTab.url).pathname,phase:phase.phase,targetTopic:agentState.guidingSession.targetTopic};log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});
       if(phase.phase==="action"&&phase.terminalIntent==="open"&&phase.targetTopic){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
       const local=await requestLlm("STATUS");let action;
@@ -93,22 +130,48 @@ async function startAgent(goal,tabId){
       if(action.action==="unclear"||action.action==="done"){if(action.action==="unclear")log("info","NO_SAFE_ACTION",undefined,undefined,action.reason);agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
       if(action.action==="disambiguate"){
         action=validateDisambiguation(action,planningSnapshot,goal);if(action.action!=="disambiguate"){log("info","NO_SAFE_ACTION",undefined,undefined,action.reason);break;}
-        const validatedCandidates=action.candidates.filter(candidate=>agentState.capability.allowedActions.includes(candidate.action));if(validatedCandidates.length<2){log("error","CAPABILITY_REJECTED");break;}action={...action,candidates:validatedCandidates.slice(0,3)};agentState.pendingChoices=new Map(action.candidates.map(candidate=>[candidate.rid,candidate]));log("step","CANDIDATES_READY",undefined,undefined,action.reason,action.candidates);
+        const validatedCandidates=action.candidates.filter(candidate=>agentState.capability.allowedActions.includes(candidate.action));if(validatedCandidates.length<2){log("error","CAPABILITY_REJECTED");break;}
+        const candidates=validatedCandidates.slice(0,3);log("step","CANDIDATES_READY",undefined,undefined,action.reason,candidates);
+        try{await chrome.tabs.sendMessage(tab.id,{type:"UPDATE_GUIDE",sessionId,context:pageContext(),status:"Choose the matching control in the Redactron side panel."});}catch{}
+        const choice=await awaitDecision(createPendingChoice({sessionId,choiceId:crypto.randomUUID(),candidates}));
+        if(!agentState.running||agentState.sessionId!==sessionId)break;
+        if(!choice?.candidate){log("info",choice?.code==="CHOICE_EXPIRED"?"CHOICE_EXPIRED":"CHOICE_CANCELLED");break;}
+        if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:choice.candidate.action})){log("error","CAPABILITY_REJECTED");break;}
+        action=choice.candidate;
       }else if(!authorizeCapability(agentState.capability,{sessionId:agentState.sessionId,origin:agentState.origin,action:action.action})){log("error","CAPABILITY_REJECTED");break;}
       log("step","PLAN_MATCH",undefined,undefined,action.reason);
-      const result=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",action,sessionId,context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal}});agentState.pendingChoices=null;
+      // 1) Page grounds + inspects and parks the action under an extension-issued ID. Nothing executes yet.
+      const proposalId=crypto.randomUUID();
+      const pageAction={action:action.action,rid:action.rid,...(action.action==="fill"?{value:String(action.value??"")}:{}),reason:typeof action.reason==="string"?action.reason:"",targetName:action.targetName,targetRole:action.targetRole};
+      const proposed=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",sessionId,proposalId,action:pageAction,context:pageContext()});
+      if(!proposed?.ok||proposed.proposal?.proposalId!==proposalId){log("error","TARGET_REJECTED",undefined,undefined,typeof proposed?.reason==="string"?proposed.reason:"TARGET_REJECTED");break;}
+      const summary=sanitizeSummary(proposed.proposal,redactText);
+      const cancelInPage=()=>chrome.tabs.sendMessage(tab.id,{type:"CANCEL_PROPOSAL",sessionId,proposalId}).catch(()=>{});
+      if(summary.blockedReason){panelEvent("blocked","ACTION_BLOCKED",`Blocked: ${summary.blockedReason.replaceAll("_"," ")} (${summary.action} · ${summary.label})`);log("error","ACTION_BLOCKED",undefined,undefined,summary.blockedReason);await cancelInPage();break;}
+      // 2) Only the side panel can approve. The decision is bound to sessionId + proposalId and single-use.
+      const decision=await awaitDecision(createPendingConfirmation({sessionId,proposalId,summary,requiresAcknowledgement:proposed.proposal.requiresAcknowledgement}));
+      if(!agentState.running||agentState.sessionId!==sessionId){await cancelInPage();break;}
+      if(!decision?.approved){await cancelInPage();log("info",decision?.code==="CONFIRMATION_EXPIRED"?"CONFIRMATION_EXPIRED":"DECLINED_BY_USER");break;}
+      // 3) Re-check origin and capability immediately before execution.
+      const execTab=await chrome.tabs.get(tab.id);let execOrigin="";try{execOrigin=new URL(execTab.url).origin;}catch{}
+      if(execOrigin!==agentState.origin){await cancelInPage();log("error","ORIGIN_CHANGED");break;}
+      if(!isCapabilityActive(agentState.capability,{sessionId,origin:agentState.origin})){await cancelInPage();log("error","CAPABILITY_REJECTED");break;}
+      // 4) Goal originals are hydrated here (service worker) and sent only to this tab, only for an approved fill.
+      const fillValue=action.action==="fill"?hydrateGoalValue(String(action.value??""),goalTokens):undefined;
+      const result=await chrome.tabs.sendMessage(tab.id,{type:"EXECUTE_PROPOSAL",sessionId,proposalId,...(fillValue!==undefined?{fillValue}:{})});
       if(!result?.ok){log("error","TARGET_REJECTED",undefined,undefined,typeof result?.reason==="string"?result.reason:"TARGET_REJECTED");break;}if(!result.executed)break;
       const executedAction=result.action||action,executedLabel=result.label||planningSnapshot.elements.find(element=>element.rid===executedAction.rid)?.accessibleName||"control";agentState.history.push({action:executedAction.action,rid:executedAction.rid,label:executedLabel});agentState.guidingSession=recordCompletedStep(agentState.guidingSession,executedLabel,currentTab.url,executedAction.rid);agentState.stepCount++;await persistGuidingSession();await record(currentTab,"action",executedAction.action,response.hitsByType);log("step","GUIDING_STEP_COMPLETE",agentState.guidingSession.stepNumber-1,undefined,`Completed step ${agentState.guidingSession.stepNumber-1}: ${redactText(executedLabel).slice(0,80)}`);
       if(!agentState.guidingSession.active){log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
-      try{await chrome.tabs.sendMessage(tab.id,{type:"UPDATE_GUIDE",context:{sessionId,stepNumber:agentState.guidingSession.stepNumber,goal:agentState.guidingSession.goal},status:"Step confirmed · finding the next safe action…"});}catch{}
+      broadcastPanel();
+      try{await chrome.tabs.sendMessage(tab.id,{type:"UPDATE_GUIDE",sessionId,context:pageContext(),status:"Step confirmed · finding the next safe action…"});}catch{}
       try{await chrome.tabs.sendMessage(tab.id,{type:"WAIT_FOR_SETTLE"});}catch{await new Promise(resolve=>setTimeout(resolve,1200));}
     }catch{log("error","LOCAL_LLM_UNAVAILABLE");break;}
   }
-  if(agentState.sessionId===sessionId){if(agentState.running&&agentState.guidingSession?.active){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");}agentState.running=false;agentState.pendingChoices=null;cancelCapability(agentState.capability);try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId});}catch{}}goalTokens.length=0;
+  if(agentState.sessionId===sessionId){if(agentState.running&&agentState.guidingSession?.active){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");}agentState.running=false;agentState.pendingChoices=null;cancelCapability(agentState.capability);settlePending({approved:false,candidate:null,code:"SESSION_ENDED"});try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId});}catch{}broadcastPanel();}goalTokens.length=0;
 }
 function filterCompletedTargets(snapshot,completedSteps,url){return{...snapshot,elements:(snapshot.elements||[]).filter(element=>!wasStepCompleted(completedSteps,element.accessibleName||element.label||element.text||element.placeholder,url))};}
 async function persistGuidingSession(){if(agentState.guidingSession)await chrome.storage.session.set({[SESSION_KEY]:agentState.guidingSession});}
-function stopAgent(){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId}).catch(()=>{});log("info","STOPPED_BY_USER");}
+function stopAgent(){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;settlePending({approved:false,candidate:null,code:"STOPPED_BY_USER"});agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId}).catch(()=>{});log("info","STOPPED_BY_USER");}
 async function scanExposure(tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCAN_EXPOSURE"});}
 async function scrubExposure(ids,tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCRUB_EXPOSURE",ids});}
 async function record(tab,eventType,actionType,entityCounts){try{await appendReceipt(chrome.storage.local,{origin:new URL(tab.url).origin,eventType,actionType,entityCounts});}catch{log("warn","AUDIT_WRITE_FAILED");}}

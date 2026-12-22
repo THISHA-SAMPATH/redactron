@@ -3,7 +3,13 @@
   "name": "Redactron — Privacy-First Web Copilot",
   "version": "1.0.0",
   "description": "A local browser assistant that scans visible page controls and redacts sensitive data on-device.",
-  "permissions": ["activeTab", "scripting", "storage", "offscreen"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "offscreen",
+    "sidePanel"
+  ],
   "optional_host_permissions": [
     "https://huggingface.co/*",
     "https://*.huggingface.co/*",
@@ -20,6 +26,9 @@
   "action": {
     "default_popup": "popup/popup.html",
     "default_title": "Redactron"
+  },
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
   },
   "icons": {
     "16": "icons/icon16.png",

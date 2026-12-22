@@ -7,7 +7,7 @@
 - **Zero-cloud PII and secret redaction:** The content script extracts visible interactive controls and selected page context, redacts PII and secrets, and scans `localStorage` and `sessionStorage` locally. Redaction placeholders are resolved from a volatile session token vault and are not written to the audit ledger.
 - **Local CPU WebAssembly semantic grounding:** The explicitly user-downloaded, pinned `Xenova/all-MiniLM-L6-v2` sentence embedding model runs with Transformers.js and ONNX Runtime Web on CPU WebAssembly. Before model setup, Redactron uses a domain-agnostic TF-IDF and character-trigram cosine ranker. Inference and scanning require no WebGPU and do not use cloud LLM endpoints.
 - **Anti-cloaking extraction:** Extraction checks ancestor visibility and viewport bounds, traverses open Shadow DOM roots, and recognizes visible modal, menu, and listbox layers. It filters hidden and off-screen content while retaining supported accessible overlays and stretched links. PII-redacted semantic descriptors combine role, accessible name, and landmark context.
-- **CapabilityBroker and Pre-Execution Consequence Confirmation:** Natural-language goals are split into a topic and terminal intent. Redactron discovers a topic, can use a visible search field when no relevant navigation control is found, then plans the requested action. Close matches are shown as explicit choices. A floating Shadow DOM guide shows progress and consequences; every click or fill requires CapabilityBroker authorization and explicit confirmation.
+- **CapabilityBroker and Pre-Execution Consequence Confirmation:** Natural-language goals are split into a topic and terminal intent. Redactron discovers a topic, can use a visible search field when no relevant navigation control is found, then plans the requested action. Close matches are shown as explicit choices. A display-only page guide (closed Shadow DOM) highlights the target; the action, its consequences and any choices are reviewed in the extension side panel, and every click or fill requires CapabilityBroker authorization plus explicit approval there. Page scripts cannot reach the approval UI.
 - **Capability and audit controls:** `CapabilityBroker` authorizes actions for the active origin and bounded session. Approved actions are recorded in a local SHA-256 hash-chained receipt ledger that can be verified from the popup.
 
 ## Architecture and data flow
@@ -28,7 +28,7 @@ Content script ─── open Shadow DOM extraction, visibility checks, redactio
 Offscreen inference host ─── CPU WASM MiniLM embeddings, or TF-IDF/trigram fallback
              │
              ▼
-Grounded candidate → consequence-aware Shadow DOM guide → user confirmation
+Grounded candidate → parked proposal → side-panel approval → re-validation → execution
 ```
 
 The extension uses user-invoked `activeTab` and `scripting` access; it does not inject content scripts declaratively into every site. The extension CSP and inference worker constrain runtime inference to packaged extension assets. Network access to model hosts is requested only during the user-initiated model download. Page data and prompts are not included in that download.
@@ -67,7 +67,7 @@ The `dist/` directory contains worker/runtime assets and the release archive; it
 - Open Shadow DOM is traversed; closed Shadow DOM cannot be inspected by page scripts.
 - The MiniLM model is optional and is not the PII redactor. Until installed, semantic ranking uses the local fallback. The checked-in NER manifest is rules-only unless separately trained ONNX weights are installed.
 - A page can change between scan and confirmation. Redactron re-extracts before grounding, checks visibility, role, action type, and exact accessible name when recovering a stale RID, and fails closed if recovery is not unique.
-- Confirmation reduces unintended actions but does not make a hostile webpage safe. Users should review the highlighted target and consequence badge, especially for submissions and cross-origin destinations.
+- Confirmation reduces unintended actions but does not make a hostile webpage safe. Users should review the target and consequences shown in the side panel, especially for submissions and cross-origin destinations.
 - The first model download requires explicit permission and network access to the approved artifact hosts. Redactron does not download weights during page scanning or inference. This describes the extension's code path, not a guarantee about Chrome, the operating system, or unrelated software.
 - No security system is guaranteed to be completely secure. See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for the disclosure policy, threat coverage, and non-guarantees.
 

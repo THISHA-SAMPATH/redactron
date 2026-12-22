@@ -29,7 +29,7 @@ const files = [
   "dist/semantic/ort-wasm-simd-threaded.jsep.wasm",
   "dist/semantic/ort-wasm-simd-threaded.jsep.mjs",
 ];
-files.push(...await walk("icons"), ...await walk("popup/fonts"), ...await walk("src"));
+files.push(...await walk("icons"), ...await walk("popup/fonts"), ...await walk("src"), ...await walk("sidepanel"));
 const entries = [...new Set(files)].sort().map(path => ({
   name: path.split(sep).join("/"),
   data: readFile(join(root, path)),

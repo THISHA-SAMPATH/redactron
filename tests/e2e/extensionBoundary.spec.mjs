@@ -12,7 +12,7 @@ let server, baseUrl, context, userDataDir;
 
 async function prepareTestExtension(destination) {
   await mkdir(destination, { recursive: true });
-  for (const name of ["manifest.json", "popup", "src", "dist", "models", "icons"]) {
+  for (const name of ["manifest.json", "popup", "sidepanel", "src", "dist", "models", "icons"]) {
     await cp(path.join(ROOT, name), path.join(destination, name), { recursive: true });
   }
   const manifest = JSON.parse(await readFile(path.join(destination, "manifest.json"), "utf8"));
@@ -35,7 +35,7 @@ test.afterAll(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
-test("unpacked MV3 extension stays local, excludes cloaked fields, confirms actions and records safe receipts", async () => {
+test("unpacked MV3 extension stays local, excludes cloaked fields, approves only via the side panel and records safe receipts", async () => {
   userDataDir = await mkdtemp(path.join(tmpdir(), "redactron-pw-"));
   const testExtensionRoot = path.join(userDataDir, "unpacked-extension");
   await prepareTestExtension(testExtensionRoot);
@@ -84,12 +84,37 @@ test("unpacked MV3 extension stays local, excludes cloaked fields, confirms acti
   expect(snapshotText).not.toContain("e2e.person@example.test");
   expect(snapshotText).not.toContain("234567890124");
 
+  // Approvals live only in the extension side panel. Playwright cannot drive Chrome's
+  // native side-panel surface, so the same extension page is opened as a tab: it passes
+  // the identical extension-origin sender check and runs the identical code.
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel/sidepanel.html`);
+  await expect(panel.locator("#status")).toHaveText(/Idle|Guiding/);
+
   await popup.locator("#goalInput").fill("click Continue");
   await popup.getByRole("button", { name: /start guiding/i }).click();
   const overlay = page.locator("#redactron-quick-guide");
-  await expect(overlay).toBeVisible();
-  await overlay.getByRole("checkbox", { name: "Acknowledge the displayed action consequences" }).check();
-  await overlay.getByRole("button", { name: "Approve This Exact Action" }).click();
+  await expect(overlay).toBeAttached();
+  await expect(panel.getByRole("button", { name: "Approve" })).toBeVisible();
+
+  // Hostile page script: the HUD is a closed shadow root with no approve/ack controls,
+  // and nothing it can click or dispatch reaches the side panel.
+  const pageView = await page.evaluate(() => {
+    const host = document.getElementById("redactron-quick-guide");
+    const buttons = Array.from(document.querySelectorAll("button,input[type=checkbox]"));
+    buttons.forEach(node => { node.click(); node.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    return { shadowRoot: host?.shadowRoot ?? null, html: document.documentElement.outerHTML };
+  });
+  expect(pageView.shadowRoot).toBeNull();
+  expect(pageView.html).not.toContain("click Continue");
+  expect(pageView.html).not.toMatch(/Approve This Exact Action|I reviewed these consequences/);
+  await page.waitForTimeout(500);
+  await expect(page).not.toHaveURL(/#confirmed$/);
+
+  const approve = panel.getByRole("button", { name: "Approve" });
+  await expect(approve).toBeDisabled();
+  await panel.getByRole("checkbox", { name: "I reviewed these consequences" }).check();
+  await approve.click();
   await expect(page).toHaveURL(/#confirmed$/);
   await expect(page.locator("#counter")).toHaveText("0");
 

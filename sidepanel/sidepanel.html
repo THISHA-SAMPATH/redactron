@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Redactron approvals</title>
+<link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="sp-header">
+    <h1>Redactron</h1>
+    <span id="status" class="sp-status" role="status" aria-live="polite">Connecting…</span>
+  </header>
+  <p class="sp-note">Actions on the page run only after you approve them here. Detection and planning run locally in this browser; this does not guarantee every sensitive value is detected.</p>
+  <section class="sp-goal" aria-label="Current goal">
+    <h2>Goal (redacted)</h2>
+    <p id="goal" class="sp-goal-text">No active guide.</p>
+  </section>
+  <section id="pending" class="sp-pending" aria-live="polite" hidden></section>
+  <p id="last" class="sp-last" role="status" aria-live="polite"></p>
+  <button id="stop" class="sp-button sp-secondary" type="button" disabled>Stop guide</button>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

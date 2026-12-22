@@ -1,27 +1,27 @@
 import { inferModality, scoreDescriptors } from "./semanticFallback.js";
 const SYSTEM_PROMPT = "Semantic ranking receives only redacted candidate descriptors and returns scores; actions remain capability-checked and user-confirmed.";
 
-// Worker-side sanitizer: offsets remain tied to the exact original string.
-const SENSITIVE_PATTERNS = [
-  ["EMAIL",/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g],
-  ["AWS_ACCESS_KEY",/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g],
-  ["GITHUB_TOKEN",/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g],
-  ["VENDOR_SECRET",/\b(?:sk|pk|rk)[-_](?:live|test|proj|ant)?[-_]?(?:api\d{0,2}[-_])?[A-Za-z0-9]{10,}(?:[-_][A-Za-z0-9]{4,})*\b/gi],
-  ["BEARER_TOKEN",/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi],
-  ["PAN",/\b[A-Z]{5}[0-9]{4}[A-Z]\b/gi],
-  ["SSN",/\b\d{3}-\d{2}-\d{4}\b/g],
-  ["AADHAAR",/\b[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}\b/g],
-  ["PAYMENT_CARD",/\b\d(?:[ -]?\d){12,18}\b/g],
-  ["PHONE",/(?:\+\d{1,3}[ .()-]?)?(?:\d[ .()-]?){9,13}\d/g],
-  ["NUMERIC_ID",/\b\d{10,19}\b/g],
-];
+import "./redaction.js";
+
+// Goal redaction uses the exact rule set from src/redaction.js (single source of
+// truth). Goal placeholders are namespaced [GOAL_<TYPE>_<n>] so they never collide
+// with page-value placeholders. Fail closed: an unverifiable result yields no tokens.
+const RULES=(typeof window!=="undefined"?window:globalThis).Redactron;
+if(typeof RULES?.redactText!=="function")throw new Error("REDACTION_RULES_UNAVAILABLE");
+const ruleRedact=RULES.redactText;
 function redactTextWithTokens(value,namespace="GOAL_") {
   if(typeof value!=="string")return{text:value,tokens:[]};
-  const spans=[];for(const[type,regex]of SENSITIVE_PATTERNS)for(const match of value.matchAll(regex))spans.push({start:match.index,end:match.index+match[0].length,type});
-  spans.sort((a,b)=>a.start-b.start||b.end-a.end);const counts={},chosen=[];let end=-1;
-  for(const span of spans){if(span.start<end)continue;const index=counts[span.type]=(counts[span.type]||0)+1;chosen.push({...span,token:`[${namespace}${span.type}_${index}]`});end=span.end;}
-  let text=value;for(let i=chosen.length-1;i>=0;i--){const span=chosen[i];text=text.slice(0,span.start)+span.token+text.slice(span.end);}
-  return{text,tokens:chosen.map(span=>({token:span.token,original:value.slice(span.start,span.end)}))};
+  const result=ruleRedact(value,{},[],{namespace});
+  if(!result.verified||result.redacted==="[REDACTED_UNVERIFIED]")return{text:"[REDACTED_UNVERIFIED]",tokens:[]};
+  return{text:result.redacted,tokens:result.hits.map(hit=>({token:hit.token,original:hit.original}))};
+}
+const GOAL_TOKEN=/\[GOAL_[A-Z][A-Z0-9_]*_\d+\]/g;
+// Background-only: replaces goal placeholders with originals immediately before an
+// approved fill is dispatched to the tab. Unknown placeholders are left untouched.
+function hydrateGoalValue(value,tokens=[]){
+  if(typeof value!=="string")return value;
+  const map=new Map((tokens||[]).filter(item=>typeof item?.token==="string"&&typeof item.original==="string").map(item=>[item.token,item.original]));
+  return value.replace(GOAL_TOKEN,token=>map.get(token)??token);
 }
 function redactText(value){return redactTextWithTokens(value).text;}
 function collectSensitiveTokens(value){return redactTextWithTokens(value).tokens;}
@@ -153,4 +153,4 @@ function searchFirstFallback(goal,snapshot,sequence={}){
 }
 function alreadyCompleted(element,steps,pathname){const label=String(element.accessibleName||element.label||element.text||element.placeholder||"").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");return(steps||[]).some(step=>step.pathname===pathname&&step.normalizedLabel===label);}
 
-export {SYSTEM_PROMPT,buildUserPrompt,parseAgentResponse,validateAgentProposal,validateDisambiguation,proposalFromScores,redactText,collectSensitiveTokens,deterministicPlan};
+export {SYSTEM_PROMPT,hydrateGoalValue,buildUserPrompt,parseAgentResponse,validateAgentProposal,validateDisambiguation,proposalFromScores,redactText,collectSensitiveTokens,deterministicPlan};
