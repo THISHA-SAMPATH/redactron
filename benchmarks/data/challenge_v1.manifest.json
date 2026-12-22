@@ -1,0 +1,109 @@
+{
+  "version": "challenge-1.0.0",
+  "seed": 7031,
+  "records": 720,
+  "families": {
+    "international_names": {
+      "dev": 40,
+      "test": 40,
+      "negative": 0
+    },
+    "address_structures": {
+      "dev": 40,
+      "test": 40,
+      "negative": 0
+    },
+    "multiline": {
+      "dev": 40,
+      "test": 40,
+      "negative": 0
+    },
+    "multi_entity": {
+      "dev": 40,
+      "test": 40,
+      "negative": 0
+    },
+    "obfuscated": {
+      "dev": 40,
+      "test": 40,
+      "negative": 0
+    },
+    "mixed_separators": {
+      "dev": 40,
+      "test": 40,
+      "negative": 0
+    },
+    "unstructured": {
+      "dev": 40,
+      "test": 40,
+      "negative": 0
+    },
+    "false_positive_collisions": {
+      "dev": 40,
+      "test": 40,
+      "negative": 80
+    },
+    "context_dependent": {
+      "dev": 40,
+      "test": 40,
+      "negative": 40
+    }
+  },
+  "entity_counts": {
+    "PERSON": {
+      "dev": 91,
+      "test": 86
+    },
+    "ADDRESS": {
+      "dev": 40,
+      "test": 67
+    },
+    "PHONE": {
+      "dev": 84,
+      "test": 50
+    },
+    "EMAIL": {
+      "dev": 94,
+      "test": 24
+    },
+    "CREDIT_CARD": {
+      "dev": 33,
+      "test": 37
+    },
+    "IBAN": {
+      "dev": 10,
+      "test": 37
+    },
+    "DATE_OF_BIRTH": {
+      "dev": 7,
+      "test": 53
+    },
+    "IN_PAN": {
+      "dev": 14,
+      "test": 23
+    },
+    "IN_AADHAAR": {
+      "dev": 24,
+      "test": 20
+    },
+    "IP_ADDRESS": {
+      "dev": 13,
+      "test": 10
+    },
+    "SECRET": {
+      "dev": 26,
+      "test": 6
+    },
+    "US_SSN": {
+      "dev": 10,
+      "test": 23
+    },
+    "PASSWORD": {
+      "dev": 33,
+      "test": 13
+    }
+  },
+  "synthetic_only": true,
+  "sha256": "f7b95fbc2b9c039e8baa9bccce656c76dd5b8d2127d5c5ff7c4e0da5e8afcb8c",
+  "generator": "benchmarks/challenge/generate.mjs"
+}

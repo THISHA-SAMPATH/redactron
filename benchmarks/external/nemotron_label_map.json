@@ -1,0 +1,30 @@
+{
+  "dataset": "nvidia/Nemotron-PII",
+  "revision": "b70ffaf5ff39e079776134c5bf4381f00a9fd1ed",
+  "licence": "CC BY 4.0 (dataset card, confirmed 2026-12-22)",
+  "note": "Maps Nemotron-PII labels to Redactron's canonical categories. Unmapped labels are kept as 'other_spans': excluded from P/R/F1, but a prediction overlapping them is not counted as a false alarm in the any-PII precision view, and they appear in the all-labels leakage view.",
+  "map": {
+    "email": "EMAIL",
+    "phone_number": "PHONE",
+    "fax_number": "PHONE",
+    "credit_debit_card": "CREDIT_CARD",
+    "ssn": "US_SSN",
+    "ipv4": "IP_ADDRESS",
+    "ipv6": "IP_ADDRESS",
+    "api_key": "SECRET",
+    "password": "PASSWORD",
+    "pin": "PASSWORD",
+    "date_of_birth": "DATE_OF_BIRTH",
+    "first_name": "PERSON",
+    "last_name": "PERSON",
+    "street_address": "ADDRESS"
+  },
+  "not_mapped_reasons": {
+    "national_id / tax_id": "country unknown; neither is reliably an Aadhaar, PAN or SSN",
+    "account_number / bank_routing_number / swift_bic": "no canonical category (IBAN is a specific format)",
+    "http_cookie": "may or may not be a session secret; left out rather than guessed",
+    "city / state / county / postcode / country": "address parts; the canonical ADDRESS gold is the street address span",
+    "date / time / date_time / age": "not a date of birth",
+    "all other labels": "no canonical category (occupation, demographic, health, vehicle, device and other identifiers)"
+  }
+}

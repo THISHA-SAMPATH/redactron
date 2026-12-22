@@ -13,6 +13,8 @@
     "bench:corpus": "node benchmarks/js/cli.mjs corpus",
     "bench:redactron": "node benchmarks/js/cli.mjs ablation",
     "bench:report": "node benchmarks/js/cli.mjs report",
+    "bench:lock": "node benchmarks/js/baseline_lock.mjs",
+    "bench:phase7": "node benchmarks/js/phase7.mjs",
     "package": "npm run build && node scripts/package-extension.mjs"
   },
   "dependencies": {

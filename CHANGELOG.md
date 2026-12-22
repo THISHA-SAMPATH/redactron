@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — Phase 7 detection quality and benchmarking (measurement only)
+
+- **Historical record locked.** `benchmarks/BASELINE_LOCK.json` and `npm run bench:lock` cover 33 historical benchmark files:
+  - corpus manifest, frozen rules, scorer and label map;
+  - predictions and reports;
+  - probes and the Phase 3 pre-registration.
+
+  A test also reproduces the committed v2 `report.json` exactly from the locked prediction files.
+- **Extended metrics** (`benchmarks/js/extended.mjs`, reusing the locked scorer):
+  - label-agnostic residual leakage, at entity, fully-exposed, character and record level;
+  - false alarms per hard-negative type; FNR; latency percentiles;
+  - detector heap use;
+  - model size and tokenizer disagreement from the Step 1/2B artifacts.
+- **Challenge corpus v1** (`benchmarks/challenge/generate.mjs`): a separate synthetic dataset with disjoint dev/test templates and pools, 720 records, 9 investigation areas. Only the manifest is committed.
+- **Manual adversarial set v1** (38 cases): secrets are filled in at load time, so none are committed.
+- **Report** (`benchmarks/results/phase7/`): the four evidence classes are kept separate. Real-world evidence: none.
+- **Governance:** `docs/research/PHASE7_PREREGISTRATION.md` (dataset separation, dev-only tuning, external-data rules).
+- **External benchmark:** `nvidia/Nemotron-PII` test split (CC BY 4.0, revision pinned, 100,000 records).
+  - The data stays outside the repository; the converter, label map, manifest and aggregate results are committed.
+  - Shipped rules: exact F1 50.7, any-PII precision 99.1%.
+  - Leaks: names and addresses not detected; IPv6 not detected; PINs, API keys and keyword-less passwords leak.
+  - Only 11.9% of the dataset's card numbers pass Luhn; the rules redact 100% of those that do.
+- **No detection rule was changed.**
+
 ## Unreleased — Phase 6 security review and adversarial testing
 
 - `docs/SECURITY_REVIEW.md` holds:

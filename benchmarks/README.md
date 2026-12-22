@@ -130,3 +130,60 @@ node benchmarks/gliner/ortweb_latency.mjs --ort <dir with onnxruntime-web 1.22.0
 ```
 
 Thresholds, label prompts and the line-break cut were chosen on dev only.
+
+## Phase 7: detection quality (measurement only, no rule changes)
+
+Governance: `docs/research/PHASE7_PREREGISTRATION.md`. Full report: `results/phase7/PHASE7_REPORT.md`, rendered from `results/phase7/report.json`.
+
+```bash
+npm run bench:lock     # verify the 33 locked historical files (Phase 2 / Phase 3 record) are unchanged
+npm run bench:corpus   # if corpus_v2.jsonl is missing
+npm run bench:phase7   # challenge corpus v1 + manual adversarial + extended metrics -> results/phase7/
+```
+
+- **Historical record locked.** `BASELINE_LOCK.json` pins:
+  - the corpus manifest, frozen rule versions and scorer;
+  - every committed prediction file and report;
+  - the probes and the Phase 3 pre-registration.
+
+  `tests/phase7Benchmark.test.js` also re-scores the committed v2 predictions and requires the committed `report.json` to come out identical.
+- **New metrics.** `js/extended.mjs` reuses the locked scorer unchanged and adds:
+  - label-agnostic residual leakage: entity, fully-exposed, character and record level;
+  - false alarms per 100 hard-negative records and per negative type;
+  - FNR;
+  - latency p50/p95/p99;
+  - heap use of the shipped detector;
+  - model sizes and tokenizer disagreement, taken from the Step 1/2B artifacts.
+- **Challenge corpus v1** (`challenge/generate.mjs`, seed 7031, 720 records, dev/test) is a separate dataset. It is never merged into v2. It covers:
+  - international names; address structures; multiline content;
+  - dense multi-entity text; obfuscation; mixed separators;
+  - unstructured chat; false-positive collisions; context-dependent values.
+- **Manual adversarial v1** (`data/manual_adversarial_v1.json`, 38 cases) is reported per case only.
+
+**External benchmark: Nemotron-PII** (`external/`, test split, 100,000 records, CC BY 4.0, synthetic but from different authors).
+- The data stays in `D:/redactron-ml`; aggregates are in `results/phase7/external_nemotron_pii.json`.
+- To reproduce: run `external/nemotron_convert.py`, then `external/run_nemotron.mjs <jsonl>`.
+- Shipped rules:
+  - exact F1 50.7, exact precision 80.7, exact recall 36.9;
+  - any-PII precision 99.1%: almost every redaction lands on real PII, even when the label is wrong;
+  - EMAIL 99.3% and SSN 99.7% recall, IPv4 0% leak;
+  - names, street addresses and IPv6 leak about 100%; PINs leak 99%; API keys leak 71%.
+- Only 11.9% of the dataset's card numbers pass Luhn. All 1,525 that do are fully redacted.
+
+Headline, shipped rules (page profile), challenge **test** split. These are synthetic, same-author numbers. Read them as failure discovery, not as an estimate of real-world quality:
+- exact recall 52.1%, exact precision 93.6%
+- 47.9% of gold entities leak at least one character
+- hard-negative record FPR 23.3% (dev: 45.0%)
+
+Where the rules fail:
+- **Not detected at all:** PERSON and ADDRESS (0% in every area); obfuscated values (`(at)`/`[dot]` e-mails, full-width or spelled-out digits, zero-width characters).
+- **Missed formats:** cards split across lines or with mixed `.`/`-` separators; SSNs separated by spaces or dots; keyword-less hex secrets.
+- **False positives:**
+  - Luhn-valid order numbers, read as cards;
+  - Verhoeff-valid consignment numbers, read as Aadhaar;
+  - PAN-shaped model numbers;
+  - 4-part firmware versions, read as IPv4;
+  - phone-shaped PO numbers;
+  - "bearer of good news", read as a token.
+
+On corpus v2 (test, re-scored), 16.7% of entities leak with the shipped rules, against 23.3% for Presidio. Both arms miss whole categories they do not support (rules: PERSON and ADDRESS; Presidio: SECRET, ADDRESS and PASSWORD).

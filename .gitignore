@@ -6,6 +6,7 @@ test-results/
 playwright-report/
 datasets/generated/
 benchmarks/data/corpus_v2.jsonl
+benchmarks/data/challenge_v1.jsonl
 __pycache__/
 *.log
 .DS_Store

@@ -1,0 +1,1630 @@
+{
+  "dataset": "nvidia/Nemotron-PII",
+  "revision": "b70ffaf5ff39e079776134c5bf4381f00a9fd1ed",
+  "licence": "CC BY 4.0",
+  "converted_sha256": "1ad927f4dd6195d315702ff1bf74937e2c7cee30d693b907297163c0a553d1ec",
+  "records": 100000,
+  "detector": {
+    "file": "src/redaction.js",
+    "sha256": "71b315696a7b0b2ab218ae2b33a3e800eec55d30af9e539292eaa524261f298a"
+  },
+  "note": "External synthetic dataset (independent authorship). Aggregates only. Not real-world data.",
+  "profiles": {
+    "page": {
+      "records": 100000,
+      "exact": {
+        "tp": 114118,
+        "fp": 27338,
+        "fn": 195016,
+        "precision": 0.8067384911209139,
+        "recall": 0.36915382973079636,
+        "f1": 0.5065269979360394,
+        "fnr": 0.6308461702692036
+      },
+      "overlap": {
+        "tp": 114475,
+        "fp": 26981,
+        "fn": 194659,
+        "precision": 0.8092622440900351,
+        "recall": 0.37030866873265317,
+        "f1": 0.508111587030338,
+        "fnr": 0.6296913312673469
+      },
+      "fnr_exact": 0.6308461702692036,
+      "fnr_overlap": 0.6296913312673469,
+      "record_fpr": 0,
+      "hard_negative_records": 1,
+      "hard_negative_flagged": 0,
+      "categories": {
+        "EMAIL": {
+          "exact": {
+            "tp": 53577,
+            "fp": 188,
+            "fn": 353,
+            "precision": 0.9965033014042592,
+            "recall": 0.9934544780270721,
+            "f1": 0.9949765541575746,
+            "fnr": 0.00654552197292787
+          },
+          "overlap": {
+            "tp": 53644,
+            "fp": 121,
+            "fn": 286,
+            "precision": 0.9977494652655073,
+            "recall": 0.9946968292230669,
+            "f1": 0.9962208087654952,
+            "fnr": 0.005303170776933062
+          }
+        },
+        "PHONE": {
+          "exact": {
+            "tp": 29022,
+            "fp": 18750,
+            "fn": 1331,
+            "precision": 0.6075106757096207,
+            "recall": 0.9561493097881594,
+            "f1": 0.7429631999999999,
+            "fnr": 0.043850690211840675
+          },
+          "overlap": {
+            "tp": 29028,
+            "fp": 18744,
+            "fn": 1325,
+            "precision": 0.6076362722933936,
+            "recall": 0.9563469838236748,
+            "f1": 0.7431167999999999,
+            "fnr": 0.04365301617632524
+          }
+        },
+        "CREDIT_CARD": {
+          "exact": {
+            "tp": 1525,
+            "fp": 838,
+            "fn": 11342,
+            "precision": 0.6453660600931019,
+            "recall": 0.1185202455894925,
+            "f1": 0.20026263952724888,
+            "fnr": 0.8814797544105075
+          },
+          "overlap": {
+            "tp": 1527,
+            "fp": 836,
+            "fn": 11340,
+            "precision": 0.6462124418112569,
+            "recall": 0.11867568197715085,
+            "f1": 0.2005252790544977,
+            "fnr": 0.8813243180228492
+          }
+        },
+        "IN_AADHAAR": {
+          "exact": {
+            "tp": 0,
+            "fp": 1249,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 1249,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          }
+        },
+        "IN_PAN": {
+          "exact": {
+            "tp": 0,
+            "fp": 23,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 23,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          }
+        },
+        "IBAN": {
+          "exact": {
+            "tp": 0,
+            "fp": 6,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 6,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          }
+        },
+        "US_SSN": {
+          "exact": {
+            "tp": 6042,
+            "fp": 1593,
+            "fn": 20,
+            "precision": 0.7913555992141453,
+            "recall": 0.9967007588254702,
+            "f1": 0.882236986201358,
+            "fnr": 0.003299241174529858
+          },
+          "overlap": {
+            "tp": 6042,
+            "fp": 1593,
+            "fn": 20,
+            "precision": 0.7913555992141453,
+            "recall": 0.9967007588254702,
+            "f1": 0.882236986201358,
+            "fnr": 0.003299241174529858
+          }
+        },
+        "IP_ADDRESS": {
+          "exact": {
+            "tp": 6078,
+            "fp": 3202,
+            "fn": 3139,
+            "precision": 0.6549568965517242,
+            "recall": 0.6594336552023435,
+            "f1": 0.6571876520516842,
+            "fnr": 0.3405663447976565
+          },
+          "overlap": {
+            "tp": 6078,
+            "fp": 3202,
+            "fn": 3139,
+            "precision": 0.6549568965517242,
+            "recall": 0.6594336552023435,
+            "f1": 0.6571876520516842,
+            "fnr": 0.3405663447976565
+          }
+        },
+        "SECRET": {
+          "exact": {
+            "tp": 396,
+            "fp": 1117,
+            "fn": 4271,
+            "precision": 0.2617316589557171,
+            "recall": 0.08485108206556674,
+            "f1": 0.12815533980582522,
+            "fnr": 0.9151489179344332
+          },
+          "overlap": {
+            "tp": 646,
+            "fp": 867,
+            "fn": 4021,
+            "precision": 0.42696629213483145,
+            "recall": 0.13841868437968716,
+            "f1": 0.20906148867313915,
+            "fnr": 0.8615813156203128
+          }
+        },
+        "PERSON": {
+          "exact": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 143639,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "fnr": 1
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 143639,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "fnr": 1
+          }
+        },
+        "ADDRESS": {
+          "exact": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 16879,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "fnr": 1
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 16879,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "fnr": 1
+          }
+        },
+        "DATE_OF_BIRTH": {
+          "exact": {
+            "tp": 13870,
+            "fp": 87,
+            "fn": 4209,
+            "precision": 0.9937665687468654,
+            "recall": 0.7671884506886443,
+            "f1": 0.8659008615307778,
+            "fnr": 0.23281154931135573
+          },
+          "overlap": {
+            "tp": 13870,
+            "fp": 87,
+            "fn": 4209,
+            "precision": 0.9937665687468654,
+            "recall": 0.7671884506886443,
+            "f1": 0.8659008615307778,
+            "fnr": 0.23281154931135573
+          }
+        },
+        "PASSWORD": {
+          "exact": {
+            "tp": 3608,
+            "fp": 285,
+            "fn": 9833,
+            "precision": 0.9267916773696379,
+            "recall": 0.2684324083029537,
+            "f1": 0.4162916810891889,
+            "fnr": 0.7315675916970463
+          },
+          "overlap": {
+            "tp": 3640,
+            "fp": 253,
+            "fn": 9801,
+            "precision": 0.9350115592088364,
+            "recall": 0.27081318354289113,
+            "f1": 0.419983846775124,
+            "fnr": 0.7291868164571088
+          }
+        }
+      },
+      "unmapped_predictions": {
+        "AZURE_ID": 1867,
+        "NUMERIC_ID": 136
+      },
+      "unverified_records": 12,
+      "leakage": {
+        "entities": 309134,
+        "leaking": 192064,
+        "exposed": 191003,
+        "chars": 3864281,
+        "leakedChars": 1624857,
+        "records": 85430,
+        "leakingRecords": 65194,
+        "entity_leak_rate": 0.6212969133126734,
+        "entity_exposed_rate": 0.6178647447385276,
+        "char_leak_rate": 0.4204810675000084,
+        "record_leak_rate": 0.7631277068945336,
+        "by_label": {
+          "PERSON": {
+            "entities": 143639,
+            "leaking": 143568,
+            "exposed": 143568,
+            "chars": 869118,
+            "leakedChars": 868684,
+            "entity_leak_rate": 0.9995057052750298,
+            "entity_exposed_rate": 0.9995057052750298,
+            "char_leak_rate": 0.9995006431807879
+          },
+          "DATE_OF_BIRTH": {
+            "entities": 18079,
+            "leaking": 4209,
+            "exposed": 4209,
+            "chars": 180777,
+            "leakedChars": 42079,
+            "entity_leak_rate": 0.23281154931135573,
+            "entity_exposed_rate": 0.23281154931135573,
+            "char_leak_rate": 0.2327674427609707
+          },
+          "ADDRESS": {
+            "entities": 16879,
+            "leaking": 16876,
+            "exposed": 16876,
+            "chars": 255286,
+            "leakedChars": 255252,
+            "entity_leak_rate": 0.9998222643521536,
+            "entity_exposed_rate": 0.9998222643521536,
+            "char_leak_rate": 0.9998668160416161
+          },
+          "CREDIT_CARD": {
+            "entities": 12867,
+            "leaking": 9505,
+            "exposed": 8519,
+            "chars": 203438,
+            "leakedChars": 139991,
+            "entity_leak_rate": 0.7387114323463123,
+            "entity_exposed_rate": 0.6620812932307453,
+            "char_leak_rate": 0.6881261121324433
+          },
+          "EMAIL": {
+            "entities": 53930,
+            "leaking": 350,
+            "exposed": 285,
+            "chars": 1400836,
+            "leakedChars": 4705,
+            "entity_leak_rate": 0.006489894307435564,
+            "entity_exposed_rate": 0.0052846282217689595,
+            "char_leak_rate": 0.0033587086568306356
+          },
+          "US_SSN": {
+            "entities": 6062,
+            "leaking": 17,
+            "exposed": 17,
+            "chars": 66666,
+            "leakedChars": 169,
+            "entity_leak_rate": 0.0028043549983503796,
+            "entity_exposed_rate": 0.0028043549983503796,
+            "char_leak_rate": 0.0025350253502535026
+          },
+          "PASSWORD": {
+            "entities": 13441,
+            "leaking": 9750,
+            "exposed": 9749,
+            "chars": 120095,
+            "leakedChars": 75643,
+            "entity_leak_rate": 0.7253924559184585,
+            "entity_exposed_rate": 0.7253180566922104,
+            "char_leak_rate": 0.6298596944085932
+          },
+          "PHONE": {
+            "entities": 30353,
+            "leaking": 1326,
+            "exposed": 1319,
+            "chars": 365216,
+            "leakedChars": 12522,
+            "entity_leak_rate": 0.043685961848911145,
+            "entity_exposed_rate": 0.0434553421408098,
+            "char_leak_rate": 0.03428655918689214
+          },
+          "IP_ADDRESS": {
+            "entities": 9217,
+            "leaking": 3138,
+            "exposed": 3138,
+            "chars": 192802,
+            "leakedChars": 112447,
+            "entity_leak_rate": 0.34045784962569164,
+            "entity_exposed_rate": 0.34045784962569164,
+            "char_leak_rate": 0.5832252777460815
+          },
+          "SECRET": {
+            "entities": 4667,
+            "leaking": 3325,
+            "exposed": 3323,
+            "chars": 210047,
+            "leakedChars": 113365,
+            "entity_leak_rate": 0.7124491107778016,
+            "entity_exposed_rate": 0.7120205699592886,
+            "char_leak_rate": 0.5397125405266441
+          }
+        }
+      },
+      "false_alarms": {
+        "negative_records": 1,
+        "spans": 0,
+        "per_100_records": 0
+      },
+      "latency": {
+        "n": 100000,
+        "mean_ms": 0.7608548839999649,
+        "p50_ms": 0.5491000000038184,
+        "p95_ms": 1.9333000000042375,
+        "p99_ms": 3.198499999998603,
+        "max_ms": 365.35190000000875
+      },
+      "any_pii_precision": {
+        "predicted": 143459,
+        "on_pii": 142125,
+        "precision": 0.9907011759457406,
+        "off_target_by_rule": {
+          "PASSWORD": 226,
+          "PHONE": 428,
+          "NUMERIC_ID": 20,
+          "JWT": 14,
+          "CREDIT_CARD": 14,
+          "IBAN": 3,
+          "BEARER_TOKEN": 12,
+          "AZURE_ID": 9,
+          "IPV4": 162,
+          "DATE_OF_BIRTH": 1,
+          "SSN": 432,
+          "EMAIL": 7,
+          "PAN": 1,
+          "AADHAAR": 4,
+          "VENDOR_SECRET_KEY": 1
+        }
+      },
+      "card_validity": {
+        "gold_cards": 12867,
+        "luhn_valid": 1525,
+        "luhn_valid_share": 0.1185202455894925,
+        "luhn_valid_fully_redacted": 1525,
+        "luhn_valid_recall": 1
+      },
+      "leakage_by_source_label": {
+        "first_name": {
+          "entities": 84043,
+          "entity_leak_rate": 0.999583546517854
+        },
+        "date_of_birth": {
+          "entities": 18079,
+          "entity_leak_rate": 0.23281154931135573
+        },
+        "street_address": {
+          "entities": 16879,
+          "entity_leak_rate": 0.9998222643521536
+        },
+        "credit_debit_card": {
+          "entities": 12867,
+          "entity_leak_rate": 0.7387114323463123
+        },
+        "last_name": {
+          "entities": 59596,
+          "entity_leak_rate": 0.999395932612927
+        },
+        "email": {
+          "entities": 53930,
+          "entity_leak_rate": 0.006489894307435564
+        },
+        "ssn": {
+          "entities": 6062,
+          "entity_leak_rate": 0.0028043549983503796
+        },
+        "pin": {
+          "entities": 6456,
+          "entity_leak_rate": 0.9933395291201983
+        },
+        "password": {
+          "entities": 6985,
+          "entity_leak_rate": 0.4777380100214746
+        },
+        "phone_number": {
+          "entities": 23930,
+          "entity_leak_rate": 0.04972837442540744
+        },
+        "fax_number": {
+          "entities": 6423,
+          "entity_leak_rate": 0.021173906274326637
+        },
+        "ipv4": {
+          "entities": 6078,
+          "entity_leak_rate": 0
+        },
+        "ipv6": {
+          "entities": 3139,
+          "entity_leak_rate": 0.9996814272061166
+        },
+        "api_key": {
+          "entities": 4667,
+          "entity_leak_rate": 0.7124491107778016
+        }
+      },
+      "leakage_all_labels": {
+        "entity_leak_rate": 0.8397052943528471,
+        "char_leak_rate": 0.7759585251127763,
+        "by_label": {
+          "PERSON": {
+            "entities": 143639,
+            "entity_leak_rate": 0.9995057052750298
+          },
+          "DATE_OF_BIRTH": {
+            "entities": 18079,
+            "entity_leak_rate": 0.23281154931135573
+          },
+          "ADDRESS": {
+            "entities": 16879,
+            "entity_leak_rate": 0.9998222643521536
+          },
+          "CREDIT_CARD": {
+            "entities": 12867,
+            "entity_leak_rate": 0.7387114323463123
+          },
+          "county": {
+            "entities": 8465,
+            "entity_leak_rate": 1
+          },
+          "country": {
+            "entities": 23475,
+            "entity_leak_rate": 0.9998296059637912
+          },
+          "bank_routing_number": {
+            "entities": 8354,
+            "entity_leak_rate": 0.9991620780464449
+          },
+          "user_name": {
+            "entities": 15800,
+            "entity_leak_rate": 0.9972784810126583
+          },
+          "account_number": {
+            "entities": 16693,
+            "entity_leak_rate": 0.5510693104894268
+          },
+          "race_ethnicity": {
+            "entities": 9248,
+            "entity_leak_rate": 0.9996756055363322
+          },
+          "health_plan_beneficiary_number": {
+            "entities": 10558,
+            "entity_leak_rate": 0.9466755067247585
+          },
+          "EMAIL": {
+            "entities": 53930,
+            "entity_leak_rate": 0.006489894307435564
+          },
+          "date": {
+            "entities": 73867,
+            "entity_leak_rate": 0.9978745583278054
+          },
+          "time": {
+            "entities": 24506,
+            "entity_leak_rate": 0.9999183873337142
+          },
+          "mac_address": {
+            "entities": 4250,
+            "entity_leak_rate": 1
+          },
+          "http_cookie": {
+            "entities": 4892,
+            "entity_leak_rate": 0.999795584627964
+          },
+          "US_SSN": {
+            "entities": 6062,
+            "entity_leak_rate": 0.0028043549983503796
+          },
+          "age": {
+            "entities": 7167,
+            "entity_leak_rate": 1
+          },
+          "PASSWORD": {
+            "entities": 13441,
+            "entity_leak_rate": 0.7253924559184585
+          },
+          "occupation": {
+            "entities": 36888,
+            "entity_leak_rate": 0.9998915636521362
+          },
+          "biometric_identifier": {
+            "entities": 11379,
+            "entity_leak_rate": 0.9998242376307233
+          },
+          "customer_id": {
+            "entities": 20502,
+            "entity_leak_rate": 0.886352550970637
+          },
+          "employment_status": {
+            "entities": 11018,
+            "entity_leak_rate": 0.9998184788527863
+          },
+          "employee_id": {
+            "entities": 8878,
+            "entity_leak_rate": 0.9998873620184726
+          },
+          "city": {
+            "entities": 18347,
+            "entity_leak_rate": 1
+          },
+          "state": {
+            "entities": 18318,
+            "entity_leak_rate": 0.9999454088874331
+          },
+          "education_level": {
+            "entities": 9378,
+            "entity_leak_rate": 0.9998933674557475
+          },
+          "company_name": {
+            "entities": 54837,
+            "entity_leak_rate": 0.999434688257928
+          },
+          "url": {
+            "entities": 37847,
+            "entity_leak_rate": 0.9993394456628002
+          },
+          "blood_type": {
+            "entities": 5539,
+            "entity_leak_rate": 1
+          },
+          "medical_record_number": {
+            "entities": 11098,
+            "entity_leak_rate": 0.5431609298972788
+          },
+          "PHONE": {
+            "entities": 30353,
+            "entity_leak_rate": 0.043685961848911145
+          },
+          "certificate_license_number": {
+            "entities": 3002,
+            "entity_leak_rate": 0.9477015323117921
+          },
+          "postcode": {
+            "entities": 6279,
+            "entity_leak_rate": 0.9968147794234751
+          },
+          "religious_belief": {
+            "entities": 6257,
+            "entity_leak_rate": 0.9998401789995205
+          },
+          "cvv": {
+            "entities": 4843,
+            "entity_leak_rate": 0.9995870328308899
+          },
+          "sexuality": {
+            "entities": 3312,
+            "entity_leak_rate": 1
+          },
+          "swift_bic": {
+            "entities": 5559,
+            "entity_leak_rate": 0.9992804461234035
+          },
+          "IP_ADDRESS": {
+            "entities": 9217,
+            "entity_leak_rate": 0.34045784962569164
+          },
+          "date_time": {
+            "entities": 13221,
+            "entity_leak_rate": 0.9997730882686635
+          },
+          "language": {
+            "entities": 8651,
+            "entity_leak_rate": 1
+          },
+          "vehicle_identifier": {
+            "entities": 4561,
+            "entity_leak_rate": 0.9997807498355624
+          },
+          "license_plate": {
+            "entities": 4078,
+            "entity_leak_rate": 0.9997547817557626
+          },
+          "political_view": {
+            "entities": 6402,
+            "entity_leak_rate": 0.9995313964386129
+          },
+          "unique_id": {
+            "entities": 1777,
+            "entity_leak_rate": 0.5835678109172763
+          },
+          "coordinate": {
+            "entities": 7659,
+            "entity_leak_rate": 0.9764982373678026
+          },
+          "gender": {
+            "entities": 7645,
+            "entity_leak_rate": 1
+          },
+          "tax_id": {
+            "entities": 1302,
+            "entity_leak_rate": 0.5161290322580645
+          },
+          "SECRET": {
+            "entities": 4667,
+            "entity_leak_rate": 0.7124491107778016
+          },
+          "device_identifier": {
+            "entities": 2507,
+            "entity_leak_rate": 0.6661348224970084
+          },
+          "national_id": {
+            "entities": 2847,
+            "entity_leak_rate": 0.678609062170706
+          }
+        }
+      },
+      "slices": {
+        "locale us": {
+          "records": 50000,
+          "exact": {
+            "tp": 52090,
+            "fp": 13866,
+            "fn": 99325,
+            "precision": 0.7897689368670022,
+            "recall": 0.3440213981441733,
+            "f1": 0.4792727640761647,
+            "fnr": 0.6559786018558267
+          },
+          "overlap": {
+            "tp": 52244,
+            "fp": 13712,
+            "fn": 99171,
+            "precision": 0.79210382679362,
+            "recall": 0.3450384704289535,
+            "f1": 0.4806896964176454,
+            "fnr": 0.6549615295710465
+          },
+          "entity_leak_rate": 0.6459729881451639
+        },
+        "locale intl": {
+          "records": 50000,
+          "exact": {
+            "tp": 62028,
+            "fp": 13472,
+            "fn": 95691,
+            "precision": 0.8215629139072848,
+            "recall": 0.39328172255720617,
+            "f1": 0.5319292167447763,
+            "fnr": 0.6067182774427938
+          },
+          "overlap": {
+            "tp": 62231,
+            "fp": 13269,
+            "fn": 95488,
+            "precision": 0.824251655629139,
+            "recall": 0.39456882176529146,
+            "f1": 0.5336700697627552,
+            "fnr": 0.6054311782347086
+          },
+          "entity_leak_rate": 0.5976071367431952
+        },
+        "structured": {
+          "records": 49422,
+          "exact": {
+            "tp": 59894,
+            "fp": 15191,
+            "fn": 100878,
+            "precision": 0.7976826263567957,
+            "recall": 0.37253999452641007,
+            "f1": 0.5078840144663928,
+            "fnr": 0.6274600054735899
+          },
+          "overlap": {
+            "tp": 60100,
+            "fp": 14985,
+            "fn": 100672,
+            "precision": 0.8004261836585204,
+            "recall": 0.3738213121687856,
+            "f1": 0.5096308356334559,
+            "fnr": 0.6261786878312144
+          },
+          "entity_leak_rate": 0.6171908043689199
+        },
+        "unstructured": {
+          "records": 50578,
+          "exact": {
+            "tp": 54224,
+            "fp": 12147,
+            "fn": 94138,
+            "precision": 0.8169833210287626,
+            "recall": 0.3654844232350602,
+            "f1": 0.5050364871724421,
+            "fnr": 0.6345155767649399
+          },
+          "overlap": {
+            "tp": 54375,
+            "fp": 11996,
+            "fn": 93987,
+            "precision": 0.8192584110530201,
+            "recall": 0.3665022040684272,
+            "f1": 0.5064428848849502,
+            "fnr": 0.6334977959315727
+          },
+          "entity_leak_rate": 0.6257464849489761
+        }
+      }
+    },
+    "goal": {
+      "records": 100000,
+      "exact": {
+        "tp": 114118,
+        "fp": 27338,
+        "fn": 195016,
+        "precision": 0.8067384911209139,
+        "recall": 0.36915382973079636,
+        "f1": 0.5065269979360394,
+        "fnr": 0.6308461702692036
+      },
+      "overlap": {
+        "tp": 114475,
+        "fp": 26981,
+        "fn": 194659,
+        "precision": 0.8092622440900351,
+        "recall": 0.37030866873265317,
+        "f1": 0.508111587030338,
+        "fnr": 0.6296913312673469
+      },
+      "fnr_exact": 0.6308461702692036,
+      "fnr_overlap": 0.6296913312673469,
+      "record_fpr": 0,
+      "hard_negative_records": 1,
+      "hard_negative_flagged": 0,
+      "categories": {
+        "EMAIL": {
+          "exact": {
+            "tp": 53577,
+            "fp": 188,
+            "fn": 353,
+            "precision": 0.9965033014042592,
+            "recall": 0.9934544780270721,
+            "f1": 0.9949765541575746,
+            "fnr": 0.00654552197292787
+          },
+          "overlap": {
+            "tp": 53644,
+            "fp": 121,
+            "fn": 286,
+            "precision": 0.9977494652655073,
+            "recall": 0.9946968292230669,
+            "f1": 0.9962208087654952,
+            "fnr": 0.005303170776933062
+          }
+        },
+        "PHONE": {
+          "exact": {
+            "tp": 29022,
+            "fp": 18750,
+            "fn": 1331,
+            "precision": 0.6075106757096207,
+            "recall": 0.9561493097881594,
+            "f1": 0.7429631999999999,
+            "fnr": 0.043850690211840675
+          },
+          "overlap": {
+            "tp": 29028,
+            "fp": 18744,
+            "fn": 1325,
+            "precision": 0.6076362722933936,
+            "recall": 0.9563469838236748,
+            "f1": 0.7431167999999999,
+            "fnr": 0.04365301617632524
+          }
+        },
+        "CREDIT_CARD": {
+          "exact": {
+            "tp": 1525,
+            "fp": 838,
+            "fn": 11342,
+            "precision": 0.6453660600931019,
+            "recall": 0.1185202455894925,
+            "f1": 0.20026263952724888,
+            "fnr": 0.8814797544105075
+          },
+          "overlap": {
+            "tp": 1527,
+            "fp": 836,
+            "fn": 11340,
+            "precision": 0.6462124418112569,
+            "recall": 0.11867568197715085,
+            "f1": 0.2005252790544977,
+            "fnr": 0.8813243180228492
+          }
+        },
+        "IN_AADHAAR": {
+          "exact": {
+            "tp": 0,
+            "fp": 1249,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 1249,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          }
+        },
+        "IN_PAN": {
+          "exact": {
+            "tp": 0,
+            "fp": 23,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 23,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          }
+        },
+        "IBAN": {
+          "exact": {
+            "tp": 0,
+            "fp": 6,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 6,
+            "fn": 0,
+            "precision": 0,
+            "recall": null,
+            "f1": 0,
+            "fnr": null
+          }
+        },
+        "US_SSN": {
+          "exact": {
+            "tp": 6042,
+            "fp": 1593,
+            "fn": 20,
+            "precision": 0.7913555992141453,
+            "recall": 0.9967007588254702,
+            "f1": 0.882236986201358,
+            "fnr": 0.003299241174529858
+          },
+          "overlap": {
+            "tp": 6042,
+            "fp": 1593,
+            "fn": 20,
+            "precision": 0.7913555992141453,
+            "recall": 0.9967007588254702,
+            "f1": 0.882236986201358,
+            "fnr": 0.003299241174529858
+          }
+        },
+        "IP_ADDRESS": {
+          "exact": {
+            "tp": 6078,
+            "fp": 3202,
+            "fn": 3139,
+            "precision": 0.6549568965517242,
+            "recall": 0.6594336552023435,
+            "f1": 0.6571876520516842,
+            "fnr": 0.3405663447976565
+          },
+          "overlap": {
+            "tp": 6078,
+            "fp": 3202,
+            "fn": 3139,
+            "precision": 0.6549568965517242,
+            "recall": 0.6594336552023435,
+            "f1": 0.6571876520516842,
+            "fnr": 0.3405663447976565
+          }
+        },
+        "SECRET": {
+          "exact": {
+            "tp": 396,
+            "fp": 1117,
+            "fn": 4271,
+            "precision": 0.2617316589557171,
+            "recall": 0.08485108206556674,
+            "f1": 0.12815533980582522,
+            "fnr": 0.9151489179344332
+          },
+          "overlap": {
+            "tp": 646,
+            "fp": 867,
+            "fn": 4021,
+            "precision": 0.42696629213483145,
+            "recall": 0.13841868437968716,
+            "f1": 0.20906148867313915,
+            "fnr": 0.8615813156203128
+          }
+        },
+        "PERSON": {
+          "exact": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 143639,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "fnr": 1
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 143639,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "fnr": 1
+          }
+        },
+        "ADDRESS": {
+          "exact": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 16879,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "fnr": 1
+          },
+          "overlap": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 16879,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "fnr": 1
+          }
+        },
+        "DATE_OF_BIRTH": {
+          "exact": {
+            "tp": 13870,
+            "fp": 87,
+            "fn": 4209,
+            "precision": 0.9937665687468654,
+            "recall": 0.7671884506886443,
+            "f1": 0.8659008615307778,
+            "fnr": 0.23281154931135573
+          },
+          "overlap": {
+            "tp": 13870,
+            "fp": 87,
+            "fn": 4209,
+            "precision": 0.9937665687468654,
+            "recall": 0.7671884506886443,
+            "f1": 0.8659008615307778,
+            "fnr": 0.23281154931135573
+          }
+        },
+        "PASSWORD": {
+          "exact": {
+            "tp": 3608,
+            "fp": 285,
+            "fn": 9833,
+            "precision": 0.9267916773696379,
+            "recall": 0.2684324083029537,
+            "f1": 0.4162916810891889,
+            "fnr": 0.7315675916970463
+          },
+          "overlap": {
+            "tp": 3640,
+            "fp": 253,
+            "fn": 9801,
+            "precision": 0.9350115592088364,
+            "recall": 0.27081318354289113,
+            "f1": 0.419983846775124,
+            "fnr": 0.7291868164571088
+          }
+        }
+      },
+      "unmapped_predictions": {
+        "AZURE_ID": 1867,
+        "NUMERIC_ID": 136
+      },
+      "unverified_records": 12,
+      "leakage": {
+        "entities": 309134,
+        "leaking": 192064,
+        "exposed": 191003,
+        "chars": 3864281,
+        "leakedChars": 1624857,
+        "records": 85430,
+        "leakingRecords": 65194,
+        "entity_leak_rate": 0.6212969133126734,
+        "entity_exposed_rate": 0.6178647447385276,
+        "char_leak_rate": 0.4204810675000084,
+        "record_leak_rate": 0.7631277068945336,
+        "by_label": {
+          "PERSON": {
+            "entities": 143639,
+            "leaking": 143568,
+            "exposed": 143568,
+            "chars": 869118,
+            "leakedChars": 868684,
+            "entity_leak_rate": 0.9995057052750298,
+            "entity_exposed_rate": 0.9995057052750298,
+            "char_leak_rate": 0.9995006431807879
+          },
+          "DATE_OF_BIRTH": {
+            "entities": 18079,
+            "leaking": 4209,
+            "exposed": 4209,
+            "chars": 180777,
+            "leakedChars": 42079,
+            "entity_leak_rate": 0.23281154931135573,
+            "entity_exposed_rate": 0.23281154931135573,
+            "char_leak_rate": 0.2327674427609707
+          },
+          "ADDRESS": {
+            "entities": 16879,
+            "leaking": 16876,
+            "exposed": 16876,
+            "chars": 255286,
+            "leakedChars": 255252,
+            "entity_leak_rate": 0.9998222643521536,
+            "entity_exposed_rate": 0.9998222643521536,
+            "char_leak_rate": 0.9998668160416161
+          },
+          "CREDIT_CARD": {
+            "entities": 12867,
+            "leaking": 9505,
+            "exposed": 8519,
+            "chars": 203438,
+            "leakedChars": 139991,
+            "entity_leak_rate": 0.7387114323463123,
+            "entity_exposed_rate": 0.6620812932307453,
+            "char_leak_rate": 0.6881261121324433
+          },
+          "EMAIL": {
+            "entities": 53930,
+            "leaking": 350,
+            "exposed": 285,
+            "chars": 1400836,
+            "leakedChars": 4705,
+            "entity_leak_rate": 0.006489894307435564,
+            "entity_exposed_rate": 0.0052846282217689595,
+            "char_leak_rate": 0.0033587086568306356
+          },
+          "US_SSN": {
+            "entities": 6062,
+            "leaking": 17,
+            "exposed": 17,
+            "chars": 66666,
+            "leakedChars": 169,
+            "entity_leak_rate": 0.0028043549983503796,
+            "entity_exposed_rate": 0.0028043549983503796,
+            "char_leak_rate": 0.0025350253502535026
+          },
+          "PASSWORD": {
+            "entities": 13441,
+            "leaking": 9750,
+            "exposed": 9749,
+            "chars": 120095,
+            "leakedChars": 75643,
+            "entity_leak_rate": 0.7253924559184585,
+            "entity_exposed_rate": 0.7253180566922104,
+            "char_leak_rate": 0.6298596944085932
+          },
+          "PHONE": {
+            "entities": 30353,
+            "leaking": 1326,
+            "exposed": 1319,
+            "chars": 365216,
+            "leakedChars": 12522,
+            "entity_leak_rate": 0.043685961848911145,
+            "entity_exposed_rate": 0.0434553421408098,
+            "char_leak_rate": 0.03428655918689214
+          },
+          "IP_ADDRESS": {
+            "entities": 9217,
+            "leaking": 3138,
+            "exposed": 3138,
+            "chars": 192802,
+            "leakedChars": 112447,
+            "entity_leak_rate": 0.34045784962569164,
+            "entity_exposed_rate": 0.34045784962569164,
+            "char_leak_rate": 0.5832252777460815
+          },
+          "SECRET": {
+            "entities": 4667,
+            "leaking": 3325,
+            "exposed": 3323,
+            "chars": 210047,
+            "leakedChars": 113365,
+            "entity_leak_rate": 0.7124491107778016,
+            "entity_exposed_rate": 0.7120205699592886,
+            "char_leak_rate": 0.5397125405266441
+          }
+        }
+      },
+      "false_alarms": {
+        "negative_records": 1,
+        "spans": 0,
+        "per_100_records": 0
+      },
+      "latency": {
+        "n": 100000,
+        "mean_ms": 0.39079155900002777,
+        "p50_ms": 0.29240000000572763,
+        "p95_ms": 0.9602000000013504,
+        "p99_ms": 1.5195999999996275,
+        "max_ms": 128.3451000000059
+      },
+      "any_pii_precision": {
+        "predicted": 143459,
+        "on_pii": 142125,
+        "precision": 0.9907011759457406,
+        "off_target_by_rule": {
+          "PASSWORD": 226,
+          "PHONE": 428,
+          "NUMERIC_ID": 20,
+          "JWT": 14,
+          "CREDIT_CARD": 14,
+          "IBAN": 3,
+          "BEARER_TOKEN": 12,
+          "AZURE_ID": 9,
+          "IPV4": 162,
+          "DATE_OF_BIRTH": 1,
+          "SSN": 432,
+          "EMAIL": 7,
+          "PAN": 1,
+          "AADHAAR": 4,
+          "VENDOR_SECRET_KEY": 1
+        }
+      },
+      "card_validity": {
+        "gold_cards": 12867,
+        "luhn_valid": 1525,
+        "luhn_valid_share": 0.1185202455894925,
+        "luhn_valid_fully_redacted": 1525,
+        "luhn_valid_recall": 1
+      },
+      "leakage_by_source_label": {
+        "first_name": {
+          "entities": 84043,
+          "entity_leak_rate": 0.999583546517854
+        },
+        "date_of_birth": {
+          "entities": 18079,
+          "entity_leak_rate": 0.23281154931135573
+        },
+        "street_address": {
+          "entities": 16879,
+          "entity_leak_rate": 0.9998222643521536
+        },
+        "credit_debit_card": {
+          "entities": 12867,
+          "entity_leak_rate": 0.7387114323463123
+        },
+        "last_name": {
+          "entities": 59596,
+          "entity_leak_rate": 0.999395932612927
+        },
+        "email": {
+          "entities": 53930,
+          "entity_leak_rate": 0.006489894307435564
+        },
+        "ssn": {
+          "entities": 6062,
+          "entity_leak_rate": 0.0028043549983503796
+        },
+        "pin": {
+          "entities": 6456,
+          "entity_leak_rate": 0.9933395291201983
+        },
+        "password": {
+          "entities": 6985,
+          "entity_leak_rate": 0.4777380100214746
+        },
+        "phone_number": {
+          "entities": 23930,
+          "entity_leak_rate": 0.04972837442540744
+        },
+        "fax_number": {
+          "entities": 6423,
+          "entity_leak_rate": 0.021173906274326637
+        },
+        "ipv4": {
+          "entities": 6078,
+          "entity_leak_rate": 0
+        },
+        "ipv6": {
+          "entities": 3139,
+          "entity_leak_rate": 0.9996814272061166
+        },
+        "api_key": {
+          "entities": 4667,
+          "entity_leak_rate": 0.7124491107778016
+        }
+      },
+      "leakage_all_labels": {
+        "entity_leak_rate": 0.8397052943528471,
+        "char_leak_rate": 0.7759585251127763,
+        "by_label": {
+          "PERSON": {
+            "entities": 143639,
+            "entity_leak_rate": 0.9995057052750298
+          },
+          "DATE_OF_BIRTH": {
+            "entities": 18079,
+            "entity_leak_rate": 0.23281154931135573
+          },
+          "ADDRESS": {
+            "entities": 16879,
+            "entity_leak_rate": 0.9998222643521536
+          },
+          "CREDIT_CARD": {
+            "entities": 12867,
+            "entity_leak_rate": 0.7387114323463123
+          },
+          "county": {
+            "entities": 8465,
+            "entity_leak_rate": 1
+          },
+          "country": {
+            "entities": 23475,
+            "entity_leak_rate": 0.9998296059637912
+          },
+          "bank_routing_number": {
+            "entities": 8354,
+            "entity_leak_rate": 0.9991620780464449
+          },
+          "user_name": {
+            "entities": 15800,
+            "entity_leak_rate": 0.9972784810126583
+          },
+          "account_number": {
+            "entities": 16693,
+            "entity_leak_rate": 0.5510693104894268
+          },
+          "race_ethnicity": {
+            "entities": 9248,
+            "entity_leak_rate": 0.9996756055363322
+          },
+          "health_plan_beneficiary_number": {
+            "entities": 10558,
+            "entity_leak_rate": 0.9466755067247585
+          },
+          "EMAIL": {
+            "entities": 53930,
+            "entity_leak_rate": 0.006489894307435564
+          },
+          "date": {
+            "entities": 73867,
+            "entity_leak_rate": 0.9978745583278054
+          },
+          "time": {
+            "entities": 24506,
+            "entity_leak_rate": 0.9999183873337142
+          },
+          "mac_address": {
+            "entities": 4250,
+            "entity_leak_rate": 1
+          },
+          "http_cookie": {
+            "entities": 4892,
+            "entity_leak_rate": 0.999795584627964
+          },
+          "US_SSN": {
+            "entities": 6062,
+            "entity_leak_rate": 0.0028043549983503796
+          },
+          "age": {
+            "entities": 7167,
+            "entity_leak_rate": 1
+          },
+          "PASSWORD": {
+            "entities": 13441,
+            "entity_leak_rate": 0.7253924559184585
+          },
+          "occupation": {
+            "entities": 36888,
+            "entity_leak_rate": 0.9998915636521362
+          },
+          "biometric_identifier": {
+            "entities": 11379,
+            "entity_leak_rate": 0.9998242376307233
+          },
+          "customer_id": {
+            "entities": 20502,
+            "entity_leak_rate": 0.886352550970637
+          },
+          "employment_status": {
+            "entities": 11018,
+            "entity_leak_rate": 0.9998184788527863
+          },
+          "employee_id": {
+            "entities": 8878,
+            "entity_leak_rate": 0.9998873620184726
+          },
+          "city": {
+            "entities": 18347,
+            "entity_leak_rate": 1
+          },
+          "state": {
+            "entities": 18318,
+            "entity_leak_rate": 0.9999454088874331
+          },
+          "education_level": {
+            "entities": 9378,
+            "entity_leak_rate": 0.9998933674557475
+          },
+          "company_name": {
+            "entities": 54837,
+            "entity_leak_rate": 0.999434688257928
+          },
+          "url": {
+            "entities": 37847,
+            "entity_leak_rate": 0.9993394456628002
+          },
+          "blood_type": {
+            "entities": 5539,
+            "entity_leak_rate": 1
+          },
+          "medical_record_number": {
+            "entities": 11098,
+            "entity_leak_rate": 0.5431609298972788
+          },
+          "PHONE": {
+            "entities": 30353,
+            "entity_leak_rate": 0.043685961848911145
+          },
+          "certificate_license_number": {
+            "entities": 3002,
+            "entity_leak_rate": 0.9477015323117921
+          },
+          "postcode": {
+            "entities": 6279,
+            "entity_leak_rate": 0.9968147794234751
+          },
+          "religious_belief": {
+            "entities": 6257,
+            "entity_leak_rate": 0.9998401789995205
+          },
+          "cvv": {
+            "entities": 4843,
+            "entity_leak_rate": 0.9995870328308899
+          },
+          "sexuality": {
+            "entities": 3312,
+            "entity_leak_rate": 1
+          },
+          "swift_bic": {
+            "entities": 5559,
+            "entity_leak_rate": 0.9992804461234035
+          },
+          "IP_ADDRESS": {
+            "entities": 9217,
+            "entity_leak_rate": 0.34045784962569164
+          },
+          "date_time": {
+            "entities": 13221,
+            "entity_leak_rate": 0.9997730882686635
+          },
+          "language": {
+            "entities": 8651,
+            "entity_leak_rate": 1
+          },
+          "vehicle_identifier": {
+            "entities": 4561,
+            "entity_leak_rate": 0.9997807498355624
+          },
+          "license_plate": {
+            "entities": 4078,
+            "entity_leak_rate": 0.9997547817557626
+          },
+          "political_view": {
+            "entities": 6402,
+            "entity_leak_rate": 0.9995313964386129
+          },
+          "unique_id": {
+            "entities": 1777,
+            "entity_leak_rate": 0.5835678109172763
+          },
+          "coordinate": {
+            "entities": 7659,
+            "entity_leak_rate": 0.9764982373678026
+          },
+          "gender": {
+            "entities": 7645,
+            "entity_leak_rate": 1
+          },
+          "tax_id": {
+            "entities": 1302,
+            "entity_leak_rate": 0.5161290322580645
+          },
+          "SECRET": {
+            "entities": 4667,
+            "entity_leak_rate": 0.7124491107778016
+          },
+          "device_identifier": {
+            "entities": 2507,
+            "entity_leak_rate": 0.6661348224970084
+          },
+          "national_id": {
+            "entities": 2847,
+            "entity_leak_rate": 0.678609062170706
+          }
+        }
+      },
+      "slices": {
+        "locale us": {
+          "records": 50000,
+          "exact": {
+            "tp": 52090,
+            "fp": 13866,
+            "fn": 99325,
+            "precision": 0.7897689368670022,
+            "recall": 0.3440213981441733,
+            "f1": 0.4792727640761647,
+            "fnr": 0.6559786018558267
+          },
+          "overlap": {
+            "tp": 52244,
+            "fp": 13712,
+            "fn": 99171,
+            "precision": 0.79210382679362,
+            "recall": 0.3450384704289535,
+            "f1": 0.4806896964176454,
+            "fnr": 0.6549615295710465
+          },
+          "entity_leak_rate": 0.6459729881451639
+        },
+        "locale intl": {
+          "records": 50000,
+          "exact": {
+            "tp": 62028,
+            "fp": 13472,
+            "fn": 95691,
+            "precision": 0.8215629139072848,
+            "recall": 0.39328172255720617,
+            "f1": 0.5319292167447763,
+            "fnr": 0.6067182774427938
+          },
+          "overlap": {
+            "tp": 62231,
+            "fp": 13269,
+            "fn": 95488,
+            "precision": 0.824251655629139,
+            "recall": 0.39456882176529146,
+            "f1": 0.5336700697627552,
+            "fnr": 0.6054311782347086
+          },
+          "entity_leak_rate": 0.5976071367431952
+        },
+        "structured": {
+          "records": 49422,
+          "exact": {
+            "tp": 59894,
+            "fp": 15191,
+            "fn": 100878,
+            "precision": 0.7976826263567957,
+            "recall": 0.37253999452641007,
+            "f1": 0.5078840144663928,
+            "fnr": 0.6274600054735899
+          },
+          "overlap": {
+            "tp": 60100,
+            "fp": 14985,
+            "fn": 100672,
+            "precision": 0.8004261836585204,
+            "recall": 0.3738213121687856,
+            "f1": 0.5096308356334559,
+            "fnr": 0.6261786878312144
+          },
+          "entity_leak_rate": 0.6171908043689199
+        },
+        "unstructured": {
+          "records": 50578,
+          "exact": {
+            "tp": 54224,
+            "fp": 12147,
+            "fn": 94138,
+            "precision": 0.8169833210287626,
+            "recall": 0.3654844232350602,
+            "f1": 0.5050364871724421,
+            "fnr": 0.6345155767649399
+          },
+          "overlap": {
+            "tp": 54375,
+            "fp": 11996,
+            "fn": 93987,
+            "precision": 0.8192584110530201,
+            "recall": 0.3665022040684272,
+            "f1": 0.5064428848849502,
+            "fnr": 0.6334977959315727
+          },
+          "entity_leak_rate": 0.6257464849489761
+        }
+      }
+    }
+  }
+}
