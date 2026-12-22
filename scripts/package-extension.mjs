@@ -16,6 +16,9 @@ const files = [
   "manifest.json",
   // Phase 13: licence texts for every bundled third-party package, the font and ONNX Runtime's statically linked code.
   "THIRD_PARTY_NOTICES.txt",
+  // Redactron's own licence (Apache-2.0) and its NOTICE, which Apache-2.0 section 4(d) says travels with the work.
+  "LICENSE",
+  "NOTICE",
   "popup/popup.html",
   "popup/popup.css",
   "popup/popup.bundle.js",

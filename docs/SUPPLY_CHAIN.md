@@ -39,9 +39,14 @@ nerWorker:  onnxruntime-web 1.31.1 (built, but packaged and listed only when src
 - **Earlier evidence.** NER-model compatibility with 1.31.1 WASM was established in Phase 3 step 2B: DistilBERT and Ettin INT8 ran in Chromium 160, and their span sets agreed with Python ONNX Runtime on 471–491 of 500 records (`docs/research/phase3_step2b_report.md`).
 
 **Licence compatibility.** Every shipped component is permissive (MIT, ISC, OFL-1.1 for the font), so nothing restricts redistribution. Their requirement is to keep their notices, and `THIRD_PARTY_NOTICES.txt` is in the package.
-- **No copyleft code ships, and none is installed.** `sharp` with its LGPL libvips binaries, which transformers.js pulled in, is gone from the dependency tree.
+- **No copyleft code ships.** `sharp` with its LGPL libvips binaries, which transformers.js pulled in, is gone from the dependency tree. The only copyleft packages installed are `lightningcss` and its platform binaries (MPL-2.0, file-level copyleft). They arrive with vite 8 as a dev dependency of vitest 4. The popup is built by esbuild, not vite, so they can never reach the package; if they did, the notices allowlist would fail the build.
 
-**The repository has no top-level LICENSE.** Redactron's own code is therefore under default copyright: others may read it on GitHub but have no grant to reuse it. Choosing a licence is the owner's decision; nothing was added. Options and implications are in the Phase 13 close-out report and section 7.
+**Redactron's own licence: Apache-2.0** (owner decision, 2026-12-22).
+- `LICENSE` is the unmodified text from apache.org (sha256 `cfc7749b…3d30`, enforced by `tests/supplyChain.test.js`). `NOTICE` names the copyright holder.
+- Both ship in the extension package, and `package.json` declares `"license": "Apache-2.0"`.
+- The icons are the owner's original work (confirmed by the owner); they fall under Apache-2.0 with the code.
+- **Third-party components are not relicensed.** They stay under MIT, ISC or OFL-1.1, as `NOTICE`, `README.md` and the header of `THIRD_PARTY_NOTICES.txt` state. All are compatible with distribution alongside Apache-2.0 code.
+- **Legal comments in the popup bundle.** React's comments in `popup/popup.bundle.js` mention "the LICENSE file in the root directory of this source tree", meaning React's own repository. `NOTICE` says so, because this repository's root LICENSE is now Apache-2.0.
 
 ### Phase 13 changes to the package
 
@@ -91,9 +96,9 @@ nerWorker:  onnxruntime-web 1.31.1 (built, but packaged and listed only when src
 
 ## 3. Development, benchmark and research dependencies (not shipped)
 
-- **npm dev dependencies:** esbuild 0.28.2 (MIT), vitest 3.2.7 installed (range `^3.2.4`, MIT), @playwright/test 1.66.0 (Apache-2.0).
+- **npm dev dependencies:** esbuild 0.28.2 (MIT), vitest **4.1.12** pinned exactly (MIT; it brings vite 8.4.5 and rolldown 1.5.1), @playwright/test 1.66.0 (Apache-2.0).
 - **npm production dependency built but not shipped:** `onnxruntime-web` 1.31.1 (exact pin) and its dependencies (`protobufjs`, `flatbuffers`, `long`, `guid-typescript`, `platform`), used only by the NER worker.
-- **Whole lockfile:** 132 packages: 110 MIT, 11 BSD-3-Clause, 6 Apache-2.0, 4 ISC, 1 0BSD. No copyleft package is installed.
+- **Whole lockfile:** 129 packages: 94 MIT, 12 MPL-2.0 (lightningcss, dev only), 11 BSD-3-Clause, 7 Apache-2.0, 4 ISC, 1 0BSD.
 - **Python, benchmark:** `presidio-analyzer` / `presidio-anonymizer` 2.2.366 (MIT, reference arm only).
   - The spaCy model `en_core_web_lg` is used only for the reference predictions. It is trained on OntoNotes 5, which is LDC-licensed; it is not redistributed by Redactron.
 - **Python, research/export:** pinned in `ai/requirements.txt` (torch 2.6.0, transformers 4.49.0, onnx 1.17.0, onnxruntime 1.20.1, tokenizers, safetensors, seqeval). The Step 2B training environment is recorded in its report: transformers 5.22.2 pinned, torch 2.11.0+cu130 recorded.
@@ -115,11 +120,13 @@ nerWorker:  onnxruntime-web 1.31.1 (built, but packaged and listed only when src
 - `test:model`, which downloaded the public model, was removed with the model.
 - No script deletes files outside `dist/` or touches git.
 
-## 5. Security advisories (`npm audit`, 2026-12-22, after the close-out)
+## 5. Security advisories (`npm audit`, 2026-12-22)
+
+**Current state, after the vitest 4.1.12 upgrade: `npm audit` reports 0 vulnerabilities, with or without dev dependencies.** The table below is the record of what the upgrade resolved.
 
 `npm audit --omit=dev`: **0 vulnerabilities.** (Before the close-out there were high-severity findings via transformers.js → `sharp` and `tar`.)
 
-The full `npm audit` reports 3 entries (2 critical, 1 moderate). All are in the vitest test runner:
+Before the upgrade, the full `npm audit` reported 3 entries (2 critical, 1 moderate). All were in the vitest 3 test runner:
 
 | Advisory | Package, range | Severity | What it needs | Exposure here |
 |---|---|---|---|---|
@@ -144,11 +151,11 @@ The full `npm audit` reports 3 entries (2 critical, 1 moderate). All are in the 
 
 ## 7. Open items for the owner
 
-1. **Choose a licence for Redactron itself; there is no LICENSE file.** The options are in the Phase 13 close-out report. Nothing will be added without the owner's decision.
-2. **Upgrade vitest 3.2 → 4.1.12** as a separate, reviewed change. It clears all four dev advisories; see the CHANGELOG for the measured migration trial.
+1. **Done:** Redactron is licensed under Apache-2.0 (`LICENSE`, `NOTICE`).
+2. **Done:** vitest upgraded 3.2.7 → 4.1.12 as a separate change, clearing all four dev advisories (CHANGELOG).
 3. **Resolved in the close-out:**
    - the optional MiniLM model (removed);
    - transformers 4 (moot, transformers.js removed);
    - the nightly ONNX Runtime (removed; the remaining onnxruntime-web is the stable 1.31.1, pinned exactly, and is not shipped in the rules-only package).
-4. **The `offscreen` permission is unused in the rules-only release.** Only a NER-bundled build needs it. Removing it from the rules-only manifest would narrow the permission set, but needs a build-variant manifest. This is an owner decision, because it changes the permission boundary.
-5. **The origin of the icon PNGs (`icons/`) is not recorded.** Confirm that they are original work before choosing a licence.
+4. **The `offscreen` permission is unused in the rules-only release.** Only a NER-bundled build needs it. Removing it from the rules-only manifest would narrow the permission set, but needs a build-variant manifest. **Owner decision: deferred**; the permission boundary is unchanged.
+5. **Resolved:** the owner confirmed that the icons (`icons/`) are their original work.

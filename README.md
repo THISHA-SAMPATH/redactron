@@ -180,3 +180,13 @@ The full lists are in [SECURITY.md](SECURITY.md), [docs/THREAT_MODEL.md](docs/TH
   - [benchmarks/README.md](benchmarks/README.md);
   - [docs/research/README.md](docs/research/README.md);
   - [docs/compatibility/README.md](docs/compatibility/README.md).
+
+## Licence
+
+Redactron's own code, documentation and icons are licensed under the **Apache License 2.0**: see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Third-party components keep their own licences and are **not** relicensed under Apache-2.0:
+- The popup's bundled JavaScript (React, Framer Motion, lucide-react and their dependencies) is MIT or ISC. Their texts are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt), which ships in the extension package.
+- The Shadows Into Light font, by Kimberly Geswein, is under the SIL Open Font License 1.1 ([popup/fonts/ShadowsIntoLight-OFL.txt](popup/fonts/ShadowsIntoLight-OFL.txt)).
+- ONNX Runtime (MIT) is used only by the unshipped NER worker. Its licence is vendored in [licenses/onnxruntime/](licenses/onnxruntime/SOURCE.md).
+- The Nemotron-PII benchmark results derive from a CC BY 4.0 dataset by NVIDIA Corporation. Attribution is in [benchmarks/README.md](benchmarks/README.md).

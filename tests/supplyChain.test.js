@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ALLOWED, shippedBundle } from "../scripts/build-notices.mjs";
@@ -13,6 +14,23 @@ const exists = p => stat(path.join(ROOT, p)).then(() => true, () => false);
 describe("supply chain", () => {
   it("the licence allowlist for shipped code is permissive only", () => {
     for (const licence of ALLOWED) expect(licence).not.toMatch(/GPL|AGPL|LGPL|SSPL|BUSL|CC-BY-NC|Commons-Clause/i);
+  });
+
+  it("Redactron's own licence is the unmodified Apache-2.0 text, with a NOTICE that relicenses nothing third-party", async () => {
+    // sha256 of https://www.apache.org/licenses/LICENSE-2.0.txt, after CRLF→LF so a Windows checkout still matches.
+    const licence = (await readFile(path.join(ROOT, "LICENSE"))).toString("utf8").replace(/\r\n/g, "\n");
+    expect(createHash("sha256").update(licence).digest("hex")).toBe("cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30");
+    const notice = await read("NOTICE");
+    expect(notice).toMatch(/^Redactron\r?\nCopyright \d{4} \S/);
+    expect(notice).toMatch(/NOT\s+relicensed under Apache-2\.0/);
+    expect(notice).toContain("THIRD_PARTY_NOTICES.txt");
+    expect(notice).toContain("SIL Open Font License 1.1");
+    expect(JSON.parse(await read("package.json")).license).toBe("Apache-2.0");
+    const pkg = await read("scripts/package-extension.mjs");
+    expect(pkg).toContain('"LICENSE"');
+    expect(pkg).toContain('"NOTICE"');
+    expect(await exists("popup/fonts/ShadowsIntoLight-OFL.txt")).toBe(true);
+    if (await exists("THIRD_PARTY_NOTICES.txt")) expect(await read("THIRD_PARTY_NOTICES.txt")).toMatch(/NOT relicensed under Apache-2\.0/);
   });
 
   it("the package ships the third-party notices and nothing of the retired semantic worker", async () => {

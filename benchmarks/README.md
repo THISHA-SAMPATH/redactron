@@ -174,7 +174,12 @@ npm run bench:phase7   # challenge corpus v1 + manual adversarial + extended met
   - unstructured chat; false-positive collisions; context-dependent values.
 - **Manual adversarial v1** (`data/manual_adversarial_v1.json`, 38 cases) is reported per case only.
 
-**External benchmark: Nemotron-PII** (`external/`, test split, 100,000 records, CC BY 4.0, synthetic but from different authors).
+**External benchmark: Nemotron-PII** (`external/`, test split, 100,000 records, synthetic but from different authors).
+- **Attribution.** *Nemotron-PII: Synthesized Data for Privacy-Preserving AI* by Amy Steier, Andre Manoel, Alexa Haushalter and Maarten Van Segbroeck (NVIDIA Corporation, 2025):
+  - source: https://huggingface.co/datasets/nvidia/Nemotron-PII, revision `b70ffaf5ff39e079776134c5bf4381f00a9fd1ed`;
+  - licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+- **Changes made.** Redactron does not redistribute the dataset. `external/nemotron_convert.py` maps its labels to Redactron's entity types (`external/nemotron_label_map.json`). Only aggregate counts and scores derived from it are committed (`external/nemotron_pii.manifest.json`, `results/phase7/external_nemotron_pii.json`).
+- The dataset is not covered by Redactron's Apache-2.0 licence, and NVIDIA does not endorse this project.
 - The data stays in `D:/redactron-ml`; aggregates are in `results/phase7/external_nemotron_pii.json`.
 - To reproduce: run `external/nemotron_convert.py`, then `external/run_nemotron.mjs <jsonl>`.
 - Shipped rules:

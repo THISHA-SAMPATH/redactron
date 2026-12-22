@@ -2,6 +2,7 @@
   "name": "redactron-popup",
   "version": "1.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "scripts": {
     "build": "npm run build:popup && npm run build:workers && node scripts/copy-ort-assets.js && node scripts/verify-runtime-build.mjs && node scripts/build-notices.mjs",
     "build:popup": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic --metafile=dist/meta/popup.json",
@@ -31,6 +32,6 @@
   "devDependencies": {
     "@playwright/test": "1.66.0",
     "esbuild": "^0.28.2",
-    "vitest": "^3.2.4"
+    "vitest": "4.1.12"
   }
 }

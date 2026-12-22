@@ -1,0 +1,15 @@
+Redactron
+Copyright 2026 Thisha S (GitHub: THISHA-SAMPATH)
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The Apache License applies only to Redactron's own work, including its
+icons. Third-party components that Redactron bundles or redistributes are
+NOT relicensed under Apache-2.0: each remains under its own licence, and
+those licences and notices are reproduced in THIRD_PARTY_NOTICES.txt,
+which is generated from the shipped bundles. The Shadows Into Light font
+is under the SIL Open Font License 1.1 (popup/fonts/ShadowsIntoLight-OFL.txt).
+
+Legal comments inside popup/popup.bundle.js that refer to "the LICENSE file
+in the root directory of this source tree" mean the upstream project's own
+repository, not this one.

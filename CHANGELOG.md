@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — Apache-2.0 licence
+
+- **Redactron is now licensed under the Apache License 2.0** (owner decision).
+  - `LICENSE` is the unmodified official text (sha256 `cfc7749b…3d30`), checked by `tests/supplyChain.test.js`.
+  - `NOTICE` names the copyright holder.
+  - Both ship in the extension package. `package.json` and the lockfile root declare `"license": "Apache-2.0"`.
+- **Icons.** The owner confirmed that the icons are their original work, so they are covered by the project licence.
+- **Third-party components are not relicensed.** The generated `THIRD_PARTY_NOTICES.txt` now opens with that statement, and `NOTICE` and the README's new Licence section say the same. The bundled packages' MIT/ISC texts and the OFL-1.1 font licence are unchanged.
+- **Nemotron-PII attribution completed** (`benchmarks/README.md`). It now has the title, authors, NVIDIA as owner, the pinned source URL, the CC BY 4.0 licence link, the changes made (label mapping, aggregates only) and a no-endorsement line.
+
+## Unreleased — vitest 4.1.12 (separate dev-dependency change)
+
+- **vitest `^3.2.4` (3.2.7 installed) → `4.1.12`, pinned exactly.** This is the only edit to `package.json`. It clears every `npm audit` finding:
+  - critical tinypool GHSA-5gmw-xhrv-c9v3 and GHSA-85c8-ppgw-ccpr (vitest 4 no longer depends on tinypool);
+  - moderate @vitest/mocker GHSA-82fw-gwwq-j7x9 and GHSA-qxg6-89mg-rqv8.
+- Not to vitest 5, and no other dependency was upgraded on purpose. The lockfile changes stay inside vitest's own dev tree:
+  - vite 7.3.8 → 8.4.5, which replaces rollup with rolldown 1.5.1 and adds lightningcss;
+  - chai 5 → 6, and vitest's internal packages.
+  - No runtime dependency changed, so the shipped package is identical.
+- **Licence note.** lightningcss is MPL-2.0. It is a dev dependency only and is never bundled (`docs/SUPPLY_CHAIN.md`).
+- **No test, config or script change was needed.** The mutation harness still calls `node_modules/vitest/vitest.mjs` with `--reporter=dot`.
+
 ## Unreleased — Phase 13 close-out (owner decisions)
 
 ### Removed
@@ -35,10 +57,10 @@
   - a scratch check with the unmodified manifest seeded the old cache and flag, restarted the worker, and saw both removed and unrelated storage kept. The CSP blocked a fetch to the former model host.
 - Manual checks M5/M6 (the model permission prompt) were retired. M6 now checks that no site access is listed.
 
-### Open owner decisions (not done)
+### Open owner decisions (at the time of this entry)
 - **Licence for Redactron itself:** no LICENSE file exists. Nothing is added without the owner's choice.
-- **vitest 3.2.7 → 4.1.12.** Advisories: critical tinypool GHSA-5gmw-xhrv-c9v3 and GHSA-85c8-ppgw-ccpr; moderate mocker GHSA-82fw-gwwq-j7x9 and GHSA-qxg6-89mg-rqv8. All dev-only and unreachable as used here. A throwaway trial passed 341/342; the one failure was the trial copy having no `.git`. `npm audit` then reported 0.
-- **The `offscreen` permission** is unused by the rules-only release.
+- **vitest 3.2.7 → 4.1.12** (since done, see the entry above). Advisories: critical tinypool GHSA-5gmw-xhrv-c9v3 and GHSA-85c8-ppgw-ccpr; moderate mocker GHSA-82fw-gwwq-j7x9 and GHSA-qxg6-89mg-rqv8. All dev-only and unreachable as used here. A throwaway trial passed 341/342; the one failure was the trial copy having no `.git`. `npm audit` then reported 0.
+- **The `offscreen` permission** is unused by the rules-only release. Owner decision: deferred.
 
 ## Unreleased — Phase 14 performance and resource engineering
 
