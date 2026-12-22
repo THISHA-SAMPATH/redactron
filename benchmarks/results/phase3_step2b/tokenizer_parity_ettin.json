@@ -1,0 +1,52 @@
+{
+ "model": "jhu-clsp/ettin-encoder-32m",
+ "revision": "1b8ba06455dd44f80fc9c1ca9e22806157a57379",
+ "tokenizer_asset_sha256": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
+ "sets": {
+  "gval": {
+   "texts": 1200,
+   "mismatched": 0,
+   "rejected": 0,
+   "mismatch_rate": 0,
+   "examples": []
+  },
+  "dev": {
+   "texts": 1200,
+   "mismatched": 0,
+   "rejected": 0,
+   "mismatch_rate": 0,
+   "examples": []
+  },
+  "train": {
+   "texts": 6000,
+   "mismatched": 0,
+   "rejected": 0,
+   "mismatch_rate": 0,
+   "examples": []
+  },
+  "eval_corpus_v2": {
+   "texts": 2500,
+   "mismatched": 0,
+   "rejected": 0,
+   "mismatch_rate": 0,
+   "examples": []
+  },
+  "adversarial": {
+   "texts": 15,
+   "mismatched": 1,
+   "rejected": 1,
+   "mismatch_rate": 0.06666666666666667,
+   "examples": [
+    {
+     "text": "á combining",
+     "error": "non-NFC input"
+    }
+   ]
+  }
+ },
+ "gate": {
+  "set": "gval",
+  "limit": 0.005,
+  "pass": true
+ }
+}

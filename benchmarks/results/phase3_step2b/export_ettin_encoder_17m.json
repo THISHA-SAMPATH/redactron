@@ -1,0 +1,58 @@
+{
+ "checkpoint": "D:\\redactron-ml\\step2b_kaggle_output\\step2b\\ettin_encoder_17m\\checkpoints\\lr5e-05_ep3_s22",
+ "family": "bpe",
+ "opset": 17,
+ "versions": {
+  "torch": "2.10.0+cpu",
+  "onnx": "1.24.0",
+  "onnxruntime": "1.32.0"
+ },
+ "quantization": "quantize_dynamic(weight_type=QInt8), default op types",
+ "fp32": {
+  "bytes": 67647595,
+  "sha256": "c587fbe3ae6d2a7e8ef06d568a47c90784efa174d20a8912d622e1431dc246e2"
+ },
+ "runtime_files": {
+  "model_int8.onnx": {
+   "bytes": 17178112,
+   "sha256": "afe446a4307910483da12f71f2becf0144c1432fce946c199d34584b173c47ef"
+  },
+  "ner-config.json": {
+   "bytes": 345,
+   "sha256": "114ea5485dc499e83f0b1cd0c705192646bec300fa8e52e6e0875a18ad88856b"
+  },
+  "tokenizer.json": {
+   "bytes": 3583228,
+   "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30"
+  }
+ },
+ "runtime_total_bytes": 20761685,
+ "checks": {
+  "fp32": {
+   "inputs": [
+    "input_ids",
+    "attention_mask"
+   ],
+   "output_shape": [
+    2,
+    13,
+    9
+   ],
+   "max_abs_logit_diff_vs_torch": 1.895427703857422e-05,
+   "argmax_agreement_vs_torch": 1.0
+  },
+  "int8": {
+   "inputs": [
+    "input_ids",
+    "attention_mask"
+   ],
+   "output_shape": [
+    2,
+    13,
+    9
+   ],
+   "max_abs_logit_diff_vs_torch": 14.529298782348633,
+   "argmax_agreement_vs_torch": 0.6875
+  }
+ }
+}

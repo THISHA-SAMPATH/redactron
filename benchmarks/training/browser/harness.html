@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>step2b harness</title>
+<script src="/src/redaction.js"></script>
+</head><body>
+<script>
+// Page side of the step 2B harness. Like the extension, the model runs in a worker and the
+// shipped rules (src/redaction.js) merge model spans and sanitize on the page thread:
+// tokenize -> infer -> decode (worker) -> merge -> sanitize/verify (page).
+let worker = null, seq = 0;
+const pending = new Map();
+function call(message, timeoutMs = 30000) {
+  const id = ++seq;
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { pending.delete(id); resolve({ status: "fallback_rules_only", code: "WORKER_TIMEOUT" }); }, timeoutMs);
+    pending.set(id, data => { clearTimeout(timer); resolve(data); });
+    worker.postMessage({ id, ...message });
+  });
+}
+function redact(text, spans, threshold) {
+  const ner = spans.filter(s => s.score >= threshold).map(s => ({ start: s.start, end: s.end, type: s.type, score: s.score }));
+  return window.Redactron.redactText(text, {}, ner, {});
+}
+window.harness = {
+  async init(manifest) {
+    worker = new Worker("/worker.bundle.js");
+    worker.onmessage = event => { const done = pending.get(event.data.id); if (done) { pending.delete(event.data.id); done(event.data); } };
+    const t0 = performance.now();
+    const result = await call({ op: "init", base: location.origin + "/", manifest }, 120000);
+    return { ...result, init_total_ms: performance.now() - t0 };
+  },
+  async record(text, threshold) {
+    const t0 = performance.now();
+    const reply = await call({ op: "detect", texts: [{ text }], threshold: 0 });
+    const t1 = performance.now();
+    if (reply.status !== "ready") { const r = redact(text, [], threshold); return { status: reply.status, code: reply.code, total_ms: performance.now() - t0, verified: r.verified, redacted: r.text }; }
+    const res = reply.results[0];
+    const r = redact(text, res.spans, threshold);
+    const t2 = performance.now();
+    return { status: "ready", total_ms: t2 - t0, worker_roundtrip_ms: t1 - t0, merge_sanitize_ms: t2 - t1, tokenize_ms: res.tokenize_ms, infer_ms: res.infer_ms,
+      decode_ms: res.decode_ms, tokens: res.tokens, spans: res.spans, verified: r.verified, hits: r.hits.map(h => ({ start: h.start, end: h.end, type: h.type, source: h.source })) };
+  },
+  async snapshot(texts, threshold) {
+    const t0 = performance.now();
+    const reply = await call({ op: "detect", texts: texts.map((text, i) => ({ key: String(i), text })), threshold: 0 }, 120000);
+    const t1 = performance.now();
+    let verified = true;
+    texts.forEach((text, i) => { verified = redact(text, reply.status === "ready" ? reply.results[i].spans : [], threshold).verified && verified; });
+    return { status: reply.status, total_ms: performance.now() - t0, model_ms: t1 - t0, texts: texts.length, chars: texts.reduce((a, t) => a + t.length, 0), verified };
+  },
+  async fallback(kind, text, threshold) {
+    if (kind === "hang") {
+      const reply = await call({ op: "hang" }, 2000);
+      const r = redact(text, [], threshold);
+      return { code: reply.code, redacted: r.text, verified: r.verified };
+    }
+    if (kind === "broken_output") {
+      await call({ op: "break" });
+      return this.record(text, threshold);
+    }
+    throw new Error("unknown fallback kind");
+  },
+};
+window.harnessReady = true;
+</script>
+</body></html>

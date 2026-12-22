@@ -1,0 +1,68 @@
+{
+ "model": "distilbert/distilbert-base-cased",
+ "revision": "6ea81172465e8b0ad3fddeed32b986cdcdcffcf0",
+ "tokenizer_asset_sha256": "eeaa9875b23b04b4c54ef759d03db9d1ba1554838f8fb26c5d96fa551df93d02",
+ "sets": {
+  "gval": {
+   "texts": 1200,
+   "mismatched": 0,
+   "rejected": 0,
+   "mismatch_rate": 0,
+   "examples": []
+  },
+  "dev": {
+   "texts": 1200,
+   "mismatched": 0,
+   "rejected": 0,
+   "mismatch_rate": 0,
+   "examples": []
+  },
+  "train": {
+   "texts": 6000,
+   "mismatched": 0,
+   "rejected": 0,
+   "mismatch_rate": 0,
+   "examples": []
+  },
+  "eval_corpus_v2": {
+   "texts": 2500,
+   "mismatched": 0,
+   "rejected": 0,
+   "mismatch_rate": 0,
+   "examples": []
+  },
+  "adversarial": {
+   "texts": 15,
+   "mismatched": 1,
+   "rejected": 0,
+   "mismatch_rate": 0.06666666666666667,
+   "examples": [
+    {
+     "text": "[MASK] [CLS] text",
+     "js": [
+      164,
+      9960,
+      1708,
+      2428,
+      166,
+      164,
+      140,
+      15928,
+      166,
+      3087
+     ],
+     "hf": [
+      103,
+      101,
+      3087
+     ]
+    }
+   ]
+  }
+ },
+ "gate": {
+  "set": "gval",
+  "limit": 0.005,
+  "pass": true
+ }
+}

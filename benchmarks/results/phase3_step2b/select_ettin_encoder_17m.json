@@ -1,0 +1,227 @@
+{
+ "candidate": "ettin_encoder_17m",
+ "split": "dev",
+ "rules_sha256": "71b315696a7b0b2ab218ae2b33a3e800eec55d30af9e539292eaa524261f298a",
+ "thresholds": [
+  {
+   "threshold": 0.3,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s11_int8_python.json",
+     "person_f1": 0.8055555555555556,
+     "address_ca_exact_f1": 0.358974358974359,
+     "selection_score": 1.1645299145299146,
+     "flagged": 81,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s22_int8_python.json",
+     "person_f1": 0.9230769230769231,
+     "address_ca_exact_f1": 0.32167832167832167,
+     "selection_score": 1.2447552447552448,
+     "flagged": 72,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s33_int8_python.json",
+     "person_f1": 0.6896551724137931,
+     "address_ca_exact_f1": 0.147239263803681,
+     "selection_score": 0.8368944362174742,
+     "flagged": 81,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.0820598651675446,
+   "allowed": false
+  },
+  {
+   "threshold": 0.4,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s11_int8_python.json",
+     "person_f1": 0.8405797101449275,
+     "address_ca_exact_f1": 0.37333333333333335,
+     "selection_score": 1.2139130434782608,
+     "flagged": 80,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s22_int8_python.json",
+     "person_f1": 0.9230769230769231,
+     "address_ca_exact_f1": 0.323943661971831,
+     "selection_score": 1.2470205850487541,
+     "flagged": 72,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s33_int8_python.json",
+     "person_f1": 0.7058823529411765,
+     "address_ca_exact_f1": 0.14906832298136646,
+     "selection_score": 0.8549506759225429,
+     "flagged": 81,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.1052947681498526,
+   "allowed": false
+  },
+  {
+   "threshold": 0.5,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s11_int8_python.json",
+     "person_f1": 0.8405797101449275,
+     "address_ca_exact_f1": 0.3888888888888889,
+     "selection_score": 1.2294685990338163,
+     "flagged": 78,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s22_int8_python.json",
+     "person_f1": 0.9230769230769231,
+     "address_ca_exact_f1": 0.3484848484848485,
+     "selection_score": 1.2715617715617715,
+     "flagged": 67,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s33_int8_python.json",
+     "person_f1": 0.75,
+     "address_ca_exact_f1": 0.15584415584415584,
+     "selection_score": 0.9058441558441559,
+     "flagged": 81,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.1356248421465813,
+   "allowed": false
+  },
+  {
+   "threshold": 0.6,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s11_int8_python.json",
+     "person_f1": 0.8656716417910447,
+     "address_ca_exact_f1": 0.42105263157894735,
+     "selection_score": 1.286724273369992,
+     "flagged": 73,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s22_int8_python.json",
+     "person_f1": 0.9230769230769231,
+     "address_ca_exact_f1": 0.37398373983739835,
+     "selection_score": 1.2970606629143215,
+     "flagged": 64,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s33_int8_python.json",
+     "person_f1": 0.7692307692307693,
+     "address_ca_exact_f1": 0.16551724137931034,
+     "selection_score": 0.9347480106100796,
+     "flagged": 78,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.1728443156314645,
+   "allowed": false
+  },
+  {
+   "threshold": 0.7,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s11_int8_python.json",
+     "person_f1": 0.8484848484848485,
+     "address_ca_exact_f1": 0.5,
+     "selection_score": 1.3484848484848486,
+     "flagged": 66,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s22_int8_python.json",
+     "person_f1": 0.9230769230769231,
+     "address_ca_exact_f1": 0.42201834862385323,
+     "selection_score": 1.3450952717007763,
+     "flagged": 61,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s33_int8_python.json",
+     "person_f1": 0.8108108108108109,
+     "address_ca_exact_f1": 0.183206106870229,
+     "selection_score": 0.9940169176810398,
+     "flagged": 71,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.2291990126222216,
+   "allowed": false
+  },
+  {
+   "threshold": 0.8,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s11_int8_python.json",
+     "person_f1": 0.875,
+     "address_ca_exact_f1": 0.6153846153846154,
+     "selection_score": 1.4903846153846154,
+     "flagged": 51,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s22_int8_python.json",
+     "person_f1": 0.9230769230769231,
+     "address_ca_exact_f1": 0.46938775510204084,
+     "selection_score": 1.392464678178964,
+     "flagged": 55,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s33_int8_python.json",
+     "person_f1": 0.8695652173913043,
+     "address_ca_exact_f1": 0.18333333333333332,
+     "selection_score": 1.0528985507246376,
+     "flagged": 65,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.3119159480960725,
+   "allowed": false
+  },
+  {
+   "threshold": 0.9,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s11_int8_python.json",
+     "person_f1": 0.8524590163934426,
+     "address_ca_exact_f1": 0.8,
+     "selection_score": 1.6524590163934425,
+     "flagged": 36,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s22_int8_python.json",
+     "person_f1": 0.8888888888888888,
+     "address_ca_exact_f1": 0.575,
+     "selection_score": 1.4638888888888888,
+     "flagged": 46,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s33_int8_python.json",
+     "person_f1": 0.8823529411764706,
+     "address_ca_exact_f1": 0.1702127659574468,
+     "selection_score": 1.0525657071339174,
+     "flagged": 54,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.389637870805416,
+   "allowed": false
+  }
+ ],
+ "chosen_threshold": null,
+ "chosen_checkpoint": null,
+ "note": "no threshold satisfies the dev false-alarm constraint for every seed"
+}

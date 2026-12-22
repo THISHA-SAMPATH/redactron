@@ -222,4 +222,73 @@ A candidate is **not integrated** if any of these hold:
 
 ## Change log
 
-(none)
+### 2026-12-22, before any step 2 model result was seen (step 2B start)
+
+At the time of writing, the only model outputs that exist are from a pipeline smoke test: 64 records, 6 optimiser steps, not a result. On a near-untrained DistilBERT, the browser harness was timed on dev at an end-to-end p95 of 330 ms. That fact was seen, and no gate is changed because of it.
+
+**C1. Licence handling (section 12). Owner instruction, 2026-12-22.**
+- *Was:* section 12 stopped a candidate with an undetermined licence before measurement.
+- *Now:* the owner's step 2B directive orders all three candidates trained and evaluated, and defines CONDITIONAL GO for "technical gates pass but a clearly identified non-performance requirement remains unresolved".
+- A candidate whose weights are permissively licensed but whose upstream pretraining-data licence is unresolved is therefore measured, and can be at best CONDITIONAL GO.
+- The integration gate is unchanged: no unresolved licence can lead to integration.
+
+**C2. Decoder alignment (section 3). Owner decision, 2026-12-22: keep first-sub-token labels.**
+- The extension's unused NER decoder previously labelled every sub-token. It was changed to match the protocol, not the other way round.
+- The Python and JavaScript decoders are tested against a shared fixture: `tests/fixtures/ner_decode_parity.json`.
+
+**C3. Details the original text did not fix, now fixed before results:**
+- *Word:* one pre-tokenizer unit of the candidate's own tokenizer (BERT basic tokenizer; byte-level regex for BPE).
+  - A word that straddles an entity boundary is labelled inside the entity.
+  - On the training data this occurs 0 times for DistilBERT. For Ettin it occurs 12 times, all PASSWORD, which is not passed to the extension.
+- *BIO repair:* an I- tag with no open span of the same type starts a new span.
+- *PERSON cut:* "cut at a line break" means truncated at the first line break, as in step 1's `trimLines`.
+- *Long input:* word-aligned windows of `max_sequence_length − 2` content tokens with a 64-token overlap. Each word is predicted from the window where its first token is furthest from an edge.
+- *Generator-dev grid selection:* model only, argmax decoding, threshold 0.
+- *Evaluation-dev selection:*
+  - The false-alarm constraint must hold for every seed.
+  - Ties in threshold go to the higher threshold.
+  - The checkpoint is the seed closest to the mean; ties go to the first seed.
+  - Selection uses Python onnxruntime predictions of the same INT8 file.
+- *Gated test predictions:* from the browser harness, i.e. INT8 in Chromium through ORT-Web, the JS tokenizer and `nerDecode.js`, which is the path the extension would use. Browser and Python agreement on dev is reported.
+- *INT8/FP32 parity:* gated at the chosen threshold; also reported at threshold 0.
+- *Peak memory:*
+  - Measured as `PrivateWorkingSetSize` from `K32GetProcessMemoryInfo`. That is the same quantity as the "Working Set - Private" counter, cross-checked to the byte.
+  - It is summed over the harness browser's renderer processes and sampled about every 110 ms.
+  - The performance-counter API could not sample faster than 210–390 ms.
+- *Snapshot-level latency:* added as a reported, ungated metric. It uses 25, 100 and 250 texts per worker request, as `content.js` batches.
+- *Training environment:*
+  - Kaggle GPU, FP32 training.
+  - transformers, tokenizers, safetensors and huggingface_hub are pinned. Kaggle's preinstalled torch/CUDA build is recorded, not pinned.
+  - CUDA kernels are not bit-deterministic, so the ±0.01 rerun tolerance of section 13 applies.
+
+## Result log
+
+### 2026-12-22: step 2B
+
+Full report: `docs/research/phase3_step2b_report.md`. Generated tables: `benchmarks/results/phase3_step2b/SUMMARY.md`.
+
+- **Training:** 36/36 grid runs completed on Kaggle (Tesla T4). Checkpoint hashes verified.
+- **Selection:** on evaluation-corpus dev, no threshold in {0.3 … 0.9} met the false-alarm constraint for every seed, for any candidate.
+
+  | Candidate | Extra dev false alarms at 0.9, across seeds |
+  |---|---|
+  | DistilBERT | +8 … +21 |
+  | Ettin-32m | +0 … +4 |
+  | Ettin-17m | +12 … +30 |
+
+  No configuration could be frozen, so **the test split was not run** (section 14: the test split is run once per frozen configuration; there were none).
+- **Decision:** H0 holds. All three candidates are **NO-GO**. Rules-only detection remains, and no gate was changed.
+- **Diagnostics** (dev/gval only; threshold 0.9; seed closest to the dev mean):
+  - INT8 parity fails for all three:
+
+    | Candidate | gval PERSON gap, FP32 − INT8 |
+    |---|---|
+    | DistilBERT | 0.027 |
+    | Ettin-32m | 0.129 |
+    | Ettin-17m | 0.417 |
+
+  - Browser end-to-end p95 (ms): DistilBERT 179, Ettin-32m 83, Ettin-17m 42.
+  - 250-field snapshot (s): DistilBERT 32.4, Ettin-32m 11.3, Ettin-17m 4.7.
+  - Peak memory increase (MB): 398, 294 and 272.
+  - Tokenizer parity: 0% mismatch.
+  - Licences: unresolved upstream data for all three.

@@ -1,0 +1,227 @@
+{
+ "candidate": "distilbert_base_cased",
+ "split": "dev",
+ "rules_sha256": "71b315696a7b0b2ab218ae2b33a3e800eec55d30af9e539292eaa524261f298a",
+ "thresholds": [
+  {
+   "threshold": 0.3,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s11_int8_python.json",
+     "person_f1": 0.9696969696969697,
+     "address_ca_exact_f1": 0.7272727272727273,
+     "selection_score": 1.696969696969697,
+     "flagged": 42,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s22_int8_python.json",
+     "person_f1": 0.9393939393939394,
+     "address_ca_exact_f1": 0.5656565656565656,
+     "selection_score": 1.5050505050505052,
+     "flagged": 59,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s33_int8_python.json",
+     "person_f1": 0.7764705882352941,
+     "address_ca_exact_f1": 0.6153846153846154,
+     "selection_score": 1.3918552036199094,
+     "flagged": 59,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.5312918018800374,
+   "allowed": false
+  },
+  {
+   "threshold": 0.4,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s11_int8_python.json",
+     "person_f1": 0.9696969696969697,
+     "address_ca_exact_f1": 0.7272727272727273,
+     "selection_score": 1.696969696969697,
+     "flagged": 42,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s22_int8_python.json",
+     "person_f1": 0.9393939393939394,
+     "address_ca_exact_f1": 0.5656565656565656,
+     "selection_score": 1.5050505050505052,
+     "flagged": 59,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s33_int8_python.json",
+     "person_f1": 0.7764705882352941,
+     "address_ca_exact_f1": 0.6153846153846154,
+     "selection_score": 1.3918552036199094,
+     "flagged": 59,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.5312918018800374,
+   "allowed": false
+  },
+  {
+   "threshold": 0.5,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s11_int8_python.json",
+     "person_f1": 0.9696969696969697,
+     "address_ca_exact_f1": 0.7272727272727273,
+     "selection_score": 1.696969696969697,
+     "flagged": 42,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s22_int8_python.json",
+     "person_f1": 0.9393939393939394,
+     "address_ca_exact_f1": 0.5714285714285714,
+     "selection_score": 1.5108225108225108,
+     "flagged": 59,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s33_int8_python.json",
+     "person_f1": 0.7951807228915663,
+     "address_ca_exact_f1": 0.6222222222222222,
+     "selection_score": 1.4174029451137886,
+     "flagged": 58,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.5417317176353322,
+   "allowed": false
+  },
+  {
+   "threshold": 0.6,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s11_int8_python.json",
+     "person_f1": 0.9696969696969697,
+     "address_ca_exact_f1": 0.7272727272727273,
+     "selection_score": 1.696969696969697,
+     "flagged": 42,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s22_int8_python.json",
+     "person_f1": 0.9393939393939394,
+     "address_ca_exact_f1": 0.6086956521739131,
+     "selection_score": 1.5480895915678525,
+     "flagged": 54,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s33_int8_python.json",
+     "person_f1": 0.8571428571428571,
+     "address_ca_exact_f1": 0.6292134831460674,
+     "selection_score": 1.4863563402889244,
+     "flagged": 56,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.5771385429421578,
+   "allowed": false
+  },
+  {
+   "threshold": 0.7,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s11_int8_python.json",
+     "person_f1": 0.9696969696969697,
+     "address_ca_exact_f1": 0.7466666666666667,
+     "selection_score": 1.7163636363636363,
+     "flagged": 41,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s22_int8_python.json",
+     "person_f1": 0.9393939393939394,
+     "address_ca_exact_f1": 0.6292134831460674,
+     "selection_score": 1.5686074225400068,
+     "flagged": 51,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s33_int8_python.json",
+     "person_f1": 0.88,
+     "address_ca_exact_f1": 0.6666666666666666,
+     "selection_score": 1.5466666666666666,
+     "flagged": 52,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.6105459085234368,
+   "allowed": false
+  },
+  {
+   "threshold": 0.8,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s11_int8_python.json",
+     "person_f1": 0.9696969696969697,
+     "address_ca_exact_f1": 0.7777777777777778,
+     "selection_score": 1.7474747474747474,
+     "flagged": 40,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s22_int8_python.json",
+     "person_f1": 0.9393939393939394,
+     "address_ca_exact_f1": 0.6436781609195402,
+     "selection_score": 1.5830721003134798,
+     "flagged": 49,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s33_int8_python.json",
+     "person_f1": 0.9041095890410958,
+     "address_ca_exact_f1": 0.7,
+     "selection_score": 1.6041095890410957,
+     "flagged": 49,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.6448854789431078,
+   "allowed": false
+  },
+  {
+   "threshold": 0.9,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s11_int8_python.json",
+     "person_f1": 0.9696969696969697,
+     "address_ca_exact_f1": 0.875,
+     "selection_score": 1.8446969696969697,
+     "flagged": 32,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s22_int8_python.json",
+     "person_f1": 0.9393939393939394,
+     "address_ca_exact_f1": 0.7,
+     "selection_score": 1.6393939393939394,
+     "flagged": 45,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s33_int8_python.json",
+     "person_f1": 0.9428571428571428,
+     "address_ca_exact_f1": 0.7466666666666667,
+     "selection_score": 1.6895238095238096,
+     "flagged": 44,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.7245382395382396,
+   "allowed": false
+  }
+ ],
+ "chosen_threshold": null,
+ "chosen_checkpoint": null,
+ "note": "no threshold satisfies the dev false-alarm constraint for every seed"
+}

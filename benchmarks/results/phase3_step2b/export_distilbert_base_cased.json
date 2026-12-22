@@ -1,0 +1,58 @@
+{
+ "checkpoint": "D:\\redactron-ml\\step2b_kaggle_output\\step2b\\distilbert_base_cased\\checkpoints\\lr3e-05_ep5_s33",
+ "family": "wordpiece",
+ "opset": 17,
+ "versions": {
+  "torch": "2.10.0+cpu",
+  "onnx": "1.24.0",
+  "onnxruntime": "1.32.0"
+ },
+ "quantization": "quantize_dynamic(weight_type=QInt8), default op types",
+ "fp32": {
+  "bytes": 260920563,
+  "sha256": "74dc3847dede159dec8f8e82003ff02804f26432f38d5f35dfd2b80a583e68d7"
+ },
+ "runtime_files": {
+  "model_int8.onnx": {
+   "bytes": 65614539,
+   "sha256": "1565fb8396b3b54a3fabb47f7c3ae0d151038d95f6381ea648d3c04999c6444a"
+  },
+  "ner-config.json": {
+   "bytes": 358,
+   "sha256": "5b9eaa7bfe67befeed443817887f0aec0abd0f1b3b445775d1e5dcb6f2b0a57a"
+  },
+  "vocab.txt": {
+   "bytes": 242446,
+   "sha256": "1aa3a8723da31518150769cebf1fae58020355449ff03fcda14f8d705f1291cf"
+  }
+ },
+ "runtime_total_bytes": 65857343,
+ "checks": {
+  "fp32": {
+   "inputs": [
+    "input_ids",
+    "attention_mask"
+   ],
+   "output_shape": [
+    2,
+    12,
+    9
+   ],
+   "max_abs_logit_diff_vs_torch": 3.814697265625e-06,
+   "argmax_agreement_vs_torch": 1.0
+  },
+  "int8": {
+   "inputs": [
+    "input_ids",
+    "attention_mask"
+   ],
+   "output_shape": [
+    2,
+    12,
+    9
+   ],
+   "max_abs_logit_diff_vs_torch": 1.2481365203857422,
+   "argmax_agreement_vs_torch": 1.0
+  }
+ }
+}

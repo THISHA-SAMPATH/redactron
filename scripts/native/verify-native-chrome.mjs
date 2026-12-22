@@ -2,7 +2,13 @@
 // Runs HEADED Playwright Chromium with the unpacked extension and drives the REAL action popup
 // and the REAL Chrome side panel over raw CDP with trusted (Input.dispatch*) events. It does not
 // open sidepanel.html as a tab. Requires a desktop session (it shows a browser window).
-// Usage: npm run build && npm run test:native
+// Usage: npm run build && npm run test:native [-- --browser=chromium|chrome|msedge] [-- --evidence]
+//
+// Phase 10: --browser selects the binary. "chromium" is Playwright's bundled Chromium (loads the extension
+// with --load-extension). "chrome" (Google Chrome Stable) and "msedge" are branded builds, which ignore
+// --load-extension since Chrome 137, so the extension is installed through the CDP command
+// Extensions.loadUnpacked (requires --enable-unsafe-extension-debugging and Playwright's pipe connection).
+// --evidence writes the results and browser version to docs/compatibility/evidence/.
 import { chromium } from "@playwright/test";
 import { connectBrowser } from "./cdp.mjs";
 import { createServer } from "node:http";
@@ -16,7 +22,16 @@ const base=`http://127.0.0.1:${server.address().port}`;
 const dir=await mkdtemp(path.join(tmpdir(),"rx-native-"));const ext=path.join(dir,"ext"),profile=path.join(dir,"profile");await mkdir(ext,{recursive:true});
 for(const n of ["manifest.json","popup","sidepanel","src","dist","models","icons"])await cp(path.join(ROOT,n),path.join(ext,n),{recursive:true});
 const m=JSON.parse(await readFile(path.join(ext,"manifest.json"),"utf8"));m.host_permissions=["http://127.0.0.1/*"];await writeFile(path.join(ext,"manifest.json"),JSON.stringify(m));
-const ctx=await chromium.launchPersistentContext(profile,{channel:"chromium",headless:false,args:[`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,"--remote-debugging-port=0"]});
+const BROWSER=(process.argv.find(a=>a.startsWith("--browser="))||"--browser=chromium").split("=")[1];
+if(!["chromium","chrome","msedge"].includes(BROWSER))throw new Error(`unknown --browser=${BROWSER}`);
+const branded=BROWSER!=="chromium";
+const ctx=branded
+  ?await chromium.launchPersistentContext(profile,{channel:BROWSER,headless:false,ignoreDefaultArgs:["--disable-extensions"],args:["--enable-unsafe-extension-debugging","--remote-debugging-port=0"]})
+  :await chromium.launchPersistentContext(profile,{channel:"chromium",headless:false,args:[`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,"--remote-debugging-port=0"]});
+let loadMethod="--load-extension";
+if(branded){const session=await ctx.browser().newBrowserCDPSession();await session.send("Extensions.loadUnpacked",{path:ext});loadMethod="CDP Extensions.loadUnpacked";}
+const browserVersion=ctx.browser()?.version()||"unknown";
+console.log(`browser=${BROWSER} version=${browserVersion} load=${loadMethod}`);
 const cdp=await connectBrowser(profile);
 const short=u=>u.replace(/chrome-extension:\/\/[a-z]+/,"ext:");
 const findTarget=async(pred,ms=6000)=>{for(let t=0;t<ms;t+=150){const x=(await cdp.targets()).find(pred);if(x)return x;await sleep(150);}return null;};
@@ -125,4 +140,7 @@ try{
   check("9d. orphaned session record cleared after restart",session===null,JSON.stringify(session));
   await sleep(8500);check("9e. 'stopped' notice removes itself",(await hudText(pageS))===null);
 }catch(e){check("script error",false,e.stack.split("\n").slice(0,3).join(" | "));}
-finally{const passed=results.filter(r=>r.ok).length;console.log(`\n${passed}/${results.length} checks passed`);if(passed!==results.length||results.length<16)process.exitCode=1;cdp.close();await ctx.close();server.close();await rm(dir,{recursive:true,force:true}).catch(()=>{});}
+finally{const passed=results.filter(r=>r.ok).length;console.log(`\n${passed}/${results.length} checks passed`);
+  if(process.argv.includes("--evidence")){const out=path.join(ROOT,"docs","compatibility","evidence");await mkdir(out,{recursive:true});
+    // No machine names or paths: browser, version, load method, test-only manifest change and per-check results.
+    await writeFile(path.join(out,`native-${BROWSER}-${browserVersion}.json`),JSON.stringify({script:"scripts/native/verify-native-chrome.mjs",browser:BROWSER,version:browserVersion,platform:process.platform,headless:false,loadMethod,testOnlyManifestChange:"host_permissions http://127.0.0.1/* added to the test copy so the fixture page can be scripted without a toolbar click",date:new Date().toISOString().slice(0,10),passed,total:results.length,results:results.map(r=>({name:r.name,ok:r.ok,detail:String(r.detail).replace(/:\d{4,5}\//g,":PORT/")}))},null,2)+"\n");}if(passed!==results.length||results.length<16)process.exitCode=1;cdp.close();await ctx.close();server.close();await rm(dir,{recursive:true,force:true}).catch(()=>{});}

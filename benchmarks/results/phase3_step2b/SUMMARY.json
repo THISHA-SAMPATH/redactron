@@ -1,0 +1,446 @@
+{
+ "distilbert_base_cased": {
+  "dev_admissible": false,
+  "dev_table_threshold_0.9": {
+   "threshold": 0.9,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s11_int8_python.json",
+     "person_f1": 0.9696969696969697,
+     "address_ca_exact_f1": 0.875,
+     "selection_score": 1.8446969696969697,
+     "flagged": 32,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s22_int8_python.json",
+     "person_f1": 0.9393939393939394,
+     "address_ca_exact_f1": 0.7,
+     "selection_score": 1.6393939393939394,
+     "flagged": 45,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_distilbert_base_cased_lr3e-05_ep5_s33_int8_python.json",
+     "person_f1": 0.9428571428571428,
+     "address_ca_exact_f1": 0.7466666666666667,
+     "selection_score": 1.6895238095238096,
+     "flagged": 44,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.7245382395382396,
+   "allowed": false
+  },
+  "extra_false_alarms_0.9_per_seed": [
+   8,
+   21,
+   20
+  ],
+  "gval_fp32": {
+   "0.0": {
+    "PERSON": 0.8671625929861849,
+    "ADDRESS": 0.7021040974529347
+   },
+   "0.9": {
+    "PERSON": 0.862788144895719,
+    "ADDRESS": 0.7180067950169875
+   }
+  },
+  "gval_int8": {
+   "0.0": {
+    "PERSON": 0.8473451327433629,
+    "ADDRESS": 0.7058823529411764
+   },
+   "0.9": {
+    "PERSON": 0.836027713625866,
+    "ADDRESS": 0.7178329571106095
+   }
+  },
+  "gval_fp32_minus_int8": {
+   "PERSON": {
+    "0.0": 0.0198,
+    "0.9": 0.0268
+   },
+   "ADDRESS": {
+    "0.0": -0.0038,
+    "0.9": 0.0002
+   }
+  },
+  "browser_dev": {
+   "end_to_end": {
+    "p50": 95.79999995231628,
+    "p95": 179.29999995231628,
+    "max": 505,
+    "mean": 101.6389999988079
+   },
+   "cold_start": {
+    "model_load_ms": 1625.5,
+    "init_total_ms": 1774.3000000715256,
+    "first_record_ms": 311.6999999284744
+   },
+   "snapshots": {
+    "25": {
+     "runs": 5,
+     "mean_ms": 2182.859999990463,
+     "max_ms": 2384.7999999523163,
+     "mean_chars": 1478.6,
+     "all_ready": true,
+     "all_verified": true
+    },
+    "100": {
+     "runs": 5,
+     "mean_ms": 8494.059999990463,
+     "max_ms": 9257.099999904633,
+     "mean_chars": 5882.2,
+     "all_ready": true,
+     "all_verified": true
+    },
+    "250": {
+     "runs": 5,
+     "mean_ms": 32393.859999966622,
+     "max_ms": 34756,
+     "mean_chars": 14919.8,
+     "all_ready": true,
+     "all_verified": true
+    }
+   },
+   "memory_peak_increase_bytes": 398225408,
+   "runtime_total_bytes": 65857343,
+   "stability": {
+    "crashed": false,
+    "page_errors": [],
+    "not_ready_records": 0,
+    "unverified_records": 0
+   },
+   "fallbacks": {
+    "timeout": {
+     "code": "WORKER_TIMEOUT",
+     "verified": true
+    },
+    "malformed_output": {
+     "status": "fallback_rules_only",
+     "code": "NER_INFERENCE_FAILED",
+     "total_ms": 6.799999952316284,
+     "verified": true
+    },
+    "integrity_failure": {
+     "init": {
+      "status": "fallback_rules_only",
+      "code": "MODEL_INTEGRITY_FAILED"
+     },
+     "record_status": "fallback_rules_only",
+     "verified": true
+    }
+   },
+   "environment": {
+    "chromium": "160.0.8195.19",
+    "playwright": "1.66.0",
+    "onnxruntime_web": "1.31.1",
+    "wasm_threads": 1,
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "logical_cpus": 12,
+    "ram_bytes": 8259358720,
+    "os": "Windows_NT 10.0.26300",
+    "node": "v24.12.0"
+   }
+  },
+  "tokenizer_gval_mismatch_rate": 0
+ },
+ "ettin_encoder_32m": {
+  "dev_admissible": false,
+  "dev_table_threshold_0.9": {
+   "threshold": 0.9,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_32m_lr5e-05_ep5_s11_int8_python.json",
+     "person_f1": 1,
+     "address_ca_exact_f1": 0.75,
+     "selection_score": 1.75,
+     "flagged": 28,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_32m_lr5e-05_ep5_s22_int8_python.json",
+     "person_f1": 1,
+     "address_ca_exact_f1": 0.6101694915254238,
+     "selection_score": 1.6101694915254239,
+     "flagged": 24,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_32m_lr5e-05_ep5_s33_int8_python.json",
+     "person_f1": 0.9032258064516129,
+     "address_ca_exact_f1": 0.3793103448275862,
+     "selection_score": 1.282536151279199,
+     "flagged": 24,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.547568547601541,
+   "allowed": false
+  },
+  "extra_false_alarms_0.9_per_seed": [
+   4,
+   0,
+   0
+  ],
+  "gval_fp32": {
+   "0.0": {
+    "PERSON": 0.9189814814814815,
+    "ADDRESS": 0.7418032786885247
+   },
+   "0.9": {
+    "PERSON": 0.9191090269636577,
+    "ADDRESS": 0.7869565217391304
+   }
+  },
+  "gval_int8": {
+   "0.0": {
+    "PERSON": 0.8108695652173914,
+    "ADDRESS": 0.7982551799345693
+   },
+   "0.9": {
+    "PERSON": 0.7900943396226415,
+    "ADDRESS": 0.8271186440677966
+   }
+  },
+  "gval_fp32_minus_int8": {
+   "PERSON": {
+    "0.0": 0.1081,
+    "0.9": 0.129
+   },
+   "ADDRESS": {
+    "0.0": -0.0565,
+    "0.9": -0.0402
+   }
+  },
+  "browser_dev": {
+   "end_to_end": {
+    "p50": 43.5,
+    "p95": 82.79999995231628,
+    "max": 306.3000000715256,
+    "mean": 48.65999999761581
+   },
+   "cold_start": {
+    "model_load_ms": 2665.600000023842,
+    "init_total_ms": 3052.7000000476837,
+    "first_record_ms": 253.29999995231628
+   },
+   "snapshots": {
+    "25": {
+     "runs": 5,
+     "mean_ms": 1431.3200000047684,
+     "max_ms": 1636.2000000476837,
+     "mean_chars": 1478.6,
+     "all_ready": true,
+     "all_verified": true
+    },
+    "100": {
+     "runs": 5,
+     "mean_ms": 5057.800000023842,
+     "max_ms": 6893.200000047684,
+     "mean_chars": 5882.2,
+     "all_ready": true,
+     "all_verified": true
+    },
+    "250": {
+     "runs": 5,
+     "mean_ms": 11298.5,
+     "max_ms": 13568.5,
+     "mean_chars": 14919.8,
+     "all_ready": true,
+     "all_verified": true
+    }
+   },
+   "memory_peak_increase_bytes": 293515264,
+   "runtime_total_bytes": 36070253,
+   "stability": {
+    "crashed": false,
+    "page_errors": [],
+    "not_ready_records": 0,
+    "unverified_records": 0
+   },
+   "fallbacks": {
+    "timeout": {
+     "code": "WORKER_TIMEOUT",
+     "verified": true
+    },
+    "malformed_output": {
+     "status": "fallback_rules_only",
+     "code": "NER_INFERENCE_FAILED",
+     "total_ms": 4.700000047683716,
+     "verified": true
+    },
+    "integrity_failure": {
+     "init": {
+      "status": "fallback_rules_only",
+      "code": "MODEL_INTEGRITY_FAILED"
+     },
+     "record_status": "fallback_rules_only",
+     "verified": true
+    }
+   },
+   "environment": {
+    "chromium": "160.0.8195.19",
+    "playwright": "1.66.0",
+    "onnxruntime_web": "1.31.1",
+    "wasm_threads": 1,
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "logical_cpus": 12,
+    "ram_bytes": 8259358720,
+    "os": "Windows_NT 10.0.26300",
+    "node": "v24.12.0"
+   }
+  },
+  "tokenizer_gval_mismatch_rate": 0
+ },
+ "ettin_encoder_17m": {
+  "dev_admissible": false,
+  "dev_table_threshold_0.9": {
+   "threshold": 0.9,
+   "per_seed": [
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s11_int8_python.json",
+     "person_f1": 0.8524590163934426,
+     "address_ca_exact_f1": 0.8,
+     "selection_score": 1.6524590163934425,
+     "flagged": 36,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s22_int8_python.json",
+     "person_f1": 0.8888888888888888,
+     "address_ca_exact_f1": 0.575,
+     "selection_score": 1.4638888888888888,
+     "flagged": 46,
+     "rules_flagged": 24
+    },
+    {
+     "file": "D:/redactron-ml/step2b/preds/dev_ettin_encoder_17m_lr5e-05_ep3_s33_int8_python.json",
+     "person_f1": 0.8823529411764706,
+     "address_ca_exact_f1": 0.1702127659574468,
+     "selection_score": 1.0525657071339174,
+     "flagged": 54,
+     "rules_flagged": 24
+    }
+   ],
+   "mean_selection_score": 1.389637870805416,
+   "allowed": false
+  },
+  "extra_false_alarms_0.9_per_seed": [
+   12,
+   22,
+   30
+  ],
+  "gval_fp32": {
+   "0.0": {
+    "PERSON": 0.8845738942826322,
+    "ADDRESS": 0.5672514619883042
+   },
+   "0.9": {
+    "PERSON": 0.8957617411225659,
+    "ADDRESS": 0.6178343949044585
+   }
+  },
+  "gval_int8": {
+   "0.0": {
+    "PERSON": 0.5253239104829212,
+    "ADDRESS": 0.3457792207792208
+   },
+   "0.9": {
+    "PERSON": 0.4793152639087018,
+    "ADDRESS": 0.42484969939879763
+   }
+  },
+  "gval_fp32_minus_int8": {
+   "PERSON": {
+    "0.0": 0.3592,
+    "0.9": 0.4164
+   },
+   "ADDRESS": {
+    "0.0": 0.2215,
+    "0.9": 0.193
+   }
+  },
+  "browser_dev": {
+   "end_to_end": {
+    "p50": 23.100000023841858,
+    "p95": 42.10000002384186,
+    "max": 114.60000002384186,
+    "mean": 25.34120000076294
+   },
+   "cold_start": {
+    "model_load_ms": 2171.100000023842,
+    "init_total_ms": 2544.100000023842,
+    "first_record_ms": 175.10000002384186
+   },
+   "snapshots": {
+    "25": {
+     "runs": 5,
+     "mean_ms": 470.82000000476836,
+     "max_ms": 532,
+     "mean_chars": 1478.6,
+     "all_ready": true,
+     "all_verified": true
+    },
+    "100": {
+     "runs": 5,
+     "mean_ms": 1884.4200000286103,
+     "max_ms": 2055.399999976158,
+     "mean_chars": 5882.2,
+     "all_ready": true,
+     "all_verified": true
+    },
+    "250": {
+     "runs": 5,
+     "mean_ms": 4656.959999990463,
+     "max_ms": 5175.200000047684,
+     "mean_chars": 14919.8,
+     "all_ready": true,
+     "all_verified": true
+    }
+   },
+   "memory_peak_increase_bytes": 272474112,
+   "runtime_total_bytes": 20761685,
+   "stability": {
+    "crashed": false,
+    "page_errors": [],
+    "not_ready_records": 0,
+    "unverified_records": 0
+   },
+   "fallbacks": {
+    "timeout": {
+     "code": "WORKER_TIMEOUT",
+     "verified": true
+    },
+    "malformed_output": {
+     "status": "fallback_rules_only",
+     "code": "NER_INFERENCE_FAILED",
+     "total_ms": 3.100000023841858,
+     "verified": true
+    },
+    "integrity_failure": {
+     "init": {
+      "status": "fallback_rules_only",
+      "code": "MODEL_INTEGRITY_FAILED"
+     },
+     "record_status": "fallback_rules_only",
+     "verified": true
+    }
+   },
+   "environment": {
+    "chromium": "160.0.8195.19",
+    "playwright": "1.66.0",
+    "onnxruntime_web": "1.31.1",
+    "wasm_threads": 1,
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "logical_cpus": 12,
+    "ram_bytes": 8259358720,
+    "os": "Windows_NT 10.0.26300",
+    "node": "v24.12.0"
+   }
+  },
+  "tokenizer_gval_mismatch_rate": 0
+ }
+}
