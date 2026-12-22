@@ -122,7 +122,8 @@ const approve = (ctx, pending, extra = { acknowledged: true }) => ctx.panel.send
 // Matches this test's own session only: a previous test's worker loop may still be finishing.
 const sessionEnded = ctx => waitFor(() => ctx.env.tabMessages.some(m => m.type === "END_SESSION" && (!ctx.sessionId || m.sessionId === ctx.sessionId)), "session end");
 
-afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); vi.restoreAllMocks(); });
+// Let a guide or request that a test left in flight finish its step while the chrome mock still exists.
+afterEach(async () => { await new Promise(resolve => setTimeout(resolve, 0)); vi.unstubAllGlobals(); vi.resetModules(); vi.restoreAllMocks(); });
 
 // ======================================================================
 describe("INV-1 no unapproved sensitive fill", () => {

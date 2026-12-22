@@ -225,7 +225,8 @@ const POPUP = { id: "ext", url: "chrome-extension://ext/popup/popup.html" };
 async function waitFor(predicate, label) { for (let i = 0; i < 200; i++) { const value = predicate(); if (value) return value; await new Promise(resolve => setTimeout(resolve, 5)); } throw new Error(`timed out waiting for ${label}`); }
 
 describe("service worker confirmation flow", () => {
-  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+  // Let a guide or request that a test left in flight finish its step while the chrome mock still exists.
+  afterEach(async () => { await new Promise(resolve => setTimeout(resolve, 0)); vi.unstubAllGlobals(); vi.resetModules(); });
 
   async function boot(options) {
     const env = makeChrome(options);

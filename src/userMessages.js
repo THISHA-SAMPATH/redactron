@@ -59,7 +59,7 @@ export const MESSAGES = Object.freeze({
   EXECUTION_REFUSED: "The page refused the action. " + NOTHING,
   // Scanning, detection, storage
   REDACTION_COMPLETE: "Sensitive values on this page were redacted before planning.",
-  SCAN_CLEAN: "No sensitive values found in the controls Redactron reads (buttons, links, fields, headings). Body text is not scanned. Detection is rule-based and can miss names and addresses.",
+  SCAN_CLEAN: "No sensitive values in the on-screen controls Redactron reads (buttons, links, fields, headings). Body text and anything scrolled out of view are not scanned. Rules can miss names and addresses.",
   STORAGE_SCAN_FAILED: "Couldn't check this page's local storage. Nothing was changed.",
   STORAGE_SCRUB_FAILED: "Couldn't remove the storage entries. Nothing was changed.",
   MODEL_NOT_INSTALLED: "Detection is running with on-device rules.",
@@ -69,6 +69,8 @@ export const MESSAGES = Object.freeze({
   HOST_PERMISSION_DENIED: "Download cancelled: access to Hugging Face wasn't granted. Nothing was downloaded.",
   LOCAL_SEMANTIC_MODEL_ERROR: "The local model couldn't be set up. Redactron keeps using its built-in planner.",
   LOCAL_MODEL_SETUP_BUSY: "A model download is already in progress.",
+  LOCAL_MODEL_NOT_INSTALLED: "The optional local model is not installed. Redactron uses its built-in planner.",
+  LOCAL_SEMANTIC_MODEL_INSTALLED: "The optional local model is installed. It is loaded only while a guide runs.",
   WEBLLM_INIT_ERROR: "The local model couldn't start. Redactron keeps using its built-in planner.",
   // Audit
   AUDIT_WRITE_FAILED: "Couldn't save the audit receipt for this step. The guide continues.",

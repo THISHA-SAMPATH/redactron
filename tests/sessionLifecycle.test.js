@@ -127,7 +127,8 @@ const POPUP = { id: "ext", url: "chrome-extension://ext/popup/popup.html" };
 const latestPending = panel => [...panel.posted].reverse().find(state => state.pending)?.pending;
 
 describe("service worker session lifecycle", () => {
-  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.resetModules(); });
+  // Let a guide or request that a test left in flight finish its step while the chrome mock still exists.
+  afterEach(async () => { await new Promise(resolve => setTimeout(resolve, 0)); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.resetModules(); });
   async function boot(options) { const env = makeChrome(options); vi.stubGlobal("chrome", env.chrome); vi.resetModules(); await import("../src/background.js"); return env; }
 
   it("answers START_AGENT only after the session exists, with its sessionId", async () => {

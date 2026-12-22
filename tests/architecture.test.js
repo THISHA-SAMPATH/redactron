@@ -9,7 +9,8 @@ const source = path => readFile(new URL(path, root), "utf8");
 const tick = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
 const POPUP = { id: "ext", url: "chrome-extension://ext/popup/popup.html" };
 
-afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+// Let a guide or request that a test left in flight finish its step while the chrome mock still exists.
+afterEach(async () => { await new Promise(resolve => setTimeout(resolve, 0)); vi.unstubAllGlobals(); vi.resetModules(); });
 
 function backgroundChrome({ alreadyInjected }) {
   let listener; const calls = { executeScript: [], insertCSS: 0, createDocument: 0 };
@@ -36,6 +37,16 @@ describe("NER runtime in a rules-only build", () => {
     const env = await boot({ alreadyInjected: true });
     const page = { id: "ext", tab: { id: 7 }, frameId: 0, url: "https://example.test/" };
     for (let i = 0; i < 3; i++) await expect(env.message({ type: "NER_DETECT", texts: [{ key: "0:text", text: "hello" }] }, page)).resolves.toEqual({ status: "fallback_rules_only", code: "MODEL_NOT_INSTALLED", spans: {} });
+    expect(env.calls.createDocument).toBe(0);
+  });
+});
+
+describe("detection status in a rules-only build", () => {
+  // Phase 14 (measured in the browser): the popup asks for detection status on every open, and this used to create
+  // the offscreen document and the NER worker, which then stayed open.
+  it("answers GET_DETECTION_STATUS without creating the offscreen document", async () => {
+    const env = await boot({ alreadyInjected: true });
+    for (let i = 0; i < 3; i++) await expect(env.message({ type: "GET_DETECTION_STATUS" }, POPUP)).resolves.toEqual({ status: "fallback_rules_only", code: "MODEL_NOT_INSTALLED", spans: {} });
     expect(env.calls.createDocument).toBe(0);
   });
 });
@@ -91,5 +102,69 @@ describe("offscreen model host keeps each worker's jobs separate", () => {
     h.job("LLM_HOST_JOB", "llm-1", "RANK_CANDIDATES");
     h.worker("llmWorker").onerror();
     expect(h.posted.filter(m => m.type === "LLM_RESULT" || m.type === "NER_RESULT").map(m => [m.type, m.id])).toEqual([["LLM_RESULT", "llm-1"]]);
+  });
+});
+
+// Phase 14: the offscreen document (semantic worker, plus the model once loaded) exists only while a model job
+// needs it. Measured before this change: opening the popup created it, and it stayed open after the worker went idle.
+describe("offscreen host lifetime", () => {
+  const HOST = "chrome-extension://ext/src/nerHost.html";
+  async function bootWithModelState(flag, hostAnswer) {
+    const env = backgroundChrome({ alreadyInjected: true });
+    const stored = flag === undefined ? {} : { semanticModelInstalled: flag };
+    let open = false; env.calls.closeDocument = 0; env.calls.jobs = [];
+    env.chrome.storage.local.get = async key => (typeof key === "string" ? (key in stored ? { [key]: stored[key] } : {}) : { ...stored });
+    env.chrome.storage.local.set = async values => { Object.assign(stored, values); };
+    env.chrome.offscreen = { createDocument: async () => { env.calls.createDocument++; open = true; }, closeDocument: async () => { env.calls.closeDocument++; open = false; } };
+    env.chrome.runtime.getContexts = async () => (open ? [{ documentUrl: HOST }] : []);
+    env.chrome.runtime.sendMessage = async msg => {
+      if (msg?.type === "LLM_HOST_JOB") { env.calls.jobs.push(msg.operation); env.calls.sentWhileClosed = (env.calls.sentWhileClosed || 0) + (open ? 0 : 1); setTimeout(() => env.message({ type: "LLM_RESULT", target: "background", id: msg.id, ...hostAnswer }, { id: "ext", url: HOST }), 0); return { accepted: true }; }
+      return undefined;
+    };
+    vi.stubGlobal("chrome", env.chrome); vi.resetModules(); await import("../src/background.js");
+    return { env, stored, isOpen: () => open };
+  }
+  const status = env => env.message({ type: "GET_GOVERNANCE_STATUS" }, POPUP);
+
+  it("never creates the host for the popup when the model is known to be absent", async () => {
+    const { env } = await bootWithModelState(false, {});
+    for (let i = 0; i < 3; i++) expect((await status(env)).llmReady).toBe(false);
+    expect(env.calls.createDocument).toBe(0);
+    expect(env.calls.jobs).toEqual([]);
+  });
+
+  it("reports an installed model to the popup without creating the host or loading the model", async () => {
+    const { env } = await bootWithModelState(true, {});
+    const result = await status(env);
+    expect(result.llmReady).toBe(true);
+    expect(result.llmCode).toBe("LOCAL_SEMANTIC_MODEL_INSTALLED");
+    expect(env.calls.createDocument).toBe(0);
+  });
+
+  it("with no remembered state, asks the worker once, remembers the answer and closes the host again", async () => {
+    const { env, stored, isOpen } = await bootWithModelState(undefined, { ready: false, code: "LOCAL_MODEL_NOT_INSTALLED" });
+    expect((await status(env)).llmReady).toBe(false);
+    await new Promise(r => setTimeout(r, 0));
+    expect(env.calls.jobs).toEqual(["STATUS"]);
+    expect(stored.semanticModelInstalled).toBe(false);
+    expect(env.calls.closeDocument).toBe(1);
+    expect(isOpen()).toBe(false);
+    await status(env);
+    expect(env.calls.createDocument).toBe(1); // answered from the remembered state the second time
+  });
+
+  it("concurrent requests never send a job to a host that is being closed, and the host ends closed", async () => {
+    const { env, isOpen } = await bootWithModelState(undefined, { ready: false, code: "LOCAL_SEMANTIC_MODEL_ERROR" });
+    await Promise.all(Array.from({ length: 5 }, () => status(env)));
+    await new Promise(r => setTimeout(r, 10));
+    expect(env.calls.jobs.length).toBe(5);
+    expect(env.calls.sentWhileClosed || 0).toBe(0);
+    expect(isOpen()).toBe(false);
+  });
+
+  it("a worker error does not change the remembered state (only 'installed' or 'not installed' answers do)", async () => {
+    const { env, stored } = await bootWithModelState(undefined, { ready: false, code: "LOCAL_SEMANTIC_MODEL_ERROR" });
+    await status(env);
+    expect("semanticModelInstalled" in stored).toBe(false);
   });
 });

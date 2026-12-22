@@ -115,7 +115,8 @@ const lastEvents = panel => panel.posted.map(state => state.last).filter(Boolean
 const logCodes = env => env.runtimeMessages.filter(m => m.type === "LOG").map(m => m.entry);
 
 describe("service worker outcomes", () => {
-  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+  // Let a guide or request that a test left in flight finish its step while the chrome mock still exists.
+  afterEach(async () => { await new Promise(resolve => setTimeout(resolve, 0)); vi.unstubAllGlobals(); vi.resetModules(); });
   async function boot(options) {
     const env = makeChrome(options);
     vi.stubGlobal("chrome", env.chrome);

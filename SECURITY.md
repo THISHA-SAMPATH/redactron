@@ -38,7 +38,7 @@ The invariant that inference sends nothing off the device covers scan and agent 
 npm test                 # includes the 12 security invariants (tests/securityInvariants.test.js)
 npm run build
 npm run test:e2e
-npm run test:mutation    # 32 injected defects, all must be caught
+npm run test:mutation    # 33 injected defects, all must be caught
 npm run test:native      # headed; add -- --browser=chrome for Google Chrome Stable
 npm run test:lifecycle   # headed; real idle service-worker lifecycle
 ```

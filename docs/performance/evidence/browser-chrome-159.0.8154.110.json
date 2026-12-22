@@ -1,0 +1,461 @@
+{
+  "script": "scripts/perf/measure-browser.mjs",
+  "conditions": {
+    "browser": "chrome",
+    "product": "Chrome/159.0.8154.110",
+    "platform": "win32 x64",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "logicalCores": 12,
+    "ramGB": 8,
+    "headless": false,
+    "profile": "fresh temporary",
+    "samples": 20,
+    "wakeSamples": 3,
+    "idleSeconds": 60,
+    "date": "2026-12-22",
+    "percentiles": "nearest-rank"
+  },
+  "startup": {
+    "install": {
+      "loadUnpackedMs": 19,
+      "serviceWorkerRunningAfterMs": 28,
+      "n": 1,
+      "note": "loadUnpacked includes reading and validating the unpacked directory"
+    },
+    "popupPage": {
+      "firstLoadReadyMs": 312.7000000476837,
+      "warm": {
+        "readyMs": {
+          "n": 19,
+          "p50": 113.6,
+          "p95": 505.7,
+          "min": 95.7,
+          "max": 505.7
+        },
+        "domContentLoadedMs": {
+          "n": 19,
+          "p50": 123.3,
+          "p95": 514,
+          "min": 103.4,
+          "max": 514
+        }
+      },
+      "failures": 0,
+      "ready": "goal input and start button rendered",
+      "worker": "running"
+    },
+    "sidePanelPage": {
+      "firstLoadReadyMs": 94.09999990463257,
+      "warm": {
+        "readyMs": {
+          "n": 19,
+          "p50": 90.1,
+          "p95": 265.3,
+          "min": 67.9,
+          "max": 265.3
+        },
+        "domContentLoadedMs": {
+          "n": 19,
+          "p50": 83.1,
+          "p95": 255.7,
+          "min": 55.4,
+          "max": 255.7
+        }
+      },
+      "failures": 0,
+      "ready": "first state received from the service worker over the port",
+      "worker": "running"
+    }
+  },
+  "messaging": {
+    "popupToWorkerRoundTripMs": {
+      "warm": {
+        "n": 100,
+        "p50": 3.2,
+        "p95": 9.2,
+        "min": 2,
+        "max": 20.3
+      },
+      "message": "GET_DETECTION_STATUS"
+    }
+  },
+  "extraction": {
+    "small": {
+      "page": "tests/e2e/fixture.html",
+      "scanRoundTripMs": {
+        "cold": {
+          "n": 6,
+          "p50": 75.9,
+          "p95": 1068.8,
+          "min": 62,
+          "max": 1068.8
+        },
+        "coldIncludes": "first scan of a fresh document: script injection + extraction + redaction + messaging",
+        "warm": {
+          "n": 20,
+          "p50": 83.9,
+          "p95": 303,
+          "min": 42.2,
+          "max": 1829.4
+        }
+      },
+      "elementsInSnapshot": 3,
+      "hits": 8,
+      "inPage": {
+        "extractionMs": {
+          "n": 20,
+          "p50": 6.3,
+          "p95": 46.1,
+          "min": 2.9,
+          "max": 46.8
+        },
+        "redactionMs": {
+          "n": 20,
+          "p50": 8.2,
+          "p95": 39.6,
+          "min": 3.1,
+          "max": 42.2
+        },
+        "totalMs": {
+          "n": 20,
+          "p50": 14.7,
+          "p95": 55.3,
+          "min": 6.8,
+          "max": 65
+        }
+      },
+      "allOk": true
+    },
+    "medium": {
+      "page": "100 text rows + 40 inputs + 8 links",
+      "scanRoundTripMs": {
+        "cold": {
+          "n": 6,
+          "p50": 84.2,
+          "p95": 109.1,
+          "min": 66.2,
+          "max": 109.1
+        },
+        "coldIncludes": "first scan of a fresh document: script injection + extraction + redaction + messaging",
+        "warm": {
+          "n": 20,
+          "p50": 42.4,
+          "p95": 58.9,
+          "min": 34.8,
+          "max": 95.6
+        }
+      },
+      "elementsInSnapshot": 49,
+      "hits": 89,
+      "inPage": {
+        "extractionMs": {
+          "n": 20,
+          "p50": 2.2,
+          "p95": 2.9,
+          "min": 1.3,
+          "max": 4.3
+        },
+        "redactionMs": {
+          "n": 20,
+          "p50": 5.2,
+          "p95": 8.8,
+          "min": 2.7,
+          "max": 9.8
+        },
+        "totalMs": {
+          "n": 20,
+          "p50": 7.8,
+          "p95": 12.4,
+          "min": 4.2,
+          "max": 13.1
+        }
+      },
+      "allOk": true
+    },
+    "large": {
+      "page": "1000 text rows + 300 inputs + 60 links",
+      "scanRoundTripMs": {
+        "cold": {
+          "n": 6,
+          "p50": 131.5,
+          "p95": 191.9,
+          "min": 102,
+          "max": 191.9
+        },
+        "coldIncludes": "first scan of a fresh document: script injection + extraction + redaction + messaging",
+        "warm": {
+          "n": 20,
+          "p50": 59.1,
+          "p95": 67.5,
+          "min": 41.1,
+          "max": 77
+        }
+      },
+      "elementsInSnapshot": 250,
+      "hits": 501,
+      "inPage": {
+        "extractionMs": {
+          "n": 20,
+          "p50": 14.4,
+          "p95": 15.2,
+          "min": 8,
+          "max": 17.3
+        },
+        "redactionMs": {
+          "n": 20,
+          "p50": 24.5,
+          "p95": 26.4,
+          "min": 18.4,
+          "max": 26.9
+        },
+        "totalMs": {
+          "n": 20,
+          "p50": 39.2,
+          "p95": 41.6,
+          "min": 29.5,
+          "max": 42
+        }
+      },
+      "allOk": true
+    }
+  },
+  "guide": {
+    "firstProposalRulesOnlyMs": {
+      "n": 5,
+      "p50": 232,
+      "p95": 282,
+      "min": 150,
+      "max": 282,
+      "page": "tests/e2e/fixture.html",
+      "includes": "START_AGENT to approval pending: injection, snapshot, redaction, planning, policy; timed from the popup with 100 ms polling"
+    },
+    "firstProposalWithModelColdHostMs": {
+      "n": 5,
+      "p50": 5180,
+      "p95": 10730,
+      "min": 3705,
+      "max": 10730,
+      "comparedWith": "guide.firstProposalRulesOnlyMs"
+    }
+  },
+  "concurrency": {
+    "tabs": 8,
+    "rounds": 5,
+    "firstScanPerTabSequentialMs": {
+      "n": 8,
+      "p50": 511,
+      "p95": 1254.1,
+      "min": 73.4,
+      "max": 1254.1
+    },
+    "concurrentScanPerTabMs": {
+      "n": 40,
+      "p50": 77.5,
+      "p95": 122,
+      "min": 33.5,
+      "max": 140
+    },
+    "roundWallMs": {
+      "n": 5,
+      "p50": 101.7,
+      "p95": 140.8,
+      "min": 98,
+      "max": 140.8
+    },
+    "allOk": true,
+    "comparedWith": "extraction.small.scanRoundTripMs.warm (one tab, sequential, same session)"
+  },
+  "worker": {
+    "popupReadyWithColdWorkerMs": {
+      "n": 3,
+      "p50": 316.6,
+      "p95": 319,
+      "min": 222.6,
+      "max": 319,
+      "samples": [
+        {
+          "readyMs": 316.60000002384186,
+          "workerRestarted": true
+        },
+        {
+          "readyMs": 319,
+          "workerRestarted": true
+        },
+        {
+          "readyMs": 222.60000002384186,
+          "workerRestarted": true
+        }
+      ],
+      "comparedWith": "startup.popupPage.warm.readyMs (worker already running)"
+    },
+    "serviceWorkerStartsStops": {
+      "start": 4,
+      "stop": 3
+    },
+    "offscreenDocumentsCreatedWithoutModel": 1,
+    "offscreenOpenWithoutModelPerChrome": 0
+  },
+  "model": {
+    "downloadAndFirstInitSeconds": {
+      "value": 14.9,
+      "n": 1,
+      "ok": true,
+      "note": "network-dependent: about 23 MB from Hugging Face"
+    },
+    "hostClosedAfterDownload": true,
+    "inferenceMs": {
+      "10Candidates": {
+        "firstCall": 1167.4,
+        "warm": {
+          "n": 20,
+          "p50": 441.5,
+          "p95": 599.7,
+          "min": 319.4,
+          "max": 1028.6
+        },
+        "allOk": true
+      },
+      "50Candidates": {
+        "firstCall": 2329.9,
+        "warm": {
+          "n": 20,
+          "p50": 1017.2,
+          "p95": 1809.5,
+          "min": 702.4,
+          "max": 1827.1
+        },
+        "allOk": true
+      },
+      "250Candidates": {
+        "firstCall": 5646.6,
+        "warm": {
+          "n": 20,
+          "p50": 4835.1,
+          "p95": 6072.8,
+          "min": 4530.6,
+          "max": 7723.6
+        },
+        "allOk": true
+      }
+    },
+    "inferenceIncludes": "extension messaging to the offscreen document and worker, tokenization, ONNX inference over goal + candidates, cosine scoring",
+    "coldInitFromCacheMs": {
+      "n": 3,
+      "p50": 9399.2,
+      "p95": 9797,
+      "min": 4163.2,
+      "max": 9797,
+      "allReady": true,
+      "includes": "offscreen document creation, worker start, WASM compile, model read from IndexedDB with hash check, session creation"
+    },
+    "firstInferenceAfterColdInitMs50": 5090.6,
+    "hostLifecycle": {
+      "guideStarted": true,
+      "hostOpenDuringGuide": true,
+      "hostClosedAfterGuideEnded": true
+    }
+  },
+  "memory": {
+    "baselineNoExtension": {
+      "processes": 11,
+      "byType": {
+        "browser": 1,
+        "renderer": 7,
+        "GPU": 1,
+        "network.mojom.NetworkService": 1,
+        "storage.mojom.StorageService": 1
+      },
+      "privateMB": 331.3,
+      "workingSetMB": 582.3
+    },
+    "extensionPagesOpen": {
+      "processes": 10,
+      "byType": {
+        "browser": 1,
+        "renderer": 6,
+        "GPU": 1,
+        "network.mojom.NetworkService": 1,
+        "storage.mojom.StorageService": 1
+      },
+      "privateMB": 430.8,
+      "workingSetMB": 700
+    },
+    "heapMB": {
+      "popupPage": 5.49,
+      "sidePanelPage": 5.49,
+      "fixtureWithPageScripts": 1.55,
+      "fixtureWithoutPageScripts": 0.44,
+      "offscreenDocument": 3.8,
+      "serviceWorker": 0.36
+    },
+    "afterIdleNoModel": {
+      "processes": 7,
+      "byType": {
+        "browser": 1,
+        "renderer": 3,
+        "GPU": 1,
+        "network.mojom.NetworkService": 1,
+        "storage.mojom.StorageService": 1
+      },
+      "privateMB": 300.7,
+      "workingSetMB": 450.6
+    },
+    "modelLoaded": {
+      "processes": 8,
+      "byType": {
+        "browser": 1,
+        "renderer": 4,
+        "GPU": 1,
+        "network.mojom.NetworkService": 1,
+        "storage.mojom.StorageService": 1
+      },
+      "privateMB": 599.8,
+      "workingSetMB": 639.7
+    },
+    "afterIdleModelInstalled": {
+      "processes": 7,
+      "byType": {
+        "browser": 1,
+        "renderer": 3,
+        "GPU": 1,
+        "network.mojom.NetworkService": 1,
+        "storage.mojom.StorageService": 1
+      },
+      "privateMB": 307.3,
+      "workingSetMB": 173.8
+    }
+  },
+  "idle": {
+    "baselineNoExtension": {
+      "seconds": 60,
+      "cpuSecondsUsed": 1.54,
+      "cpuPercentOfOneCore": 2.56,
+      "processesExitedDuringWindow": 4,
+      "privateMBStart": 293.1,
+      "privateMBEnd": 239.4,
+      "swAliveAtEnd": false,
+      "offscreenOpenAtEnd": false
+    },
+    "extensionInstalledIdleNoModel": {
+      "seconds": 60,
+      "cpuSecondsUsed": 0.49,
+      "cpuPercentOfOneCore": 0.81,
+      "processesExitedDuringWindow": 0,
+      "privateMBStart": 300.9,
+      "privateMBEnd": 300.3,
+      "swAliveAtEnd": false,
+      "offscreenOpenAtEnd": false
+    },
+    "extensionIdleAfterModelUse": {
+      "seconds": 60,
+      "cpuSecondsUsed": 0.2,
+      "cpuPercentOfOneCore": 0.33,
+      "processesExitedDuringWindow": 0,
+      "privateMBStart": 299.1,
+      "privateMBEnd": 298.4,
+      "swAliveAtEnd": false,
+      "offscreenOpenAtEnd": false
+    }
+  },
+  "notes": []
+}

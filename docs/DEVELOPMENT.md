@@ -51,7 +51,7 @@ Module boundaries and the full message catalogue are in `docs/ARCHITECTURE.md`.
 | `npm run test:native` | Headed. Real toolbar popup and **native side panel**: start, approve, decline, close and reopen, service-worker restart. Pass `-- --browser=chrome` (Google Chrome Stable) or `-- --browser=msedge`, and `-- --evidence` to write `docs/compatibility/evidence/`. | a desktop session |
 | `npm run test:lifecycle` | Headed, about 4 min. Real idle service-worker termination with no debugger on the worker, wake time, a pending approval across idle, scan latency, heap use. | a desktop session, Chrome installed |
 | `npm run test:model` | Headed. Downloads the optional MiniLM model (about 23 MB of public files) and runs a model-planned step. | network |
-| `npm run test:mutation` | Injects 32 defects into a temp copy and runs the security suites. Every defect must be caught. | about 10 min |
+| `npm run test:mutation` | Injects 33 defects into a temp copy and runs the security suites. Every defect must be caught. | about 10 min |
 | `npm run bench:lock` | Checks that the 33 locked historical benchmark files are unchanged. | nothing |
 
 Rules for changes:
@@ -68,7 +68,7 @@ Rules for changes:
 | The guide stops with "can no longer reach this page" | Chrome revoked the `activeTab` grant, probably after a navigation. Click the icon on the new page and start again. See manual check M2. |
 | The side panel does not open | Chrome needs a user gesture. Click **open approval side panel** in the popup, or open Chrome's side panel and pick Redactron. |
 | "Redactron restarted, so the guide ended" | Chrome restarted the service worker (update, crash, or reload in `chrome://extensions`). Guides never resume, by design. |
-| Scan finds nothing on a page with obvious emails | A scan reads controls and headings only, not body text (`docs/compatibility/README.md`). |
+| Scan finds nothing on a page with obvious emails | A scan reads controls and headings on screen only: not body text, and not anything scrolled out of view (`docs/compatibility/README.md`). |
 | `npm run test:native -- --browser=chrome` loads nothing | Chrome Stable ignores `--load-extension` (since 137). The script uses CDP `Extensions.loadUnpacked`, which needs Playwright's pipe connection. Do not pass `--remote-debugging-pipe` yourself. |
 | Lifecycle check 3 or 11 never sees the worker stop | Something is attached to the worker (DevTools open on it, another debugger), or another extension page keeps sending messages. Close DevTools for the worker. |
 | Mutation run says STALE | An anchor string in `scripts/security/mutation-test.mjs` no longer exists in the source. Update the anchor to the new code. Never delete the mutation to make the run pass. |

@@ -68,6 +68,8 @@ Chromium 160 showed one slow first scan: 4.3 s, with a 199 ms median. It was not
 
 **Scan scope (found by this phase).** A scan reads only the up to 250 visible controls and the headings that the planner sees. Sensitive fields are excluded and body text is not read. The large page's 1,000 emails produced 1 hit. The popup wording was corrected to say this; scan behaviour is unchanged.
 
+**Correction (Phase 14).** The explanation above was incomplete. On that page, the 300 inputs (each pre-filled with an email) were also below the fold, and `isVisible` excludes anything outside the current viewport. The snapshot therefore had 0 controls, not just no body text. A scan reads controls and headings **on screen at the time of the scan**. The popup wording now says so.
+
 ## Permission behaviour
 
 - **Measured.** Without the test-only host permission, opening the popup programmatically (`chrome.action.openPopup()`) grants **no** `activeTab`: the guide could not start (Chrome 159).

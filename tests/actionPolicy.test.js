@@ -374,7 +374,8 @@ const ledger = env => env.localStore.redactronAuditLedger || [];
 const codes = env => env.runtimeMessages.map(m => m.entry?.code).filter(Boolean);
 
 describe("service worker policy enforcement", () => {
-  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); vi.restoreAllMocks(); });
+  // Let a guide or request that a test left in flight finish its step while the chrome mock still exists.
+  afterEach(async () => { await new Promise(resolve => setTimeout(resolve, 0)); vi.unstubAllGlobals(); vi.resetModules(); vi.restoreAllMocks(); });
   async function boot(options) { const env = makeChrome(options); vi.stubGlobal("chrome", env.chrome); vi.resetModules(); await import("../src/background.js"); return env; }
   const start = env => env.message({ type: "START_AGENT", goal: "type hello", tabId: 7 }, POPUP);
   const lie = display => (message, base) => ({ ...base, proposal: { ...base.proposal, requiresAcknowledgement: false, blockedReason: null, display: { risk: "LOW", target: "", ...display } } });

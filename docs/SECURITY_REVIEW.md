@@ -24,7 +24,7 @@ This is an engineering review with tests. **It is not a penetration test or a fo
 
 The unmutated baseline passes (200/200 in the seven suites).
 
-**24/24 security mutations were killed in Phase 6.** Phases 8 and 9 added M25–M32 (worker queues, inject-once, rules-only NER host, and interface honesty: no "done" before confirmed execution, failures never reported as completed). The current suite is **32/32 killed** (Phase 10 run, 230/230 baseline in nine suites). In Phase 6 the first run killed 22. The two survivors were investigated rather than dropped:
+**24/24 security mutations were killed in Phase 6.** Phases 8 and 9 added M25–M32 (worker queues, inject-once, rules-only NER host, and interface honesty: no "done" before confirmed execution, failures never reported as completed). Phase 14 added M33 (detection status must not start the offscreen host in a rules-only build) and made M28's anchor specific to its call site. The current suite is **33/33 killed** (Phase 14 run, 237/237 baseline in nine suites). In Phase 6 the first run killed 22. The two survivors were investigated rather than dropped:
 
 - **M09 was an equivalent mutant.** The page URL is checked both before and after the execution-time re-extraction, so removing only the first check is unobservable. The mutation now removes the final check, and the test "navigates during re-extraction" kills it. The first check stays as defence in depth.
 - **M19 exposed a weak test.** A hostile model span really could shrink a rule redaction. Residual verification caught it, but only by degrading the whole text to `[REDACTED_UNVERIFIED]`. The test now also requires that model spans never degrade a correct rule redaction, and it kills the mutant.

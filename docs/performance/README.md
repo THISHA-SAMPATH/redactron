@@ -1,0 +1,123 @@
+# Performance and resource use
+
+Phase 14, measured 2026-12-22. Raw results:
+- `evidence/browser-chrome-159.0.8154.110.json` (`npm run perf:browser`, about 20 min, headed);
+- `evidence/node-v24.12.0.json` (`npm run perf:node`).
+
+## Conditions
+
+| | |
+|---|---|
+| Machine | 12th Gen Intel Core i5-1235U (12 logical cores), 8 GB RAM, Windows 11; power source not controlled |
+| Browser | Google Chrome 159.0.8154.110, headed, fresh temporary profile, launched over `--remote-debugging-pipe` |
+| Extension | This repository's build, installed with `Extensions.loadUnpacked`. Test-only manifest change: `host_permissions` for `127.0.0.1` and the Hugging Face origins, because `activeTab` needs a real toolbar click. |
+| Pages | Synthetic, served locally. **small** = `tests/e2e/fixture.html` (3 controls). **medium** = 40 inputs + 8 links on screen, 100 text rows. **large** = 300 inputs + 60 links on screen (snapshot capped at 250), 1,000 text rows. Every input holds an email. |
+| Statistics | p50/p95 are nearest-rank, and every row gives its sample count *n*. With n=20, p95 is the 19th value; with n ≤ 6, p95 is the maximum. |
+| Not controlled | CPU frequency scaling, other processes, network speed (model download only), Chrome's own background work |
+
+**Defining cold and warm**
+
+| Metric | Cold | Warm |
+|---|---|---|
+| Popup page | First load after install (no code cache) | Later loads |
+| Worker | The service worker had been stopped by Chrome's real idle termination (no forced stop, no debugger attached) | The worker was already running |
+| Scan | First scan of a fresh document, so the page scripts must be injected | Repeat scans of the same document |
+| Model | Offscreen document closed: includes document creation, worker start, WASM compile, model read from IndexedDB with hash check, session creation | Same worker, model already loaded |
+
+Extension pages were loaded as tabs (`popup.html`, `sidepanel.html`). The native toolbar popup and side panel are exercised by `npm run test:native`, but not timed here.
+
+## Results: rules-only (the shipped default)
+
+| What | n | p50 | p95 | Notes |
+|---|---|---|---|---|
+| Install (`loadUnpacked` → worker running) | 1 | 28 ms | — | |
+| Popup page ready, worker warm (first load) | 1 | 313 ms | — | Ready = goal box and start button rendered |
+| Popup page ready, worker warm | 19 | 114 ms | 506 ms | |
+| Popup page ready, **worker cold** (after real idle termination) | 3 | 317 ms | 319 ms | About 200 ms worker start cost |
+| Side-panel page ready, worker warm | 19 | 90 ms | 265 ms | Ready = first state received over the port |
+| Popup → worker message round trip, warm | 100 | 3.2 ms | 9.2 ms | `GET_DETECTION_STATUS` |
+| Scan, small page, cold | 6 | 76 ms | 1,069 ms | Includes injection; one outlier |
+| Scan, small page, warm | 20 | 84 ms | 303 ms | |
+| Scan, medium page, cold / warm | 6 / 20 | 84 / 42 ms | 109 / 59 ms | 49 controls, 89 hits |
+| Scan, large page, cold / warm | 6 / 20 | 132 / 59 ms | 192 / 68 ms | 250 controls (cap), 501 hits |
+| In page, large: extraction / redaction | 20 | 14.4 / 24.5 ms | 15.2 / 26.4 ms | Timed inside the extension's isolated world |
+| In page, medium: extraction / redaction | 20 | 2.2 / 5.2 ms | 2.9 / 8.8 ms | |
+| Guide: start → first approval pending | 5 | 232 ms | 282 ms | Small page; 100 ms polling granularity |
+| 8 tabs scanned concurrently, per scan | 40 | 78 ms | 122 ms | 5 rounds; round wall time p50 102 ms |
+| 8 tabs, first scan each (sequential, cold) | 8 | 511 ms | 1,254 ms | |
+
+**Detector alone** (Node, `src/redaction.js` loaded byte-for-byte):
+
+| Input | n | p50 | p95 |
+|---|---|---|---|
+| Corpus v2 + challenge v1 records (mean 60 chars), warm | 3,220 | 0.051 ms | 0.095 ms |
+| 500-char fields, warm | 200 | 0.14 ms | 0.29 ms |
+| 2,000-char fields (the per-field cap), warm | 200 | 0.58 ms | 1.01 ms |
+
+The first-ever call costs 8.4 ms (JIT), and script evaluation 1.6 ms.
+
+**Idle cost** (60 s windows, CPU summed per process id across all browser processes):
+
+| State | Browser CPU over 60 s | Worker | Offscreen document |
+|---|---|---|---|
+| No extension (baseline) | 2.6% of one core | — | — |
+| Extension installed, never used the model, idle | 0.8% of one core | stopped by Chrome | **not open** |
+| Extension idle after using the model | 0.3% of one core | stopped | **not open** |
+
+Comparing these CPU figures across rows only shows that the extension adds no measurable idle CPU. The baseline window still contained Chrome's own start-up work (4 processes exited during it).
+
+**JS heap per context** (V8 used size, rules-only):
+- service worker 0.36 MB;
+- popup page 5.5 MB;
+- side-panel page 5.5 MB;
+- page with Redactron's scripts 1.55 MB, against 0.44 MB for the same page without them;
+- offscreen document 3.8 MB (only while open).
+
+## Results: the optional semantic model (`Xenova/all-MiniLM-L6-v2`, q8, CPU WASM)
+
+| What | n | p50 | p95 |
+|---|---|---|---|
+| Download + first initialisation | 1 | 14.9 s | — (network-dependent, about 23 MB) |
+| Cold initialisation from the local cache | 3 | 9.4 s | 9.8 s (min 4.2 s) |
+| Ranking 10 candidates, warm | 20 | 0.44 s | 0.60 s |
+| Ranking 50 candidates, warm | 20 | 1.02 s | 1.81 s |
+| Ranking 250 candidates (the snapshot cap), warm | 20 | **4.8 s** | **6.1 s** |
+| Tokenization alone, 250 candidates (Node, same JS tokenizer) | 50 | 6.9 ms | 16.3 ms |
+| **Guide: start → first approval pending, with the model** | 5 | **5.2 s** | **10.7 s** |
+| Same, rules-only (same page, same session) | 5 | 0.23 s | 0.28 s |
+| Process memory, all browser processes, model loaded vs. same session idle afterwards | 1 each | 600 MB vs 307 MB | — |
+
+**The first-proposal time is not stable across harnesses.**
+- `npm run test:model` (fresh profile, first guide right after the download) measured 22.1 s on the same day. Phase 13 measured 21.7 s and 11.8 s, and Phase 10 measured 2.3 s.
+- The harness here ran 5 guides after earlier model use in the session and got 3.7–10.7 s.
+- The cause of the spread has not been isolated. Treat 5 s as a typical case, not a bound.
+- Earlier smoke runs today gave a 250-candidate ranking p50 of 8.5 s (n=3) and 5.2 s (n=20).
+
+Ranking time is almost entirely ONNX inference: tokenization is under 0.2% of it. The manifest sets no cross-origin isolation headers, which ONNX Runtime's threaded WASM backend needs. Whether threads were active in these runs was not checked.
+
+**Assessment.** On a small page, the optional model makes the first step about 22 times slower (5.2 s against 0.23 s, p50). On a page with the full 250 controls, each step spends about 5 s in ranking alone. While loaded, it adds roughly 290 MB of process memory.
+
+There is also no measurement showing that it plans better than the built-in ranker. Under this phase's rule ("do not integrate a model that harms responsiveness or resource use"), it does not earn a place in the default path, and it is not in the default path. Together with its unresolved training-data licence (`docs/SUPPLY_CHAIN.md`), this is the case for removing it or keeping it explicitly experimental. That decision is open for the owner.
+
+## Problems found and fixed in this phase
+
+1. **The offscreen document leaked in every install.**
+   - Before: every popup open created the offscreen document and a worker, through `GET_DETECTION_STATUS` → `requestNer("STATUS")` and `GET_GOVERNANCE_STATUS` → `requestLlm("STATUS")`, even in the rules-only build with no model. Nothing ever closed it.
+   - Now:
+     - detection status in a rules-only build is answered without the host, as Phase 8 already did for `NER_DETECT`;
+     - the popup's model status comes from a remembered boolean (`semanticModelInstalled`, set only from the worker's own "ready" or "not installed" answers);
+     - the host is closed whenever no request, download or guide needs it.
+
+     Opening and closing are serialised, and each request counts as a host user from before it opens the host until its reply, so a request is never sent to a document that is being closed (unit-tested with concurrent requests).
+   - Verified in Chrome: with no model installed, 0 offscreen documents are open after use. With the model installed, the host closes after the download and after each guide.
+   - Cost: with the model installed, each guide now starts with a cold model initialisation from the cache, which is included in the 5.2 s above.
+2. **The scan scope was described incompletely.** Extraction reads only elements inside the current viewport (`isVisible`). Phase 10's "large page, 1 hit" was attributed to body text alone; the inputs on that page were also off screen. The popup message and docs now say "on screen". The synthetic pages here put controls on screen so that extraction is actually measured.
+
+## Not measured
+
+- **The native toolbar popup and side panel, as opposed to pages in tabs.** Their open animation and Chrome UI time are not included above.
+- **Other machines, Chromium, Edge.** Phase 10 has lifecycle numbers for Chromium and Edge; this phase ran on Chrome only.
+- **Real websites.** All pages are synthetic.
+- **Long sessions** (more than 12 steps), and memory growth over hours.
+- **Per-process attribution of extension memory.** Chrome's process model and the baseline's own drift (331 → 239 MB during the baseline window) make "with versus without the extension" unsupported from these samples. Only the same-session model loaded/unloaded pair is compared.
+- **The model's planning quality** compared with the built-in ranker.

@@ -122,7 +122,8 @@ async function waitFor(predicate, label) { for (let i = 0; i < 300; i++) { const
 const codes = env => env.runtimeMessages.map(m => m.entry?.code).filter(Boolean);
 
 describe("service worker secret lifecycle", () => {
-  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+  // Let a guide or request that a test left in flight finish its step while the chrome mock still exists.
+  afterEach(async () => { await new Promise(resolve => setTimeout(resolve, 0)); vi.unstubAllGlobals(); vi.resetModules(); });
   async function boot(options) { const env = makeChrome(options); vi.stubGlobal("chrome", env.chrome); vi.resetModules(); await import("../src/background.js"); return env; }
   async function approveFirst(env, goal) {
     const panel = env.connectPanel();

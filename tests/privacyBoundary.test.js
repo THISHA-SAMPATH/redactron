@@ -19,7 +19,8 @@ function element({tag="INPUT",type="text",attrs={},rect={x:10,y:10,width:100,hei
 }
 
 describe("local privacy boundary",()=>{
-  afterEach(()=>vi.unstubAllGlobals());
+  // Let a guide or request that a test left in flight finish its step while the chrome mock still exists.
+  afterEach(async () => { await new Promise(resolve => setTimeout(resolve, 0)); vi.unstubAllGlobals(); });
 
   it("injects no provider egress and agent execution fails closed",async()=>{
     const logMessages=[];let listener;

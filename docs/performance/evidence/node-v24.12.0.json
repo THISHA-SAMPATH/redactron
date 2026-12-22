@@ -1,0 +1,120 @@
+{
+  "script": "scripts/perf/measure-node.mjs",
+  "conditions": {
+    "node": "v24.12.0",
+    "platform": "win32 x64",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "logicalCores": 12,
+    "ramGB": 8,
+    "date": "2026-12-22",
+    "percentiles": "nearest-rank"
+  },
+  "detector": {
+    "file": "src/redaction.js",
+    "records": 3220,
+    "corpora": [
+      "corpus_v2.jsonl",
+      "challenge_v1.jsonl"
+    ],
+    "meanChars": 60,
+    "scriptEvaluationMs": 1.57,
+    "firstCallMs": 8.35,
+    "firstPassPerRecordMs": {
+      "n": 3220,
+      "p50": 0.035,
+      "p95": 0.081,
+      "min": 0.015,
+      "max": 27.004
+    },
+    "warmPerRecordMs": {
+      "n": 3220,
+      "p50": 0.051,
+      "p95": 0.095,
+      "min": 0.018,
+      "max": 1.59
+    },
+    "warmByLength": [
+      {
+        "chars": "0-200",
+        "warm": {
+          "n": 3209,
+          "p50": 0.051,
+          "p95": 0.095,
+          "min": 0.018,
+          "max": 1.59
+        }
+      },
+      {
+        "chars": "200-1000",
+        "warm": {
+          "n": 11,
+          "p50": 0.104,
+          "p95": 0.141,
+          "min": 0.058,
+          "max": 0.141
+        }
+      },
+      {
+        "chars": "1000-max",
+        "warm": {
+          "n": 0
+        }
+      }
+    ],
+    "warmLongFieldsMs": {
+      "500Chars": {
+        "n": 200,
+        "p50": 0.144,
+        "p95": 0.293,
+        "min": 0.116,
+        "max": 0.532
+      },
+      "2000Chars": {
+        "n": 200,
+        "p50": 0.579,
+        "p95": 1.009,
+        "min": 0.471,
+        "max": 1.387
+      }
+    },
+    "note": "first pass = the JIT is still warming up; warm = after two full passes"
+  },
+  "tokenizer": {
+    "library": "@huggingface/transformers 3.8.1 (JavaScript tokenizer, as used in the semantic worker)",
+    "tokenizerFiles": "minilm",
+    "loadMs": 114.4,
+    "perBatch": {
+      "10Candidates": {
+        "firstCallMs": 6.25,
+        "warm": {
+          "n": 50,
+          "p50": 0.362,
+          "p95": 1.175,
+          "min": 0.284,
+          "max": 3.001
+        }
+      },
+      "50Candidates": {
+        "firstCallMs": 2.74,
+        "warm": {
+          "n": 50,
+          "p50": 1.567,
+          "p95": 1.987,
+          "min": 0.81,
+          "max": 2.186
+        }
+      },
+      "250Candidates": {
+        "firstCallMs": 7.87,
+        "warm": {
+          "n": 50,
+          "p50": 6.857,
+          "p95": 16.318,
+          "min": 4.082,
+          "max": 35.099
+        }
+      }
+    },
+    "note": "Node, not the browser worker; the same JavaScript code, different JIT and thread"
+  }
+}

@@ -13,6 +13,8 @@
     "test:lifecycle": "npm run build && node scripts/native/verify-worker-lifecycle.mjs --browser=chrome",
     "test:model": "npm run build && node scripts/native/verify-model-inference.mjs --browser=chrome",
     "test:mutation": "node scripts/security/mutation-test.mjs",
+    "perf:browser": "npm run build && node scripts/perf/measure-browser.mjs --browser=chrome",
+    "perf:node": "node scripts/perf/measure-node.mjs",
     "bench:corpus": "node benchmarks/js/cli.mjs corpus",
     "bench:redactron": "node benchmarks/js/cli.mjs ablation",
     "bench:report": "node benchmarks/js/cli.mjs report",

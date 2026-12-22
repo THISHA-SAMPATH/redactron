@@ -84,7 +84,10 @@ const MUTATIONS = [
   { id: "M27", inv: "P8", what: "NER worker crash answers semantic jobs", file: "src/nerHost.js",
     find: `for (const id of pendingNer) postResult(`, replace: `for (const id of [...pendingNer, ...pendingLlm]) postResult(` },
   { id: "M28", inv: "P8", what: "offscreen NER host started although no model is bundled", file: "src/background.js",
-    find: `(NER_MODEL_BUNDLED?requestNer(`, replace: `(true?requestNer(` },
+    find: `(NER_MODEL_BUNDLED?requestNer("DETECT"`, replace: `(true?requestNer("DETECT"` },
+  // Phase 14: detection status must not start the host either (tests/architecture.test.js).
+  { id: "M33", inv: "P14", what: "offscreen host started for detection status although no model is bundled", file: "src/background.js",
+    find: `(NER_MODEL_BUNDLED?requestNer("STATUS")`, replace: `(true?requestNer("STATUS")` },
   // Phase 9 honesty of the interface (tests/userExperience.test.js).
   { id: "M29", inv: "P9", what: "panel says done before the page confirmed execution", file: "src/background.js",
     find: `panelEvent("executing","EXECUTING");`, replace: `panelEvent("done","STEP_DONE");` },

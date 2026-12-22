@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased — Phase 14 performance and resource engineering
+
+Measured on Chrome 159 (Windows, i5-1235U, 8 GB), with p50/p95 and sample counts. Results are in `docs/performance/README.md`; raw evidence is in `docs/performance/evidence/`.
+
+### Fixed
+- **The offscreen document leaked in every install.** Each popup open created the offscreen document and a worker, through `GET_DETECTION_STATUS` and `GET_GOVERNANCE_STATUS`, even in the rules-only build with no model, and nothing ever closed it.
+  - A rules-only build now answers detection status without the host.
+  - Model status comes from a remembered `semanticModelInstalled` boolean, set only from the worker's own answers.
+  - The host closes when no request, download or guide needs it, with opening and closing serialised.
+  - Verified in Chrome: no offscreen document after use without a model, and the host closes after download and after each guide.
+  - Tests: 6 in `tests/architecture.test.js`, mutation-checked.
+- **The scan scope was described incompletely.** Extraction reads only controls currently on screen. The popup's clean-scan message, README, PRIVACY, THREAT_MODEL, DEVELOPMENT and the compatibility report now say so.
+
+### Added
+- `scripts/perf/measure-browser.mjs` (`npm run perf:browser`) and `scripts/perf/measure-node.mjs` (`npm run perf:node`), with `scripts/perf/stats.mjs` (nearest-rank percentiles).
+- `tests/performance.test.js`: percentile helper, and every committed p50/p95 carries *n*.
+- Mutation M33: detection status must not start the offscreen host in a rules-only build. M28's anchor was made specific to its call site, because the new guard used the same text. 33/33 killed.
+
+### Test hygiene
+- The 8 test files that boot the service worker now wait one macrotask turn in `afterEach` before removing the `chrome` mock. A guide that a test leaves running could otherwise log after teardown. The extra planning step in this phase widened that race until it surfaced as unhandled errors, and a mutation baseline was marked failed with 237/237 passing. No assertion changed.
+
+### Findings
+- Rules-only:
+  - warm scan of a 250-control page: p50 59 ms (n=20);
+  - guide start to first proposal: p50 232 ms (n=5);
+  - the extension adds no measurable idle CPU.
+- With the optional MiniLM model:
+  - first proposal p50 5.2 s / p95 10.7 s (n=5) against 232 ms rules-only;
+  - ranking 250 candidates p50 4.8 s;
+  - about 290 MB more process memory while loaded.
+
+  It is not in the default path. Removal or experimental-only status is an open owner decision (see also `docs/SUPPLY_CHAIN.md`).
+
+### Cost of the fix
+With the model installed, each guide initialises the model from the cache again (included in the 5.2 s).
+
 ## Unreleased — Phase 13 dependency, licence and supply-chain review
 
 **New `docs/SUPPLY_CHAIN.md`**

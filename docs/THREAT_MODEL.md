@@ -183,7 +183,7 @@ Between steps 2 and 4, `src/actionPolicy.js` decides block, acknowledge or appro
 
 - **activeTab after navigation is unverified with a real click.** If Chrome revokes access when the tab navigates, a guide stops with `PAGE_ACCESS_LOST` and never runs anything. Whether same-origin navigation keeps access is manual check M2 (`docs/compatibility/MANUAL_CHECKS.md`).
 - **Every automated end-to-end run grants a test-only `127.0.0.1` host permission**, because automation cannot produce an `activeTab` grant. Production permission behaviour is therefore covered only by unit tests and the manual checklist.
-- **Scan scope.** A scan reads visible controls and headings only. Sensitive values in body text are neither detected nor redacted, but they are also never sent to the planner, because the planner sees only the snapshot.
+- **Scan scope.** A scan reads controls and headings inside the current viewport only (Phase 14: off-screen controls are excluded by `isVisible`). Sensitive values in body text are neither detected nor redacted, but they are also never sent to the planner, because the planner sees only the snapshot.
 - **Planner input.** The optional local model receives only the redacted snapshot. It is not a security boundary: it ranks controls, and the policy, approval and execution checks still apply to whatever it picks.
 
 Passing these tests demonstrates only the covered cases. It is not a penetration test or a proof of complete detection/security.
