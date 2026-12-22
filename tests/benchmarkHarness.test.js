@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { generateCorpus, corpusManifest, ibanValid, luhnValid, verhoeffValid, POSITIVE_CATEGORIES } from "../benchmarks/js/corpus.mjs";
 import { canonicalize, score } from "../benchmarks/js/scoring.mjs";
@@ -9,12 +10,14 @@ const read = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 describe("benchmark corpus v2", () => {
   const rows = generateCorpus();
-  it("is deterministic, large enough and matches the checked-in file and manifest", async () => {
+  it("is deterministic, large enough and matches the manifest (and generated file when present)", async () => {
     expect(JSON.stringify(generateCorpus())).toBe(JSON.stringify(rows));
     expect(rows.length).toBeGreaterThanOrEqual(2000);
     const body = rows.map(r => JSON.stringify(r)).join("\n") + "\n";
     const manifest = JSON.parse(await read("benchmarks/data/corpus_v2.manifest.json"));
-    expect(await read("benchmarks/data/corpus_v2.jsonl")).toBe(body);
+    if (existsSync(new URL("../benchmarks/data/corpus_v2.jsonl", import.meta.url))) {
+      expect(await read("benchmarks/data/corpus_v2.jsonl")).toBe(body);
+    }
     expect(createHash("sha256").update(body).digest("hex")).toBe(manifest.sha256);
     expect(corpusManifest(rows).records).toBe(manifest.records);
   });

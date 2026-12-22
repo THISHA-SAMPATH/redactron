@@ -24,6 +24,8 @@ jobs:
           python-version: "3.11"
       - name: Install Node dependencies
         run: npm ci
+      - name: Generate deterministic benchmark corpus v2
+        run: npm run bench:corpus
       - name: Unit and governance tests
         run: npm test
       - name: Build extension bundles

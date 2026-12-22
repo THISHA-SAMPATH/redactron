@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
+import { generateCorpus } from "../benchmarks/js/corpus.mjs";
 import { generateAll, generateSplit, splitSpecs, buildManifest, CONFIG, SPLITS } from "../benchmarks/training_data/generate.mjs";
 import { specIsolation, datasetIsolation, evalLeakage, GENERIC_FIELD_LABELS } from "../benchmarks/training_data/isolation.mjs";
 import { spanProblems, unlabelledLookalikes } from "../benchmarks/training_data/quality.mjs";
@@ -13,7 +14,7 @@ const root = new URL("../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
 const specs = splitSpecs();
 const data = generateAll({ specs });
-const evalRows = (await read("benchmarks/data/corpus_v2.jsonl")).split("\n").filter(Boolean).map(line => JSON.parse(line));
+const evalRows = generateCorpus();
 const clone = value => structuredClone(value);
 
 describe("training data generator (Phase 3 step 2A)", () => {
