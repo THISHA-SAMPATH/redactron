@@ -4,6 +4,20 @@ v2 measures the detector that ships: `src/redaction.js`, loaded byte-for-byte in
 
 The v1 tooling (`run_benchmark.py`, `generate_eval_corpus.py`, `results/BENCHMARK_REPORT.md`) re-implemented the rules in Python and used mock NER, so it did not measure the extension. It is kept for history and superseded by v2.
 
+## Where things stand (shipped rules, all synthetic data)
+
+| Evaluation | Exact P | Exact R | Leakage | Section |
+|---|---|---|---|---|
+| Corpus v2, test | 96.3 | 83.3 | — | Phase 3 step 0 |
+| Challenge v1, test | 93.6 | 52.1 | 47.9% of entities leak at least one character | Phase 7 |
+| Nemotron-PII, 100k (external authors) | 80.7 | 36.9 | 62.1% of entities leak | Phase 7 |
+
+Learned models were tried and **not shipped**:
+- Phase 3 step 1 (GLiNER): feasibility only.
+- Phase 3 step 2B (DistilBERT, Ettin-32m, Ettin-17m): all NO-GO; `docs/research/phase3_step2b_report.md`, `results/phase3_step2b/`.
+
+Index of all research steps: `docs/research/README.md`.
+
 ## Reproduce
 
 ```bash

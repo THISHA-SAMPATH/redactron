@@ -22,7 +22,7 @@ export default function Header({ settingsOpen, onToggleSettings, running, detect
             <span className="brand-name">Redactron</span>
             <span className="brand-cursor" />
           </div>
-          <span className="brand-sub">on-device redaction · any website</span>
+          <span className="brand-sub">on-device redaction · Chrome extension</span>
           <span className="brand-sub">{engineStatus}</span>
           <span className="brand-sub">{llmReady ? "Planner: local semantic model" : "Planner: built-in, on-device"}</span>
         </div>

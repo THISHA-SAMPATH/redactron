@@ -1,117 +1,178 @@
-# Redactron v1.0
+# Redactron
 
-**100% Local-First AI Privacy Firewall & Governed Browser Copilot (Chrome MV3).** Redactron scans accessible page controls and `localStorage` / `sessionStorage` on-device, redacts sensitive values, and helps users find controls with local semantic ranking. Page content, goals, and credentials are not sent to cloud LLM APIs. Every proposed interaction remains grounded to a current visible control and requires explicit user confirmation.
+A Chrome (Manifest V3) extension that helps you carry out a task on a web page one approved step at a time.
 
-## Core capabilities
+While doing so, it keeps sensitive values out of the step planner and out of everything it stores. Detection, planning and approval all run in your browser. There is no server, account, cloud model or telemetry.
 
-- **Zero-cloud PII and secret redaction:** The content script extracts visible interactive controls and selected page context, redacts PII and secrets, and scans `localStorage` and `sessionStorage` locally. Redaction placeholders are resolved from a volatile session token vault and are not written to the audit ledger.
-- **Local CPU WebAssembly semantic grounding:** The explicitly user-downloaded, pinned `Xenova/all-MiniLM-L6-v2` sentence embedding model runs with Transformers.js and ONNX Runtime Web on CPU WebAssembly. Before model setup, Redactron uses a domain-agnostic TF-IDF and character-trigram cosine ranker. Inference and scanning require no WebGPU and do not use cloud LLM endpoints.
-- **Anti-cloaking extraction:** Extraction checks ancestor visibility and viewport bounds, traverses open Shadow DOM roots, and recognizes visible modal, menu, and listbox layers. It filters hidden and off-screen content while retaining supported accessible overlays and stretched links. PII-redacted semantic descriptors combine role, accessible name, and landmark context.
-- **CapabilityBroker and Pre-Execution Consequence Confirmation:** Natural-language goals are split into a topic and terminal intent. Redactron discovers a topic, can use a visible search field when no relevant navigation control is found, then plans the requested action. Close matches are shown as explicit choices. A display-only page guide (closed Shadow DOM) highlights the target; the action, its consequences and any choices are reviewed in the extension side panel, and every click or fill requires CapabilityBroker authorization plus explicit approval there. Page scripts cannot reach the approval UI.
-- **Capability and audit controls:** `CapabilityBroker` authorizes actions for the active origin and bounded session. Approved actions are recorded in a local SHA-256 hash-chained receipt ledger that can be verified from the popup.
+**Status:** research prototype, version 1.0.0 in `manifest.json`. It is **not production-ready** and has not been published to the Chrome Web Store.
 
-## Architecture and data flow
+## The problem
+
+Browser "copilots" usually send the page, and whatever you typed, to a cloud model, then act on the page with little friction. That has three problems:
+- it leaks personal data;
+- a hostile page can steer the agent (prompt injection);
+- actions happen that you did not mean to allow.
+
+Redactron tests a narrower design: plan locally on a redacted view of the page, and run nothing until you approve the exact action in UI that the page cannot touch.
+
+## How it works
 
 ```text
-Popup goal / explicit scan request
-             │
-             ▼
-MV3 service worker ─── local session state, CapabilityBroker, SHA-256 receipts
-             │
-             ├── injects content modules into the user-invoked active tab
-             │
-             ▼
-Content script ─── open Shadow DOM extraction, visibility checks, redaction
-             │                         │
-             │                         └── local page-storage scan
-             ▼
-Offscreen inference host ─── CPU WASM MiniLM embeddings, or TF-IDF/trigram fallback
-             │
-             ▼
-Grounded candidate → parked proposal → side-panel approval → re-validation → execution
+Popup (your goal)                         Side panel (only place to approve)
+      │ START_AGENT                              ▲ exact action, risk, why, expiry
+      ▼                                          │ DECIDE (bound to session + proposal)
+MV3 service worker ── policy, capability (origin, 30 min, 12 steps), audit receipts
+      │ injects page scripts into the tab you invoked it on (activeTab)
+      ▼
+Page scripts (isolated world) ── extract visible controls → redact → propose → re-check → execute
+      │                                  page overlay: information only, no controls that approve
+      ▼
+Optional offscreen worker ── local semantic ranking (MiniLM, CPU WASM), only if you install it
 ```
 
-The extension uses user-invoked `activeTab` and `scripting` access; it does not inject content scripts declaratively into every site. The extension CSP and inference worker constrain runtime inference to packaged extension assets. Network access to model hosts is requested only during the user-initiated model download. Page data and prompts are not included in that download.
+Each step goes through these stages:
 
-## Install and build
+1. **Snapshot.** The page scripts extract up to 250 visible controls and headings. Hidden and off-screen elements, password and hidden inputs, and fields whose name or label marks them as secret (for example OTP or CVV) are excluded.
+2. **Redaction.** Sensitive values are replaced with placeholders such as `[EMAIL_1]`. Values you typed in the goal become `[GOAL_EMAIL_1]`; their originals stay in service-worker memory.
+3. **Planning.** A local planner picks one control: a TF-IDF/trigram ranker, or the optional MiniLM model.
+4. **Policy.** A deterministic policy (`src/actionPolicy.js`) blocks the action, asks for acknowledgement, or asks for plain approval.
+5. **Approval.** The side panel shows the action, its risk and the reason it needs approval. The approval is bound to that exact proposal, the page state and a 128-bit nonce. It works once and expires after 10 minutes.
+6. **Execution.** Just before running, the page scripts re-check origin, path, target identity and visibility. The service worker then checks that the page's report matches what you approved. The panel says "Done" only after that check.
 
-### Requirements
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/POLICY.md](docs/POLICY.md), [docs/DATA_LIFECYCLE.md](docs/DATA_LIFECYCLE.md).
 
-- Node.js 20 recommended, with npm.
-- Chrome or Chromium with Manifest V3 support.
-- Optional: enough browser storage for the local semantic model cache.
+## Screenshots
 
-### Verify the repository
+These come from the real extension in Google Chrome 159, on a synthetic local test page; every value shown is fake. Regenerate them with `node scripts/docs/capture-screenshots.mjs`.
+
+| Popup | Side panel: approval request | Side panel: after the page confirmed |
+|---|---|---|
+| ![Popup with a goal typed](docs/images/popup-start.png) | ![Approval request with risk and reasons](docs/images/sidepanel-approval.png) | ![Outcome after execution](docs/images/sidepanel-done.png) |
+
+| Page: information-only guide bar and highlight | Popup settings: privacy and permissions |
+|---|---|
+| ![Page overlay](docs/images/page-overlay.png) | ![Settings](docs/images/popup-settings.png) |
+
+## What is implemented
+
+**Implemented** means it is in the shipped code and covered by automated tests.
+
+- **Rule-based detection on the page snapshot and the goal.** It covers:
+  - emails, phone numbers and payment cards (Luhn-checked);
+  - Aadhaar, PAN, SSN, IBAN and IP addresses;
+  - JWTs, PEM private keys, cloud and API keys, bearer tokens;
+  - dates of birth and passwords, but only after a keyword (`src/redaction.js`).
+- **Guided actions** (click, fill, focus) on the page you invoked Redactron on. Each one needs side-panel approval.
+- **Approval binding and replay protection.**
+  - An approval is tied to the session, the proposal ID, a 128-bit binding nonce, the page URL and path, and the exact target.
+  - Consumed proposal IDs are refused.
+  - Cross-origin moves and path changes are refused at execution time.
+- **Capability limits.** Each guide is bound to one origin and allows at most 12 steps. It ends after 30 minutes in total or 15 minutes without a decision. Stop revokes it immediately. If the service worker restarts, the guide ends and nothing runs.
+- **Goal secrets.** Originals never reach the planner, logs, session storage, the side panel or audit receipts. They go to the page only inside an approved fill.
+- **Local audit receipts.** A SHA-256 hash chain in `chrome.storage.local` holds metadata only: time, origin, action type, entity counts and the decision. It keeps at most 500 receipts or 30 days, and you can export or clear it from the popup.
+- **Storage exposure check.** Finds sensitive values in the current site's `localStorage` and `sessionStorage`, and removes the found entries when you press remove.
+- **Honest outcomes.** Done, declined, blocked, stopped and failed are distinct. Failures never claim success. Every message comes from a fixed catalogue with no page values (`src/userMessages.js`).
+- **Accessibility basics.**
+  - Focus management in the side panel.
+  - Screen-reader labels and live status.
+  - WCAG AA text contrast, checked by a test.
+  - Reduced-motion support.
+
+## Status of everything else
+
+| Item | Status |
+|---|---|
+| Optional semantic planner (`Xenova/all-MiniLM-L6-v2`, CPU WASM) | **Experimentally validated.** Real download and in-browser inference passed once on Chrome 159 (`docs/compatibility/evidence/model-chrome-*.json`). The default planner is the built-in ranker. |
+| Chrome Stable 159, Chromium 160, Edge 159 | **Experimentally validated:** native side-panel flow and real idle service-worker lifecycle ([docs/compatibility/README.md](docs/compatibility/README.md)). |
+| Chrome 116–158 | **Known limitation:** the minimum (116) is derived from API availability and has not been run. |
+| Learned PII detection (NER) | **Not supported.** Three compact models were trained and rejected under a pre-registered protocol (see [Research](#research)). No model is shipped. |
+| Detecting names and street addresses | **Not supported** (0% in every evaluation). |
+| Scanning body text | **Not supported.** Only visible controls and headings are scanned. A page full of emails in paragraphs shows almost no hits. |
+| Firefox, Safari, mobile browsers | **Not supported.** |
+| Brave, Opera, Vivaldi, Arc | **Not tested.** Treat each as a separate target. |
+| Real toolbar-click permission behaviour, including `activeTab` after a navigation | **Known limitation:** this cannot be automated. A manual checklist exists and has not been run ([docs/compatibility/MANUAL_CHECKS.md](docs/compatibility/MANUAL_CHECKS.md)). |
+| Chrome Web Store release | **Planned.** Not done. |
+
+## Install locally
+
+Requirements: Node.js 20+, npm, and Google Chrome 116 or later. Only version 159 has been tested.
 
 ```bash
 npm ci
-npm test
 npm run build
 ```
 
-`npm test` runs the fast Vitest governance, privacy, extraction, and planning suite. `npm run build` rebuilds the popup and local inference workers, copies the ONNX Runtime WASM assets, and verifies runtime paths.
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the repository root (the folder that contains `manifest.json`), not `dist/`.
+3. Pin Redactron. On a normal `https://` page, click the icon, describe your goal and press **start guiding**.
+4. Approve or decline each step in the side panel. Stop at any time from the popup, the side panel or the bar on the page.
 
-### Load the unpacked extension
+The optional local model is under Settings → **Download optional local model (~23 MB)**. Chrome asks for permission to reach Hugging Face. Only model files are downloaded, and they are cached in the browser.
 
-1. Run `npm run build`.
-2. Open `chrome://extensions` and enable **Developer mode**.
-3. Select **Load unpacked** and choose the repository root containing `manifest.json`.
-4. Open the extension on a supported webpage and grant the tab access when prompted.
-5. Optionally open **Settings** and choose **Download & Initialize Local Semantic Model**. Chrome requests access to the model hosts for this explicit download. Once cached, inference runs locally; without weights, the deterministic TF-IDF/trigram fallback is available immediately.
+To build the store zip: `npm run package` writes `dist/redactron-chrome-mv3.zip` and fails if a runtime file is missing.
 
-The `dist/` directory contains worker/runtime assets and the release archive; it is not the unpacked extension root.
-
-## Security boundaries and limitations
-
-- Redactron does not claim complete PII detection or universal DOM coverage. Rules and local NER can miss obfuscated values, unsupported formats, inaccessible or closed-shadow content, and text outside the extracted snapshot.
-- Open Shadow DOM is traversed; closed Shadow DOM cannot be inspected by page scripts.
-- The MiniLM model is optional and is not the PII redactor. Until installed, semantic ranking uses the local fallback. The checked-in NER manifest is rules-only unless separately trained ONNX weights are installed.
-- A page can change between scan and confirmation. Redactron re-extracts before grounding, checks visibility, role, action type, and exact accessible name when recovering a stale RID, and fails closed if recovery is not unique.
-- Guide sessions are bounded: a 30-minute hard limit, 15 minutes without a decision, and 10 minutes per pending approval. Stop revokes immediately. If Chrome restarts the extension's service worker, the session ends with no action taken, and the page and side panel say so. Start again from the popup; sessions do not resume.
-- Confirmation reduces unintended actions but does not make a hostile webpage safe. Users should review the target and consequences shown in the side panel, especially for submissions and cross-origin destinations.
-- The first model download requires explicit permission and network access to the approved artifact hosts. Redactron does not download weights during page scanning or inference. This describes the extension's code path, not a guarantee about Chrome, the operating system, or unrelated software.
-- No security system is guaranteed to be completely secure. See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for the disclosure policy, threat coverage, and non-guarantees.
-
-## Tests and browser verification
-
-The current Vitest suite covers redaction, local network boundaries, capability checks, semantic planning, Shadow DOM extraction, guide progress, and audit integrity:
+## Run the tests
 
 ```bash
-npm test
-npm run build
+npm test                 # unit and integration tests, about 320, mocked chrome APIs
+npm run test:e2e         # Playwright Chromium, real extension, synthetic fixture
+npm run test:native      # headed: real toolbar popup + native side panel (add -- --browser=chrome for Chrome Stable)
+npm run test:lifecycle   # headed, about 4 min: real idle service-worker termination, wake, resource use
+npm run test:model       # headed: downloads the optional model and runs real inference
+npm run test:mutation    # 32 injected defects; every one must be caught
 ```
 
-The Playwright Chromium boundary test uses a synthetic local fixture and a temporary extension copy with loopback-only test access. CI installs Chromium with `npx playwright install --with-deps chromium`, then runs the extension in headed mode inside Xvfb because Chromium extension loading uses a persistent headed context on Linux:
+Development setup, every test, troubleshooting: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## Reproduce the benchmarks
 
 ```bash
-npx playwright install chromium
-npm run test:e2e
+npm run bench:lock      # the historical record (33 files) is unchanged
+npm run bench:corpus    # synthetic corpus v2 (2,500 records)
+npm run bench:redactron && npm run bench:report
+npm run bench:phase7    # challenge corpus, manual adversarial set, extended metrics
 ```
 
-The E2E test opens the side panel page as a tab. To check the real Chrome action popup and native side panel (start, approve, decline, close/reopen, service-worker restart), run the headed native check on a desktop session:
+Results for the shipped rules. All corpora are synthetic, so none of these numbers estimates real-world accuracy.
 
-```bash
-npm run test:native
-```
+| Evaluation | Exact precision | Exact recall | Leakage |
+|---|---|---|---|
+| Corpus v2, test split (same generators as the rules were tuned on) | 96.3% | 83.3% | — |
+| Challenge corpus v1, test (harder formats, names, addresses, obfuscation) | 93.6% | 52.1% | 47.9% of entities leak at least one character |
+| Nemotron-PII, 100k records (external, different authors) | 80.7% | 36.9% | 62.1% of entities leak |
 
-The synthetic Presidio benchmark and Python training/export pipeline have separate prerequisites. Prepare their pinned wheels and model inputs before running offline. See [benchmarks/requirements.txt](benchmarks/requirements.txt), [ai/requirements.txt](ai/requirements.txt), and [ai/README.md](ai/README.md).
+Method, caveats and per-label tables are in [benchmarks/README.md](benchmarks/README.md).
 
-## Benchmark and model development
+## Research
 
-The v2 benchmark measures the shipped `src/redaction.js` (rules only), with Presidio + spaCy as a reference arm. It uses a 2,500-record synthetic corpus with template-disjoint train/dev/test splits and hard negatives. Method, reproduction commands and caveats are in [benchmarks/README.md](benchmarks/README.md), and generated results in [benchmarks/results/v2/BENCHMARK_V2.md](benchmarks/results/v2/BENCHMARK_V2.md).
+Research summaries live in [docs/research/README.md](docs/research/README.md).
+- **Phase 3 step 2B:** DistilBERT, Ettin-32m and Ettin-17m were all **NO-GO** under frozen pre-registered gates.
+  - They failed on false alarms, address F1, INT8 parity and unresolved licences of the pretraining data.
+  - The test split was never run.
+- **Phase 7:** measurement only, with the historical results hash-locked.
 
-```bash
-npm run bench:corpus && npm run bench:redactron && npm run bench:report
-```
+## Security limitations
 
-Current test-split result for the rules: 96.3% exact precision and 83.3% recall. The rules cannot detect names or street addresses, and find dates of birth and passwords only after a keyword such as "DOB" or "password:", and the figures come from synthetic data, so they overstate real-world accuracy. The v1 Python harness (`benchmarks/run_benchmark.py`) re-implemented the rules and is superseded.
+The full lists are in [SECURITY.md](SECURITY.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) and [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
 
-For synthetic training data and ONNX export, follow the exact offline setup and commands in [ai/README.md](ai/README.md). The extension stays in rules-only NER mode until a packaged ONNX artifact and tokenizer pass manifest verification.
+- **Detection is incomplete.** Names, addresses, obfuscated values and many formats are missed. Treat redaction as best effort.
+- **Approval is not judgement.** A hostile page can label a control misleadingly. Redactron shows what will happen, but you decide.
+- **A compromised browser or renderer is out of scope.** So are event handlers Redactron cannot see, and a page that changes the DOM in the instant between the final check and the click.
+- **Values outside Redactron's control.** The page keeps whatever is typed into it, and browser and OS memory are outside the extension's control.
+- **Network.** The optional model download is the only network request Redactron makes, and it fetches public files.
 
-## Further documentation
+## Documentation map
 
-- [SECURITY.md](SECURITY.md) — reporting vulnerabilities, model integrity, network boundary, and non-guarantees.
-- [PRIVACY.md](PRIVACY.md) — permissions, local storage, telemetry, and Chrome Web Store disclosures.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — components, data lifecycle, worker isolation, and compatibility.
-- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) — STRIDE and agent-specific threats mapped to controls and tests.
-- [CHANGELOG.md](CHANGELOG.md) — release history.
+- **Developers:**
+  - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md);
+  - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), including module boundaries and the message catalogue;
+  - [CHANGELOG.md](CHANGELOG.md).
+- **Security reviewers:**
+  - [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md);
+  - [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md): invariants INV-1…12 and the mutation suite;
+  - [docs/POLICY.md](docs/POLICY.md) and [docs/DATA_LIFECYCLE.md](docs/DATA_LIFECYCLE.md).
+- **Privacy:** [PRIVACY.md](PRIVACY.md).
+- **Evaluators and researchers:**
+  - [benchmarks/README.md](benchmarks/README.md);
+  - [docs/research/README.md](docs/research/README.md);
+  - [docs/compatibility/README.md](docs/compatibility/README.md).

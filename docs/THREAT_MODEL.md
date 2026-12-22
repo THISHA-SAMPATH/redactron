@@ -173,10 +173,17 @@ Between steps 2 and 4, `src/actionPolicy.js` decides block, acknowledge or appro
   - **Protected literals:** goal originals hydrated into an approved fill stay redacted in later page snapshots, even where the page profile would not recognise them (`src/tokenVault.js`, `goalLiteralsFor`).
 - Page placeholders are one-way since Phase 5; a fill can never copy a page value.
 - Still not handled: PAN values that are lower case, have no "PAN" keyword, and appear only in page text (not from the goal). Mixed-separator digit spellings ("9 8-4 5…"). Phone formats beyond those tested; no claim of international coverage is made.
-- The audit ledger stores plaintext origins without a size cap; its hash chain is unkeyed. Since Phase 4 it also records declines, blocks and refusals, so it grows faster.
+- The audit ledger stores plaintext origins, and its hash chain is unkeyed: anyone with local profile access can rewrite it consistently. Since Phase 5 it keeps at most 500 receipts / 30 days and can be exported or cleared. Since Phase 4 it also records declines, blocks and refusals.
 - Phase 4 policy is defence in depth against the page, not against a compromised renderer of the session's own tab (see `docs/POLICY.md`, Limitations).
 - The service worker holds goal originals in memory for the session. If Chrome terminates it, the session ends fail-closed and must be restarted; there is no resume.
-- The session-port and side-panel pings are expected to keep the worker alive during a long review. This has not been verified natively over minutes.
+- The session-port and side-panel pings keep the worker alive during a long review. Measured in Phase 10: 75 s of real idle with an approval pending, 0 worker stops, on Chrome 159, Chromium 160 and Edge 159 (`docs/compatibility/README.md`). Longer reviews up to the 10-minute approval expiry were not measured.
 - A compromised renderer for the session's own tab could hold or drop the liveness port. That can only end the session early; it cannot approve anything.
+
+## Residual risks recorded in Phases 9–10
+
+- **activeTab after navigation is unverified with a real click.** If Chrome revokes access when the tab navigates, a guide stops with `PAGE_ACCESS_LOST` and never runs anything. Whether same-origin navigation keeps access is manual check M2 (`docs/compatibility/MANUAL_CHECKS.md`).
+- **Every automated end-to-end run grants a test-only `127.0.0.1` host permission**, because automation cannot produce an `activeTab` grant. Production permission behaviour is therefore covered only by unit tests and the manual checklist.
+- **Scan scope.** A scan reads visible controls and headings only. Sensitive values in body text are neither detected nor redacted, but they are also never sent to the planner, because the planner sees only the snapshot.
+- **Planner input.** The optional local model receives only the redacted snapshot. It is not a security boundary: it ranks controls, and the policy, approval and execution checks still apply to whatever it picks.
 
 Passing these tests demonstrates only the covered cases. It is not a penetration test or a proof of complete detection/security.

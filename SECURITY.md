@@ -22,7 +22,7 @@ The checked-in semantic manifest pins the `Xenova/all-MiniLM-L6-v2` revision and
 
 The extension has no cloud provider module or remote inference endpoint. Page scanning and inference run on local assets; scripts are injected only into the user-invoked active tab. Model setup is a distinct user action: the popup requests optional Hugging Face hosts and the semantic worker temporarily permits the pinned model repository plus `hf.co` redirects while populating IndexedDB. It resets fetch to extension-origin-only before inference, disables remote model loading, and blocks WebSocket/EventSource/WebTransport channels. No page or goal data is sent in this download. Model absence or invalidity leads to the deterministic local scorer.
 
-The zero-cloud-inference-egress invariant covers scan and agent prompt/inference paths. The explicit model download action is the sole configured Redactron network operation and fetches public model artifacts only. This does not claim that the host page, browser, operating system, Playwright itself, or a future changed dependency has no network activity. The E2E harness observes page/context requests while exercising the extension and fails on remote-origin requests; that test is not a proof about every browser subsystem.
+The invariant that inference sends nothing off the device covers scan and agent prompt/inference paths. The explicit model download action is the sole configured Redactron network operation and fetches public model artifacts only. This does not claim that the host page, browser, operating system, Playwright itself, or a future changed dependency has no network activity. The E2E harness observes page/context requests while exercising the extension and fails on remote-origin requests; that test is not a proof about every browser subsystem.
 
 ## Non-guarantees
 
@@ -35,8 +35,12 @@ The zero-cloud-inference-egress invariant covers scan and agent prompt/inference
 ## Verification commands
 
 ```powershell
-npm test
+npm test                 # includes the 12 security invariants (tests/securityInvariants.test.js)
 npm run build
 npm run test:e2e
-python -m py_compile benchmarks\generate_eval_corpus.py benchmarks\run_benchmark.py
+npm run test:mutation    # 32 injected defects, all must be caught
+npm run test:native      # headed; add -- --browser=chrome for Google Chrome Stable
+npm run test:lifecycle   # headed; real idle service-worker lifecycle
 ```
+
+The security review, the invariant list and the mutation table are in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).

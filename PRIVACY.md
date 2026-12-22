@@ -1,10 +1,10 @@
 # Privacy disclosure
 
-Last reviewed: 2026-12-11
+Last reviewed: 2026-12-22 (Phase 11)
 
 ## Data handling
 
-Redactron scans visible page text and controls only after a person opens the extension and grants the current tab access. Extraction filters hidden and sensitive controls, then deterministic recognizers and optional locally installed ONNX NER produce redacted snapshots. The local semantic planner uses cached CPU WASM embeddings when installed, otherwise a deterministic local scorer. Page content and goals are not sent to a Redactron-operated server or cloud model.
+Redactron reads a page only after you click its toolbar icon and press scan or start guiding on that tab (`activeTab`). It reads up to 250 visible controls (buttons, links, fields) and the headings, not the page's body text. It skips hidden elements, password and hidden inputs and fields marked as secret. Rule-based recognizers then produce a redacted snapshot. No learned detection model is shipped. The local semantic planner uses cached CPU WASM embeddings when installed, otherwise a deterministic local scorer. Page content and goals are not sent to a Redactron-operated server or cloud model.
 
 The extension has no telemetry, analytics, advertising, account, or remote inference endpoint. Optional Chrome host permission is requested only when the user presses the local model download button. That action downloads the pinned quantized sentence-embedding model and tokenizer artifacts from Hugging Face into IndexedDB; it does not upload page content, goals, prompts, or identifiers. Scanning and inference do not use external hosts. This describes the code paths in this repository; it is not a claim that the browser, operating system, host page, or future dependencies make no network requests.
 
@@ -19,7 +19,7 @@ The extension stores a sanitized hash-chained audit ledger in `chrome.storage.lo
 | `activeTab` | Grants temporary access to the tab after the user invokes the extension; no broad host permission is requested. |
 | `scripting` | Injects the extractor, redactor, grounding, exposure scan, and display-only guide overlay into that user-permitted tab. |
 | `sidePanel` | Shows the approval panel. Actions are approved only there, in extension UI that web pages cannot script. |
-| `storage` | Persists sanitized audit receipts in `chrome.storage.local` and supports removal of legacy provider-key entries during startup migration. During a guide, `chrome.storage.session` (memory-only, cleared when the browser closes) holds a session record with the redacted goal, step progress, tab ID and session ID, so a restarted service worker can end an interrupted session. It is not used to store page values or API keys. |
+| `storage` | Persists sanitized audit receipts in `chrome.storage.local` and supports removal of legacy provider-key entries during startup migration. During a guide, `chrome.storage.session` (memory-only, cleared when the browser closes) holds a minimal session record: active flag, status, step number, tab ID and session ID. It holds no goal text and no page paths. A restarted service worker uses it only to end the interrupted session. It is not used to store page values or API keys. |
 | `offscreen` | Creates a packaged extension offscreen document to host local inference Web Workers where MV3 service workers cannot own those workers. |
 
 The extension requests no mandatory `host_permissions` and declares no automatic content-script match patterns. Optional hosts for `huggingface.co` and `hf.co` redirects are requested from the popup only after the user clicks the download button. The worker allows only the pinned model repository and Hugging Face redirect hosts during that download, then returns to extension-origin-only fetch. The extension CSP permits only packaged scripts and WebAssembly execution; it does not authorize remote scripts.
@@ -38,4 +38,4 @@ These statements describe the implementation, not a substitute for completing th
 
 ## Limits
 
-Redaction is best effort. Extraction omissions, shadow DOM, inaccessible frames, unsupported languages, obfuscation, and detector errors can leave sensitive text unredacted. Confirm highlighted actions and destinations. See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+Redaction is best effort. Names and street addresses are not detected. Extraction omissions, closed shadow DOM, inaccessible frames, unsupported languages, obfuscation and detector errors can leave sensitive text unredacted. Measured leakage on synthetic benchmarks is in [benchmarks/README.md](benchmarks/README.md). Confirm highlighted actions and destinations. See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
