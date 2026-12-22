@@ -21,7 +21,7 @@ const server=createServer((q,r)=>{r.writeHead(200,{"content-type":"text/html"});
 const base=`http://127.0.0.1:${server.address().port}`;
 const dir=await mkdtemp(path.join(tmpdir(),"rx-native-"));const ext=path.join(dir,"ext"),profile=path.join(dir,"profile");await mkdir(ext,{recursive:true});
 for(const n of ["manifest.json","popup","sidepanel","src","dist","models","icons"])await cp(path.join(ROOT,n),path.join(ext,n),{recursive:true});
-const m=JSON.parse(await readFile(path.join(ext,"manifest.json"),"utf8"));m.host_permissions=["http://127.0.0.1/*"];await writeFile(path.join(ext,"manifest.json"),JSON.stringify(m));
+const m=JSON.parse(await readFile(path.join(ext,"manifest.json"),"utf8"));if(!process.argv.includes("--production-permissions"))m.host_permissions=["http://127.0.0.1/*"];await writeFile(path.join(ext,"manifest.json"),JSON.stringify(m));
 const BROWSER=(process.argv.find(a=>a.startsWith("--browser="))||"--browser=chromium").split("=")[1];
 if(!["chromium","chrome","msedge"].includes(BROWSER))throw new Error(`unknown --browser=${BROWSER}`);
 const branded=BROWSER!=="chromium";
@@ -45,7 +45,7 @@ async function panelSession(){const t=await findTarget(t=>t.url.includes("/sidep
 const panelStatus=s=>cdp.evaluate(s,`({status:document.querySelector("#status").textContent,goal:document.querySelector("#goal").textContent,pending:!document.querySelector("#pending").hidden?document.querySelector("#pending").innerText:"",last:document.querySelector("#last").textContent,buttons:[...document.querySelectorAll("button")].filter(b=>!b.disabled&&b.offsetParent).map(b=>b.textContent)})`);
 async function waitPanel(s,pred,label,ms=10000){let st;for(let t=0;t<ms;t+=200){st=await panelStatus(s).catch(()=>null);if(st&&pred(st))return st;await sleep(200);}throw new Error(`panel never reached: ${label}; last=${JSON.stringify(st)}`);}
 async function startFromPopup(goal){const {t,s}=await openPopup();
-  for(let i=0;i<40&&!(await cdp.evaluate(s,`/READY/.test(document.body.innerText)`));i++)await sleep(150);await sleep(400);
+  for(let i=0;i<40&&!(await cdp.evaluate(s,`!!document.querySelector("#goalInput")&&/start guiding/i.test(document.body.innerText)`));i++)await sleep(150);await sleep(400);
   await cdp.clickSelector(s,"#goalInput");await cdp.evaluate(s,`document.querySelector("#goalInput").select()`);await cdp.send("Input.insertText",{text:goal},s);await sleep(300);
   const v=await cdp.evaluate(s,`document.querySelector("#goalInput").value`);if(v!==goal)throw new Error("goal not typed: "+JSON.stringify(v));
   let detached=false;cdp.on(msg=>{if(msg.method==="Target.detachedFromTarget"&&msg.params.sessionId===s)detached=true;});

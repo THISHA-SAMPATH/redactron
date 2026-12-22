@@ -199,6 +199,24 @@ describe("service worker outcomes", () => {
     expect(logCodes(env).some(e => e.type === "success")).toBe(false);
   });
 
+  it("Phase 10: losing page access mid-guide (activeTab revoked by navigation) stops with a specific message", async () => {
+    let lost = false, env;
+    env = await boot({ execute: message => {
+      const proposed = env.tabMessages.find(m => m.type === "PROPOSE_ACTION" && m.proposalId === message.proposalId);
+      lost = true; // from now on the page cannot be reached or scripted, as after a revoked activeTab grant
+      return { ok: true, executed: true, action: { action: proposed.action.action, rid: proposed.action.rid, ...(proposed.action.action === "fill" ? { value: proposed.action.value } : {}) }, label: "Message" };
+    } });
+    const original = env.chrome.tabs.sendMessage;
+    env.chrome.tabs.sendMessage = async (id, message) => { if (lost && message.type === "BEGIN_SESSION") throw new Error("Cannot access contents of the page"); return original(id, message); };
+    const originalScript = env.chrome.scripting.executeScript;
+    env.chrome.scripting.executeScript = async details => { if (lost) throw new Error("Cannot access contents of the page"); return originalScript(details); };
+    const { panel, pending } = await startAndWait(env);
+    panel.send({ type: "DECIDE", sessionId: pending.sessionId, proposalId: pending.proposalId, approve: true, acknowledged: true });
+    await waitFor(() => lastEvents(panel).some(e => e.code === "PAGE_ACCESS_LOST"), "access lost event");
+    expect(lastEvents(panel).find(e => e.code === "PAGE_ACCESS_LOST")).toMatchObject({ kind: "error", reason: MESSAGES.PAGE_ACCESS_LOST });
+    expect(logCodes(env).some(e => e.code === "GUIDE_FAILED" || e.type === "success")).toBe(false);
+  });
+
   it("says a browser page is unsupported instead of trying to script it", async () => {
     for (const url of ["chrome://settings/", "https://chromewebstore.google.com/detail/x", "chrome-extension://other/page.html", "file:///C:/notes.txt"]) {
       const env = await boot({ tabUrl: url });

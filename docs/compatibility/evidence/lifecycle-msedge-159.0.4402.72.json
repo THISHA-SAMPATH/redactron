@@ -1,0 +1,138 @@
+{
+  "script": "scripts/native/verify-worker-lifecycle.mjs",
+  "browser": "msedge",
+  "product": "Edg/159.0.4402.72",
+  "platform": "win32",
+  "headless": false,
+  "attachToWorker": "never during lifecycle checks",
+  "forcedStops": 0,
+  "holdSeconds": 75,
+  "date": "2026-12-22",
+  "passed": 11,
+  "total": 11,
+  "results": [
+    {
+      "name": "1. extension installed with Extensions.loadUnpacked",
+      "ok": true,
+      "detail": "id assigned"
+    },
+    {
+      "name": "2. service worker started after install",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3. worker terminated by Chrome on its own after going idle (no forced stop, no debugger attached)",
+      "ok": true,
+      "detail": "stopped 33.1 s after install-time start"
+    },
+    {
+      "name": "4. a popup message restarts the stopped worker and gets an answer",
+      "ok": true,
+      "detail": "worker target in 464 ms; first answer 188 ms"
+    },
+    {
+      "name": "5. detection reports rules-only (no NER model shipped)",
+      "ok": true,
+      "detail": "{\"type\":\"NER_RESULT\",\"target\":\"background\",\"id\":\"worker-1797947270812-4\",\"status\":\"fallback_rules_only\",\"code\":\"MODEL_NOT_INSTALLED\",\"spans\":{}}"
+    },
+    {
+      "name": "6. page scans complete in the real browser",
+      "ok": true,
+      "detail": "fixture median 31.6 ms (first 229.4); large page median 26.8 ms (first 61.6), 1 hits"
+    },
+    {
+      "name": "7. guide started and an approval is pending",
+      "ok": true,
+      "detail": "{\"ok\":true,\"sessionId\":\"09715395-1473-41eb-9c7f-5f2cd4a521cb\"}"
+    },
+    {
+      "name": "8. worker stays alive for 75 s of real idle while an approval is pending (panel + page pings)",
+      "ok": true,
+      "detail": "stops during hold: 0"
+    },
+    {
+      "name": "9. the same approval is still pending after the idle period",
+      "ok": true,
+      "detail": "Waiting for your decision · expires in 8:45 (at 07:27 pm)"
+    },
+    {
+      "name": "10. approval after the idle period executes exactly once and the panel says Done only after it ran",
+      "ok": true,
+      "detail": "Done: Clicked “Continue”. The page confirmed it."
+    },
+    {
+      "name": "guide end state",
+      "ok": null,
+      "detail": "ended; last=\"Done: Guide finished.\""
+    },
+    {
+      "name": "11. after the guide ends and extension pages close, the worker idles out on its own (nothing keeps it alive)",
+      "ok": true,
+      "detail": "stopped 28.5 s after the panel closed"
+    },
+    {
+      "name": "offscreen document",
+      "ok": null,
+      "detail": "created during run: false; still open at end: false"
+    },
+    {
+      "name": "heap (MB, V8 used size)",
+      "ok": null,
+      "detail": "{\"sidePanelPage\":2.09,\"fixturePageWithContentScripts\":1.59,\"fixturePageWithoutExtensionScripts\":0.44,\"serviceWorker\":0.36,\"popupPage\":3.75}"
+    }
+  ],
+  "metrics": {
+    "idleTerminationAfterInstallSeconds": 33.1,
+    "wakeToTargetMs": 464,
+    "scanMs": {
+      "fixtureMedian": 31.6,
+      "fixtureFirst": 229.4,
+      "largePageMedian": 26.8,
+      "largePageFirst": 61.6,
+      "largePageHits": 1,
+      "largePage": "1000 text rows with emails/phones + 300 inputs"
+    },
+    "heapMB": {
+      "sidePanelPage": 2.09,
+      "fixturePageWithContentScripts": 1.59,
+      "fixturePageWithoutExtensionScripts": 0.44,
+      "serviceWorker": 0.36,
+      "popupPage": 3.75
+    },
+    "offscreenDocumentCreated": false,
+    "idleTerminationAfterSessionSeconds": 28.5,
+    "offscreenDocumentOpenAfterIdle": false,
+    "processes": {
+      "browser": 1,
+      "renderer": 4,
+      "GPU": 1,
+      "network.mojom.NetworkService": 1,
+      "storage.mojom.StorageService": 1,
+      "edge_search_indexer.mojom.SearchIndexerInterfaceBroker": 1
+    },
+    "loadedExtensionMB": 56.1,
+    "serviceWorkerTimeline": [
+      {
+        "event": "started",
+        "atSeconds": 1.3
+      },
+      {
+        "event": "stopped",
+        "atSeconds": 34.5
+      },
+      {
+        "event": "started",
+        "atSeconds": 36.2
+      },
+      {
+        "event": "stopped",
+        "atSeconds": 145.3
+      },
+      {
+        "event": "started",
+        "atSeconds": 145.7
+      }
+    ]
+  }
+}

@@ -16,6 +16,7 @@ export const MESSAGES = Object.freeze({
   INVALID_GOAL: "Describe what you want to do in 1–2,000 characters.",
   UNSUPPORTED_PAGE: "Redactron can't run on this page. Browser pages (chrome://, the Web Store), PDF viewers and local files are not supported. Open a normal website and try again.",
   PAGE_UNAVAILABLE: "Redactron couldn't reach this tab. Reload the page and try again. " + NOTHING,
+  PAGE_ACCESS_LOST: "Redactron can no longer reach this page (it may have navigated). Nothing more was done. Click the Redactron icon on this page and start again.",
   START_FAILED: "The guide couldn't start. " + NOTHING,
   STOPPED_BY_USER: "You stopped the guide. No further actions will run.",
   SESSION_ENDED: "The guide ended. No further actions are allowed for it.",
@@ -58,7 +59,7 @@ export const MESSAGES = Object.freeze({
   EXECUTION_REFUSED: "The page refused the action. " + NOTHING,
   // Scanning, detection, storage
   REDACTION_COMPLETE: "Sensitive values on this page were redacted before planning.",
-  SCAN_CLEAN: "No sensitive data was found on this page. Detection is rule-based and can miss things, such as names and addresses.",
+  SCAN_CLEAN: "No sensitive values found in the controls Redactron reads (buttons, links, fields, headings). Body text is not scanned. Detection is rule-based and can miss names and addresses.",
   STORAGE_SCAN_FAILED: "Couldn't check this page's local storage. Nothing was changed.",
   STORAGE_SCRUB_FAILED: "Couldn't remove the storage entries. Nothing was changed.",
   MODEL_NOT_INSTALLED: "Detection is running with on-device rules.",

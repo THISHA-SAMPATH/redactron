@@ -1,0 +1,49 @@
+{
+  "script": "scripts/native/verify-model-inference.mjs",
+  "browser": "chrome",
+  "product": "Chrome/159.0.8154.110",
+  "platform": "win32",
+  "model": "Xenova/all-MiniLM-L6-v2 (optional semantic planner, CPU WASM)",
+  "permissionGrant": "pre-granted in test manifest (stands in for the user's prompt click)",
+  "date": "2026-12-22",
+  "passed": 6,
+  "total": 6,
+  "results": [
+    {
+      "name": "1. semantic model is not installed before download",
+      "ok": true,
+      "detail": "{\"llmReady\":false}"
+    },
+    {
+      "name": "2. model downloads and initialises in the offscreen WASM worker",
+      "ok": true,
+      "detail": "{\"ok\":true,\"code\":\"LOCAL_SEMANTIC_MODEL_READY\"} in 11.9 s"
+    },
+    {
+      "name": "3. governance reports the local model ready",
+      "ok": true,
+      "detail": "{\"llmReady\":true}"
+    },
+    {
+      "name": "4. a guide step is planned with the local model (RANK_CANDIDATES in the offscreen worker)",
+      "ok": true,
+      "detail": "Click “Continue”; proposal after 2331 ms"
+    },
+    {
+      "name": "5. no planner fallback warning was logged",
+      "ok": true,
+      "detail": "Found a control that matches your goal. Review it in the side panel. | Redacted 8 sensitive value(s) before planning."
+    },
+    {
+      "name": "6. the approved model-planned action executes",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "metrics": {
+    "downloadAndInitSeconds": 11.9,
+    "firstProposalWithModelMs": 2331,
+    "offscreenDocumentHeapMB": 8.63,
+    "note": "Offscreen heap excludes the dedicated worker's own heap and WASM memory."
+  }
+}

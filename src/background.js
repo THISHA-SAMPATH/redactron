@@ -191,7 +191,8 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
   while(agentState.running&&agentState.stepCount<MAX_STEPS){
     try{
       const currentTab=await chrome.tabs.get(tab.id);if(new URL(currentTab.url).origin!==agentState.origin){log("error","ORIGIN_CHANGED");break;}
-      try{await beginSession();}catch{await inject(tab.id);await beginSession();}
+      // Phase 10: with activeTab only, Chrome can revoke page access when the tab navigates. Say so, and stop.
+      try{await beginSession();}catch{try{await inject(tab.id);await beginSession();}catch{log("error","PAGE_ACCESS_LOST");panelEvent("error","PAGE_ACCESS_LOST");break;}}
       let response;try{response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}catch{await inject(tab.id);await beginSession();response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}
       const planningSnapshot=filterCompletedTargets(response.snapshot,agentState.guidingSession.completedSteps,currentTab.url),phase=getGuidePhase(goal,planningSnapshot,agentState.guidingSession.completedSteps),sequenceContext={completedSteps:agentState.guidingSession.completedSteps,pathname:new URL(currentTab.url).pathname,phase:phase.phase,targetTopic:agentState.guidingSession.targetTopic};log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});
       if(phase.phase==="action"&&phase.terminalIntent==="open"&&phase.targetTopic){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");panelEvent("done","GOAL_SEQUENCE_COMPLETE");break;}

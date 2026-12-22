@@ -1,6 +1,41 @@
 # Changelog
 
-## Unreleased — Phase 9 user experience and product completeness
+## Unreleased — Phase 10 browser compatibility and real validation
+
+Full matrix, numbers and the list of unverified cases: `docs/compatibility/README.md`.
+
+**Declared support**
+- `minimum_chrome_version: "116"`, derived from `sidePanel.open` and `runtime.getContexts`. `tests/compatibility.test.js` keeps runtime code within it. Only 159/160 are tested.
+
+**Separate real-browser evidence** (`docs/compatibility/evidence/`):
+- **Google Chrome Stable 159:**
+  - native side-panel approval flow 16/16;
+  - real idle worker lifecycle 11/11;
+  - optional semantic model download and WASM inference 6/6.
+- **Playwright Chromium 160:** native 16/16, lifecycle 11/11, E2E 1/1.
+- **Edge 159** (separate target): native 16/16, lifecycle 11/11.
+
+**New harnesses**
+- `scripts/native/verify-native-chrome.mjs --browser=`: branded Chrome and Edge load the extension through CDP `Extensions.loadUnpacked`, because `--load-extension` is ignored since Chrome 137.
+- `scripts/native/verify-worker-lifecycle.mjs`:
+  - launches the browser over a CDP pipe and never attaches to the worker during the checks, so every termination it records is Chrome's own idle stop (about 30 s);
+  - also measures wake time, scan latency and heap use.
+- `scripts/native/verify-model-inference.mjs`.
+
+**Fixes found by real-browser runs**
+- The popup's scan wording overstated coverage. A scan reads only visible controls and headings, not body text: a page with 1,000 emails gave 1 hit. The wording now says exactly that; behaviour is unchanged.
+- The native script waited for popup text removed in Phase 9 and silently burned 6 s. That broke Edge, whose popup closes by itself after about 2.4 s.
+- **Losing page access mid-guide** (for example, `activeTab` revoked after a navigation) ended with a generic error. It now stops with `PAGE_ACCESS_LOST`, which says what happened. Unit-tested.
+
+**Documented as unverified**
+- Production `activeTab` behaviour. Automation cannot grant it: measured, `action.openPopup()` grants nothing.
+- Permission prompts.
+- Chrome 116–158.
+- Other operating systems and Chromium browsers.
+- Web Store install.
+- Manual checklist: `docs/compatibility/MANUAL_CHECKS.md` (M1–M10, not run).
+
+## Phase 9 user experience and product completeness
 
 No security control was relaxed. Approvals still happen only in the side panel; the page overlay has no authorization controls.
 

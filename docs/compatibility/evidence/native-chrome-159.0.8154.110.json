@@ -1,0 +1,94 @@
+{
+  "script": "scripts/native/verify-native-chrome.mjs",
+  "browser": "chrome",
+  "version": "159.0.8154.110",
+  "platform": "win32",
+  "headless": false,
+  "loadMethod": "CDP Extensions.loadUnpacked",
+  "testOnlyManifestChange": "host_permissions http://127.0.0.1/* added to the test copy so the fixture page can be scripted without a toolbar click",
+  "date": "2026-12-22",
+  "passed": 16,
+  "total": 16,
+  "results": [
+    {
+      "name": "1. unpacked extension loaded (service worker running)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "2. normal website open",
+      "ok": true,
+      "detail": "http://127.0.0.1:PORT/fixture.html"
+    },
+    {
+      "name": "4. native side panel opened from popup click",
+      "ok": true,
+      "detail": "SIDE_PANEL context present"
+    },
+    {
+      "name": "3. popup closed after side panel took focus (Chrome behaviour)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "5. agent actually started (approval request shown in native panel)",
+      "ok": true,
+      "detail": "status=\"Guiding · step 1 · waiting for your approval\" pending=\"APPROVE THIS EXACT ACTION? /  / Click “Continue” /  / Goes to: http://[IPV4_1]:PORT/fix\""
+    },
+    {
+      "name": "   page overlay says review in side panel, has no approve control",
+      "ok": true,
+      "detail": "Redactron guide · Step 1 Stop guide Review and approve this step in the Redactron side panel."
+    },
+    {
+      "name": "10. page script cannot approve (closed shadow root, no runtime port, approval still pending)",
+      "ok": true,
+      "detail": "{\"shadowRoot\":true,\"runtime\":\"undefined\"}"
+    },
+    {
+      "name": "6a. decline ends the step without executing",
+      "ok": true,
+      "detail": "hash=\"\" ledger=[\"declined:click\"] hud=\"Redactron guide · Step 1 Guide ended without finishing. Redactron is no longer acting on this page. The Redactron side panel says why.\""
+    },
+    {
+      "name": "6b. approve executes exactly the approved action",
+      "ok": true,
+      "detail": "hash=#confirmed ledger=[\"declined:click\",\"action:click\"]"
+    },
+    {
+      "name": "7. native side panel closed while approval pending",
+      "ok": true,
+      "detail": "closed via sidePanel.close"
+    },
+    {
+      "name": "8. reopen from popup restores the same pending approval",
+      "ok": true,
+      "detail": "reopened; same=true"
+    },
+    {
+      "name": "9a. page overlay replaced with 'stopped, no action taken' after worker loss",
+      "ok": true,
+      "detail": "ServiceWorker.stopAllWorkers; before=\"Redactron guide · Step 1 Stop guide Review and approve this step in the Redactron side panel.\" after=\"Redactron guide · Step 1 Guide stopped: the Redactron session ended. No action was taken. Start again from the Redactron popup.\""
+    },
+    {
+      "name": "9b. reopened/reconnected panel shows session interrupted, no approve control",
+      "ok": true,
+      "detail": "status=\"Idle · no guide running\" last=\"Not done: Redactron restarted, so the guide was ended. No action was taken. Start again from the Redactron popup.\""
+    },
+    {
+      "name": "9c. stale approval after restart is refused",
+      "ok": true,
+      "detail": "code=NO_PENDING_CONFIRMATION"
+    },
+    {
+      "name": "9d. orphaned session record cleared after restart",
+      "ok": true,
+      "detail": "null"
+    },
+    {
+      "name": "9e. 'stopped' notice removes itself",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

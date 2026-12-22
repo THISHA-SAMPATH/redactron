@@ -104,6 +104,9 @@ Page scripts are injected once per document: the worker probes for `__redactronC
 
 ## Runtime and hardware compatibility
 
+Browser support, the evidence per browser and the unverified cases are in `docs/compatibility/README.md` (Phase 10).
+
+
 | Mode | Requirements | Behavior when unavailable |
 |---|---|---|
 | Structured rules | MV3 Chromium extension support; JavaScript/WASM-compatible extension page | Scanning can still run with supported rules; recognition is incomplete |

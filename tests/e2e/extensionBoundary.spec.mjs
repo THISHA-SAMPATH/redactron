@@ -63,7 +63,7 @@ test("unpacked MV3 extension stays local, excludes cloaked fields, approves only
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup/popup.html?tabId=${tabId}`);
 
-  await popup.getByRole("button", { name: /scan page for sensitive data/i }).click();
+  await popup.getByRole("button", { name: /check what Redactron would read here/i }).click();
   await expect(popup.locator(".log-entry").first()).toBeVisible();
 
   const diagnostic = await serviceWorker.evaluate(async targetId => {

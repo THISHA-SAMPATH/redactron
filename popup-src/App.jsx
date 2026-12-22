@@ -173,7 +173,7 @@ export default function App() {
       const summary = Object.entries(result.hitsByType || {})
         .map(([k, v]) => `${v}× ${k}`)
         .join(", ");
-      addLocalEntry({ type: "redaction", text: `Found & redacted: ${summary}` });
+      addLocalEntry({ type: "redaction", text: `Hidden from planning (in the controls Redactron reads): ${summary}. The page itself is not changed.` });
     } else {
       addLocalEntry({ type: "success", text: userMessage("SCAN_CLEAN") });
     }

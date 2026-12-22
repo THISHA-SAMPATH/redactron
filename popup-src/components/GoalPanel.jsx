@@ -83,7 +83,7 @@ export default function GoalPanel({ goal, setGoal, running, awaitingDecision=fal
       >
         <span className="btn-inline">
           {scanning ? <Loader2 size={13} className="spin" aria-hidden="true" /> : <ScanEye size={13} aria-hidden="true" />}
-          {scanning ? "scanning page…" : "scan page for sensitive data"}
+          {scanning ? "checking page…" : "check what Redactron would read here"}
         </span>
       </motion.button>
       <div className="btn-row">
