@@ -10,6 +10,7 @@
  *    approved decision, after re-validating the target and its consequences.
  */
 (function(){
+  if(window.Redactron?.proposeAction)return; // Phase 8: never replace live grounding state on re-injection
   let hudHost=null,hudRoot=null,guideContext={},pending=null,endTimer=null;
   // Phase 4: every proposal ID this document has ever parked. An ID is parked at most once and
   // executed at most once, so a replayed PROPOSE/EXECUTE pair can never act twice.

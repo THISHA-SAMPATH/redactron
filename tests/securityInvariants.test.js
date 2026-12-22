@@ -386,8 +386,10 @@ describe("INV-11 no unsafe fallback after model failure", () => {
   it("oversized or excessive detection requests fall back to rules-only instead of erroring", async () => {
     const ctx = await boot();
     const big = Array.from({ length: 600 }, (_, i) => ({ key: `${i}:text`, text: "x".repeat(2000) }));
-    for (const texts of [Array.from({ length: 1201 }, (_, i) => ({ key: `${i}`, text: "a" })), [{ key: "0", text: "x".repeat(2001) }], big]) {
-      await expect(ctx.env.message({ type: "NER_DETECT", texts }, PAGE_SENDER)).resolves.toMatchObject({ status: "fallback_rules_only" });
+    // The specific codes matter: since Phase 8 a not-installed model also answers rules-only, so only the code
+    // shows that the bound itself refused the request (mutation M20).
+    for (const [texts, code] of [[Array.from({ length: 1201 }, (_, i) => ({ key: `${i}`, text: "a" })), "INVALID_WORKER_REQUEST"], [[{ key: "0", text: "x".repeat(2001) }], "INVALID_WORKER_REQUEST"], [big, "NER_BUSY"]]) {
+      await expect(ctx.env.message({ type: "NER_DETECT", texts }, PAGE_SENDER)).resolves.toMatchObject({ status: "fallback_rules_only", code });
     }
     await expect(ctx.env.message({ type: "START_AGENT", goal: "x".repeat(2001), tabId: 7 }, POPUP)).resolves.toMatchObject({ ok: false, code: "INVALID_GOAL" });
   });

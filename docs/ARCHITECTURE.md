@@ -10,7 +10,7 @@ flowchart TD
   DOM[Active page DOM] -->|visible controls only| X[pageStateExtractor]
   X --> R[Structured redaction + span merge]
   R -->|redacted snapshot and counts| B
-  B -->|NER_DETECT, bounded text| O[Offscreen document]
+  B -->|NER_DETECT, only if a NER model is bundled: none in the rules-only release| O[Offscreen document]
   O --> NW[NER Web Worker / ONNX Runtime Web]
   B -->|redacted goal + semantic descriptors| O
   O --> LW[CPU WASM semantic worker]
@@ -50,16 +50,45 @@ flowchart TD
   - **Liveness:** during a session the content script holds a `redactron-session` port. Its disconnect clears the parked proposal and shows a no-control "Guide stopped" notice.
   - **Limits:** capability limits are a 30-minute hard cap and 15-minute inactivity, and only explicit user decisions refresh the inactivity limit. Pending decisions wait up to 10 minutes, clipped to the capability's remaining time. See the table in `docs/THREAT_MODEL.md`.
 - `src/nerHost.html` is an extension-owned offscreen document used to host Web Workers while the page DOM remains in the isolated content script. It is not a remote page and does not grant host permissions.
-- `dist/nerWorker.bundle.js` packages the NER worker with ONNX Runtime Web 1.31 assets in `dist/`. `dist/semantic/llmWorker.bundle.js` packages Transformers.js and its matching ONNX Runtime Web 1.22 assets in `dist/semantic/`. The separate asset directories prevent version-mismatched WASM loading.
+- `dist/nerWorker.bundle.js` packages the NER worker with ONNX Runtime Web 1.31 assets in `dist/`. `dist/semantic/llmWorker.bundle.js` packages Transformers.js and its matching ONNX Runtime Web 1.22 assets in `dist/semantic/`. The separate asset directories prevent version-mismatched WASM loading. Since Phase 8, a rules-only package (`npm run package`) leaves out the NER worker, its ONNX runtime and the `src/workers/` sources: 8.4 MB zipped instead of 12.3 MB. The package script refuses to write a zip that misses any file the extension loads.
 - `manifest.json` grants `activeTab`, `scripting`, `storage`, `offscreen`, and `sidePanel`. It has no `host_permissions` or content-script match patterns. Extension CSP allows local scripts plus `wasm-unsafe-eval` for WebAssembly; remote script execution is not permitted.
 - `src/localNetworkGuard.js` constrains fetch/XHR to the extension origin outside the user-initiated model download and blocks WebSocket/EventSource/WebTransport channels. Download fetch is limited to the pinned model repository and `hf.co` redirects; inference has remote models disabled. Egress tests do not constrain or certify browser/OS/page-owned networking.
+
+## Module boundaries and message catalogue (Phase 8)
+
+| Boundary | Files | Holds | Talks to | Enforced by |
+|---|---|---|---|---|
+| Page-facing code (isolated world) | `src/content.js` (only file that calls `chrome.runtime`), `src/pageStateExtractor.js`, `src/actionGrounder.js`, `src/tokenVault.js`, `src/exposureScanner.js`, `src/redaction.js` | redacted snapshots, the parked proposal, protected literals | service worker only, with the extension's sender ID | `privacyBoundary`, `securityInvariants` INV-2/8 |
+| Extension service worker | `src/background.js` | goal tokens, capability, pending decision, ledger writes | every other component; the sole orchestrator | INV-1…7 |
+| Side panel | `sidepanel/` | nothing durable; renders `panelView` | worker via the `redactron-sidepanel` port | `sidePanelConfirmation`, INV-2 |
+| Popup | `popup-src/` → `popup/popup.bundle.js` | nothing durable | worker via runtime messages (popup-URL sender check) | INV-2 |
+| Policy engine | `src/actionPolicy.js`, `src/capabilityBroker.js`, `src/confirmationBroker.js` | pure functions and frozen data | called by the worker | `actionPolicy`, INV-4/6/12 |
+| Detection engine | `src/redaction.js` (rules; the only shipped detector) | pure functions | page scripts, worker, benchmarks (byte-for-byte) | `benchmarkHarness`, `phase7Benchmark`, INV-11 |
+| Token vault | `src/tokenVault.js` | protected literals only, no page mapping | content script | `secretLifecycle`, INV-8/9 |
+| Action grounding | `src/actionGrounder.js`, `src/agentLoop.js` (planning) | parked proposal, binding, consumed IDs | content script / worker | INV-3/5 |
+| Audit system | `src/auditLedger.js` | metadata receipts | worker; popup export/clear | INV-10 |
+| ML runtime | `src/nerHost.*` (offscreen), `src/workers/*` → `dist/` bundles, `src/nerRelease.js` | model state | worker via `NER_HOST_JOB` / `LLM_HOST_JOB` | `architecture`, `hybridRedaction`, `agentGovernance` |
+
+Messages (every handler checks its sender):
+- **Popup → worker:** `START_AGENT`, `STOP_AGENT`, `SCAN_PAGE`, `SCAN_EXPOSURE`, `SCRUB_EXPOSURE`, `GET_AGENT_STATE`, `GET_DETECTION_STATUS`, `GET_GOVERNANCE_STATUS`, `EXPORT_AUDIT_LEDGER`, `CLEAR_AUDIT_LEDGER`, `PREPARE_LOCAL_MODEL_DOWNLOAD`, `CANCEL_LOCAL_MODEL_DOWNLOAD`.
+- **Page → worker:**
+  - `NER_DETECT` (bounded; rules-only answer in this release);
+  - `STOP_GUIDING_FROM_PAGE` (session tab only);
+  - `AGENT_CANDIDATE_SELECTED` (refused from pages);
+  - the `redactron-session` liveness port (`HELLO`, `PING`).
+- **Worker → page:** `BEGIN_SESSION`, `END_SESSION`, `GET_SNAPSHOT`, `PROPOSE_ACTION`, `EXECUTE_PROPOSAL`, `CANCEL_PROPOSAL`, `PROTECT_LITERALS`, `UPDATE_GUIDE`, `WAIT_FOR_SETTLE`, `SCAN_PAGE`, `SCAN_EXPOSURE`, `SCRUB_EXPOSURE`.
+- **Side panel ↔ worker (port):** `GET_STATE`, `DECIDE`, `CHOOSE`, `STOP`, `PING`.
+- **Worker ↔ offscreen host:** `NER_HOST_JOB` / `NER_RESULT`, `LLM_HOST_JOB` / `LLM_RESULT`; progress via `LOCAL_MODEL_PROGRESS` and `LOCAL_MODEL_SETUP_RESULT`.
+- **Worker → popup:** `LOG`.
+
+Page scripts are injected once per document: the worker probes for `__redactronContentLoaded` first, and the stateful scripts refuse to load twice (`tests/architecture.test.js`).
 
 ## Runtime and hardware compatibility
 
 | Mode | Requirements | Behavior when unavailable |
 |---|---|---|
 | Structured rules | MV3 Chromium extension support; JavaScript/WASM-compatible extension page | Scanning can still run with supported rules; recognition is incomplete |
-| ONNX NER | Packaged ONNX + vocabulary, matching SHA-256 manifest, ONNX Runtime Web WASM assets | `fallback_rules_only`; no weight download |
+| ONNX NER | Not in the rules-only release (`src/nerRelease.js`). A build that bundles a model needs the ONNX file, vocabulary, a matching SHA-256 manifest and the ONNX Runtime Web WASM assets | The service worker answers `fallback_rules_only` itself; no offscreen document or worker is started, and no weights are downloaded |
 | Semantic agent | MV3 Chromium with WebAssembly support; cached MiniLM ONNX model for embeddings, or no model for TF-IDF/trigram fallback | Rules-only CPU planner; ambiguous or weak matches produce no action |
 | Playwright E2E | Playwright-bundled Chromium, temporary unpacked extension copy, local loopback server | Suite fails/does not run; it never falls back to a remote site |
 | Native UI check | Desktop session; headed Playwright Chromium; CDP to the real action popup and side panel | `npm run test:native` exits non-zero |
@@ -77,6 +106,6 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 24 security defects into a temp copy; all must be caught
+npm run test:mutation # injects 28 defects (24 security, 4 Phase 8) into a temp copy; all must be caught
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```

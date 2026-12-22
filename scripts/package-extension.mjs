@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { deflateRawSync } from "node:zlib";
+import { NER_MODEL_BUNDLED } from "../src/nerRelease.js";
 
 const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
   let crc = value;
@@ -30,7 +31,23 @@ const files = [
   "dist/semantic/ort-wasm-simd-threaded.jsep.mjs",
 ];
 files.push(...await walk("icons"), ...await walk("popup/fonts"), ...await walk("src"), ...await walk("sidepanel"));
-const entries = [...new Set(files)].sort().map(path => ({
+// Phase 8: worker sources are bundled into dist/ and never loaded from src/ at runtime. A rules-only build
+// (src/nerRelease.js) also leaves out the NER worker and its ONNX runtime, which could never run.
+const NER_RUNTIME = new Set(["dist/nerWorker.bundle.js", "dist/ort-wasm-simd-threaded.wasm", "dist/ort-wasm-simd-threaded.mjs"]);
+const packaged = files.filter(path => {
+  const name = path.split(sep).join("/");
+  return !name.startsWith("src/workers/") && (NER_MODEL_BUNDLED || !NER_RUNTIME.has(name));
+});
+// Refuse to ship a package that misses anything the extension loads at runtime.
+const names = new Set(packaged.map(path => path.split(sep).join("/")));
+const manifestJson = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
+const background = await readFile(join(root, manifestJson.background.service_worker), "utf8");
+const runtimeNeeds = [manifestJson.background.service_worker, manifestJson.action.default_popup, manifestJson.side_panel.default_path, "src/nerHost.html", "src/nerHost.js", "dist/semantic/llmWorker.bundle.js",
+  ...[...background.matchAll(/files:\s*\[([^\]]+)\]/g)].flatMap(m => [...m[1].matchAll(/["']([^"']+)["']/g)].map(f => f[1])),
+  ...(NER_MODEL_BUNDLED ? [...NER_RUNTIME] : [])];
+const missing = runtimeNeeds.filter(file => !names.has(file));
+if (missing.length) throw new Error(`package would miss runtime files: ${missing.join(", ")}`);
+const entries = [...new Set(packaged)].sort().map(path => ({
   name: path.split(sep).join("/"),
   data: readFile(join(root, path)),
 }));

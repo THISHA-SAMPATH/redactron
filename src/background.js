@@ -1,4 +1,5 @@
 import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase, hydrateGoalValue, goalLiteralsFor } from "./agentLoop.js";
+import { NER_MODEL_BUNDLED } from "./nerRelease.js";
 import { createCapability, authorizeCapability, cancelCapability, capabilityStatus, recordUserActivity, remainingCapabilityMs } from "./capabilityBroker.js";
 import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary, isBinding, DECISION_TTL_MS } from "./confirmationBroker.js";
 import { evaluateActionPolicy, explainPolicy, verifyExecutionReport } from "./actionPolicy.js";
@@ -127,7 +128,7 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
       const tabId=sender.tab.id,total=msg.texts.reduce((sum,item)=>sum+item.text.length,0);
       if(total>NER_MAX_TOTAL_CHARS||(nerInFlight.get(tabId)||0)>=NER_MAX_IN_FLIGHT_PER_TAB){sendResponse({status:"fallback_rules_only",code:"NER_BUSY",spans:{}});return false;}
       nerInFlight.set(tabId,(nerInFlight.get(tabId)||0)+1);
-      requestNer("DETECT",msg.texts).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}})).finally(()=>{const left=(nerInFlight.get(tabId)||1)-1;if(left>0)nerInFlight.set(tabId,left);else nerInFlight.delete(tabId);});
+      (NER_MODEL_BUNDLED?requestNer("DETECT",msg.texts):Promise.resolve(NER_NOT_INSTALLED)).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}})).finally(()=>{const left=(nerInFlight.get(tabId)||1)-1;if(left>0)nerInFlight.set(tabId,left);else nerInFlight.delete(tabId);});
       return true;
     }
     default:return false;
@@ -136,11 +137,16 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
 
 function isPopupSender(sender){return sender.id===chrome.runtime.id&&typeof sender.url==="string"&&sender.url.startsWith(chrome.runtime.getURL("popup/popup.html"));}
 async function activeTab(tabId){if(Number.isInteger(tabId))return chrome.tabs.get(tabId);const[t]=await chrome.tabs.query({active:true,currentWindow:true});return t;}
-async function inject(tabId){await chrome.scripting.executeScript({target:{tabId},files:["src/redaction.js","src/tokenVault.js","src/exposureScanner.js","src/pageStateExtractor.js","src/actionGrounder.js","src/content.js"]});await chrome.scripting.insertCSS({target:{tabId},files:["src/overlay.css"]});}
+// Phase 8: inject once per document. Re-running the page scripts replaced the grounder's and extractor's
+// closures mid-session (parked proposal, consumed proposal IDs, element registry, HUD) and stacked CSS.
+async function inject(tabId){const probe=(await chrome.scripting.executeScript({target:{tabId},func:()=>window.__redactronContentLoaded===true}))?.[0];if(probe?.result===true)return;await chrome.scripting.executeScript({target:{tabId},files:["src/redaction.js","src/tokenVault.js","src/exposureScanner.js","src/pageStateExtractor.js","src/actionGrounder.js","src/content.js"]});await chrome.scripting.insertCSS({target:{tabId},files:["src/overlay.css"]});}
 async function relayScan(tabId){await migration;const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};try{await inject(tab.id);const result=await chrome.tabs.sendMessage(tab.id,{type:"SCAN_PAGE"});if(!result?.snapshot)return{ok:false,code:result?.code||"PAGE_UNAVAILABLE"};await record(tab,"scan","",result.hitsByType);return{ok:true,...result};}catch{return{ok:false,code:"PAGE_UNAVAILABLE"};}}
 async function ensureHost(){const path="src/nerHost.html",url=chrome.runtime.getURL(path);const contexts=chrome.runtime.getContexts?await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]}):[];if(contexts.length)return;if(!offscreenCreation)offscreenCreation=chrome.offscreen.createDocument({url:path,reasons:["WORKERS"],justification:"Run packaged local inference workers in an extension offscreen document."}).finally(()=>offscreenCreation=null);await offscreenCreation;}
 async function workerRequest(type,operation,payload){try{await ensureHost();}catch{return{ready:false,code:type==="LLM_HOST_JOB"?"LOCAL_SEMANTIC_MODEL_ERROR":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}};}const id=`worker-${Date.now()}-${++sequence}`;return new Promise(resolve=>{const timer=setTimeout(()=>{pending.delete(id);resolve({ready:false,code:type==="LLM_HOST_JOB"?"LOCAL_SEMANTIC_MODEL_ERROR":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}});},operation==="DOWNLOAD"?900000:30000);pending.set(id,{resolve,timer});const message={type,target:"ner-host",id,operation,payload};chrome.runtime.sendMessage(message).catch(()=>{clearTimeout(timer);pending.delete(id);resolve({ready:false,code:type==="LLM_HOST_JOB"?"LOCAL_SEMANTIC_MODEL_ERROR":"MODEL_NOT_INSTALLED",status:"fallback_rules_only",spans:{}});});});}
 const requestNer=(operation,payload)=>workerRequest("NER_HOST_JOB",operation,payload);
+// Phase 8: rules-only builds bundle no NER model (src/nerRelease.js). Without this, every page snapshot created
+// the offscreen document and spawned the NER worker only to learn that no model exists.
+const NER_NOT_INSTALLED=Object.freeze({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}});
 const requestLlm=(operation,payload)=>workerRequest("LLM_HOST_JOB",operation,payload);
 async function runModelDownloadWorkflow(sendResponse){
   let responseSent=false;

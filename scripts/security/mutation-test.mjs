@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js"];
+const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -76,6 +76,15 @@ const MUTATIONS = [
   { id: "M24", inv: "INV-4", what: "capability grants arbitrary action types", file: "src/capabilityBroker.js",
     find: `  allowedActions = (Array.isArray(allowedActions) ? allowedActions : []).filter(action => GRANTABLE_ACTIONS.includes(action));`,
     replace: `  allowedActions = Array.isArray(allowedActions) ? allowedActions : [];` },
+  // Phase 8 architecture fixes (tests/architecture.test.js).
+  { id: "M25", inv: "P8", what: "page scripts re-executed on every scan", file: "src/background.js",
+    find: `if(probe?.result===true)return;`, replace: "" },
+  { id: "M26", inv: "P8", what: "grounder state replaced on re-injection", file: "src/actionGrounder.js",
+    find: `if(window.Redactron?.proposeAction)return;`, replace: "" },
+  { id: "M27", inv: "P8", what: "NER worker crash answers semantic jobs", file: "src/nerHost.js",
+    find: `for (const id of pendingNer) postResult(`, replace: `for (const id of [...pendingNer, ...pendingLlm]) postResult(` },
+  { id: "M28", inv: "P8", what: "offscreen NER host started although no model is bundled", file: "src/background.js",
+    find: `(NER_MODEL_BUNDLED?requestNer(`, replace: `(true?requestNer(` },
 ];
 
 const filters = process.argv.slice(2);

@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased — Phase 8 architecture and code quality
+
+Measured changes only; no stylistic rewrite.
+
+**Bugs fixed**
+- **Re-injection reset page state.** Every scan or agent start re-executed all page scripts. That replaced the grounder's and extractor's state mid-session (parked proposal, consumed proposal IDs, element registry and rid numbering), left a duplicate HUD and re-inserted the overlay CSS each time.
+  - The worker now probes once per document, and the stateful scripts refuse to load twice.
+- **Offscreen model host shared one pending set** between the NER and semantic workers. A crash of one answered, and dropped, the other's jobs.
+
+**Resources**
+- **No offscreen document or NER worker** is started per page snapshot when no NER model is bundled (`src/nerRelease.js`, pinned to `models/model-manifest.json` by a test). There is no `fetch` in the service worker, so the Phase 4 egress test still holds.
+- **Package:** the rules-only zip leaves out the NER worker, its ONNX runtime and the worker sources:
+  - 12.3 MB → 8.4 MB zipped, 50.3 MB → 35.3 MB unpacked, 45 → 38 files;
+  - packaging fails if a runtime file would be missing.
+- **Build:** copies the ONNX runtime once instead of twice, and no longer copies the unused NER JSEP runtime (29.5 MB).
+
+**Code and dependencies**
+- `esbuild` moved to devDependencies; the lockfile changed `dev` flags only.
+- Removed dead code: `isCapabilityActive`, and the never-sent `CLEAR_HIGHLIGHT` handler.
+
+**Tests**
+- `tests/architecture.test.js` (7 tests).
+- 4 new mutations (M25–M28); the mutation suite now has 28 mutations.
+- INV-11 now asserts the exact refusal codes, so M20 stays meaningful.
+- The audit-ledger retention test (507 sequential hashed appends) has a realistic timeout. It ran 0.7 s alone and over 5 s under full-suite load.
+
+**Docs**
+- `docs/ARCHITECTURE.md` now lists module boundaries and a message catalogue.
+
 ## Unreleased — Phase 7 detection quality and benchmarking (measurement only)
 
 - **Historical record locked.** `benchmarks/BASELINE_LOCK.json` and `npm run bench:lock` cover 33 historical benchmark files:

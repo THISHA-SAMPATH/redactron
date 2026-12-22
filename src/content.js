@@ -86,12 +86,6 @@
       }
       case "UPDATE_GUIDE": if(activeSession&&msg.sessionId===activeSession){window.Redactron.updateGuide(guideContext(msg),typeof msg.status==="string"?msg.status:"Finding the next safe step…");sendResponse({ok:true});return false;}sendResponse({ok:false});return false;
 
-      case "CLEAR_HIGHLIGHT": {
-        window.Redactron.clearHighlight();
-        sendResponse({ ok: true });
-        return false;
-      }
-
       case "BEGIN_SESSION": {
         if (typeof msg.sessionId !== "string" || !msg.sessionId) { sendResponse({ok:false}); return false; }
         let fresh = false;

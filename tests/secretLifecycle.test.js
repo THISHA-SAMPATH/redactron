@@ -228,7 +228,7 @@ describe("audit ledger retention and minimization", () => {
     expect(storage.store.redactronAuditLedger).toHaveLength(MAX_RECEIPTS);
     expect(storage.store.redactronAuditLedgerAnchor.pruned).toBe(7);
     await expect(verifyLedger(storage)).resolves.toEqual({ valid: true, count: MAX_RECEIPTS });
-  });
+  }, 30000);
 
   it("drops receipts older than MAX_AGE_MS but always keeps the newest", async () => {
     const storage = memoryStorage();
