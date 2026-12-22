@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Phase 12 research and differentiation
+
+- **New `docs/research/RELATED_WORK.md`.** Prior work grouped by area, with citations checked on primary pages (arXiv abstract pages; FIDES and Casper full text; proceedings pages for the classic papers). It covers:
+  - prompt injection and web-agent attacks;
+  - provenance, information-flow and capability defences;
+  - agent privacy and contextual integrity;
+  - in-browser PII sanitisation;
+  - extension security;
+  - data lifetime.
+- **Five candidate contributions assessed.** Each gets: related work, difference, evidence, and what remains hypothetical.
+  - **Outcome: no research novelty claimed.**
+  - Rules → NER → local LLM cascades inside a Chrome extension already exist (Casper, 2024). Risk-adaptive detection is refuted for now by Phase 3 step 2B.
+  - Utility-preserving sanitisation is unmeasured.
+  - Deterministic enforcement separate from probabilistic components is the established principle of CaMeL, FIDES and Progent.
+- **Correction recorded.** `PRISM.md` overstates FIDES as stopping all attacks: the paper's Table 1 shows 1 successful injection, and 0 only after excluding two tasks. `PRISM.md` itself was not edited.
+- Linked from the README, the research index and the documentation test.
+
 ## Unreleased — Phase 11 documentation
 
 **README rewritten**

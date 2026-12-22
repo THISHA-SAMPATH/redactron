@@ -150,6 +150,10 @@ Research summaries live in [docs/research/README.md](docs/research/README.md).
   - They failed on false alarms, address F1, INT8 parity and unresolved licences of the pretraining data.
   - The test split was never run.
 - **Phase 7:** measurement only, with the historical results hash-locked.
+- **Related work** ([docs/research/RELATED_WORK.md](docs/research/RELATED_WORK.md)):
+  - Redactron combines established ideas: local in-extension sanitisation (Casper, Rescriber) and deterministic action governance with per-action approval (CaMeL, FIDES, Progent).
+  - It claims no research novelty.
+  - Its untested hypotheses are listed together with the evidence each would need.
 
 ## Security limitations
 
