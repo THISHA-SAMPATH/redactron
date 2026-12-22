@@ -47,8 +47,9 @@
   function guideContext(msg){return{sessionId:activeSession,stepNumber:Number.isSafeInteger(msg.context?.stepNumber)?msg.context.stepNumber:undefined};}
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    // Only the extension (service worker) can address content scripts; page scripts cannot.
-    if (!msg || typeof msg.type !== "string" || (sender && sender.id && sender.id !== chrome.runtime.id)) return false;
+    // Only this extension (service worker) can address content scripts; page scripts cannot.
+    // Phase 6: fail closed when the sender's extension ID is missing, not only when it differs.
+    if (!msg || typeof msg.type !== "string" || sender?.id !== chrome.runtime.id) return false;
     switch (msg.type) {
       case "SCAN_PAGE":
       case "GET_SNAPSHOT": {

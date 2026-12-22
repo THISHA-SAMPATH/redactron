@@ -126,10 +126,11 @@ describe("service worker secret lifecycle", () => {
   async function boot(options) { const env = makeChrome(options); vi.stubGlobal("chrome", env.chrome); vi.resetModules(); await import("../src/background.js"); return env; }
   async function approveFirst(env, goal) {
     const panel = env.connectPanel();
-    await env.message({ type: "START_AGENT", goal, tabId: 7 }, POPUP);
+    const { sessionId } = await env.message({ type: "START_AGENT", goal, tabId: 7 }, POPUP);
     const state = await waitFor(() => [...panel.posted].reverse().find(s => s.pending?.kind === "confirm"), "confirm");
     panel.send({ type: "DECIDE", sessionId: state.pending.sessionId, proposalId: state.pending.proposalId, approve: true, acknowledged: true });
-    await waitFor(() => env.tabMessages.some(m => m.type === "END_SESSION"), "session end");
+    // Match this session's end only: a previous test's worker loop may still be finishing.
+    await waitFor(() => env.tabMessages.some(m => m.type === "END_SESSION" && m.sessionId === sessionId), "session end");
     return panel;
   }
 
@@ -153,8 +154,8 @@ describe("service worker secret lifecycle", () => {
   it("refuses a goal that references a page placeholder instead of copying a page value", async () => {
     const env = await boot();
     const panel = env.connectPanel();
-    await env.message({ type: "START_AGENT", goal: "type [EMAIL_1]", tabId: 7 }, POPUP);
-    await waitFor(() => env.tabMessages.some(m => m.type === "END_SESSION"), "session end");
+    const { sessionId } = await env.message({ type: "START_AGENT", goal: "type [EMAIL_1]", tabId: 7 }, POPUP);
+    await waitFor(() => env.tabMessages.some(m => m.type === "END_SESSION" && m.sessionId === sessionId), "session end");
     expect(panel.posted.some(s => s.pending)).toBe(false);
     expect(env.tabMessages.some(m => m.type === "EXECUTE_PROPOSAL")).toBe(false);
     expect((env.localStore.redactronAuditLedger || []).find(r => r.eventType === "policy_block")?.policyRules).toContain("PAGE_VALUE_REFERENCE");
@@ -181,8 +182,9 @@ describe("service worker secret lifecycle", () => {
 
   it("logs page-supplied reasons only as closed-form codes", async () => {
     const env = await boot({ proposeReason: `stale <img src=x onerror=alert(1)> ${EMAIL}` });
-    await env.message({ type: "START_AGENT", goal: "type hello", tabId: 7 }, POPUP);
+    const { sessionId } = await env.message({ type: "START_AGENT", goal: "type hello", tabId: 7 }, POPUP);
     await waitFor(() => codes(env).includes("TARGET_REJECTED"), "rejection");
+    await waitFor(() => env.tabMessages.some(m => m.type === "END_SESSION" && m.sessionId === sessionId), "session end");
     const entry = env.runtimeMessages.find(m => m.entry?.code === "TARGET_REJECTED").entry;
     expect(entry.reason).toBe("TARGET_REJECTED");
     expect(JSON.stringify(env.runtimeMessages)).not.toContain("onerror");

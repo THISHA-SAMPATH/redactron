@@ -206,10 +206,10 @@ describe("local privacy boundary",()=>{
     window.Redactron.executeProposal=async(_id,options)=>{expect(options).not.toHaveProperty("hydratePage");return outcome;};
     const chromeMock={runtime:{id:"unit-extension",onMessage:{addListener:fn=>{listener=fn;}},sendMessage:async()=>({}),connect:()=>({onDisconnect:{addListener(){}},postMessage(){},disconnect(){}})}};
     await loadContentScript("src/content.js",window,{}, {chrome:chromeMock,addEventListener(){},MutationObserver:function(){}});
-    listener({type:"BEGIN_SESSION",sessionId:"s1"},{},()=>{});
-    listener({type:"PROPOSE_ACTION",sessionId:"s1",proposalId:PID,action:{action:"fill",rid:"r1"}},{},()=>{});
+    listener({type:"BEGIN_SESSION",sessionId:"s1"},{id:"unit-extension"},()=>{});
+    listener({type:"PROPOSE_ACTION",sessionId:"s1",proposalId:PID,action:{action:"fill",rid:"r1"}},{id:"unit-extension"},()=>{});
     await new Promise(resolve=>setTimeout(resolve,0));
-    listener({type:"EXECUTE_PROPOSAL",sessionId:"s1",proposalId:PID,fillValue:"alice@example.test",protectLiterals:[{value:"alice@example.test",type:"EMAIL"}]},{},value=>{response=value;});
+    listener({type:"EXECUTE_PROPOSAL",sessionId:"s1",proposalId:PID,fillValue:"alice@example.test",protectLiterals:[{value:"alice@example.test",type:"EMAIL"}]},{id:"unit-extension"},value=>{response=value;});
     await new Promise(resolve=>setTimeout(resolve,0));expect(response).toMatchObject(outcome);
     expect(activeVault.size).toBe(outcome.executed?1:0);
   });

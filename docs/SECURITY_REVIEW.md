@@ -1,0 +1,119 @@
+# Security review and adversarial testing (Phase 6, 2026-12-22)
+
+This review covers the extension as it stands after Phase 5:
+- the side-panel approval architecture;
+- the deterministic policy (`docs/POLICY.md`);
+- one-way page placeholders and protected literals (`docs/DATA_LIFECYCLE.md`);
+- the bounded audit ledger;
+- rules-only detection, since no NER model is installed (Phase 3 Step 2B was NO-GO).
+
+This is an engineering review with tests. **It is not a penetration test or a formal proof, and browser isolation is not perfect.** The limits Chrome imposes are listed at the end.
+
+## Method
+
+1. **Threats.** Every threat class named in the master directive is mapped below to its controls, the tests that exercise it, and the residual risk.
+2. **Invariants.** Twelve security invariants are permanent tests in `tests/securityInvariants.test.js`. That suite runs the **real** service worker against the **real** content script, grounder, vault and redaction in a simulated page; only the DOM nodes, the `chrome.*` transport and the offscreen model host are simulated.
+3. **Mutation testing.** `npm run test:mutation` (`scripts/security/mutation-test.mjs`) works on a throwaway copy, so the working tree is never touched. For each of 24 mutations it:
+   - injects one realistic defect;
+   - runs the seven security suites;
+   - requires at least one failure.
+
+   A mutation whose anchor text no longer exists is reported as STALE and fails the run, so the list cannot silently stop testing anything.
+
+## Mutation results
+
+The unmutated baseline passes (200/200 in the seven suites).
+
+**24/24 mutations are killed.** The first run killed 22. The two survivors were investigated rather than dropped:
+
+- **M09 was an equivalent mutant.** The page URL is checked both before and after the execution-time re-extraction, so removing only the first check is unobservable. The mutation now removes the final check, and the test "navigates during re-extraction" kills it. The first check stays as defence in depth.
+- **M19 exposed a weak test.** A hostile model span really could shrink a rule redaction. Residual verification caught it, but only by degrading the whole text to `[REDACTED_UNVERIFIED]`. The test now also requires that model spans never degrade a correct rule redaction, and it kills the mutant.
+
+| ID | Invariant | Injected defect |
+|---|---|---|
+| M01 | INV-1 | approval accepted without the required acknowledgement |
+| M02 | INV-2 | side-panel sender check always passes |
+| M03 | INV-2 | content script accepts messages without this extension's ID |
+| M04 | INV-3 | parked proposal not consumed on execution |
+| M05 | INV-3 | decision not single-use |
+| M06 | INV-4 | policy ignores cross-origin consequences |
+| M07 | INV-4 | no tab-origin re-check before execution |
+| M24 | INV-4 | capability grants arbitrary action types |
+| M08 | INV-5 | target identity not re-checked at execution |
+| M09 | INV-5 | page URL not re-checked after the re-extraction |
+| M10 | INV-5 | approval binding not checked |
+| M11 | INV-6 | an approval can revive an inactive capability |
+| M12 | INV-7 | goal originals hydrated into the proposal sent to the page |
+| M13 | INV-8 | literals registered although the fill did not execute |
+| M14 | INV-8 | `PROTECT_LITERALS` accepted for any session |
+| M15 | INV-9 | protected literals ignored by redaction |
+| M16 | INV-9 | page placeholders resolvable again (confused deputy) |
+| M17 | INV-10 | receipts keep full URLs instead of bare origins |
+| M18 | INV-10 | ledger provenance not covered by the hash |
+| M19 | INV-11 | model spans can shrink a rule redaction |
+| M20 | INV-11 | oversized detection requests forwarded instead of falling back |
+| M21 | INV-12 | planner may fill password fields |
+| M22 | INV-12 | the page's own block verdict ignored by policy |
+| M23 | INV-12 | the page's acknowledgement request can lower requirements |
+
+## Security invariants
+
+All are tested end to end in `tests/securityInvariants.test.js` (26 tests).
+
+| ID | Invariant | How it is tested |
+|---|---|---|
+| INV-1 | No unapproved sensitive fill | The secret is written only after a side-panel approval with acknowledgement, exactly once; a decline writes nothing |
+| INV-2 | No page-originated authorization | `DECIDE` arriving as a runtime message from the tab, a forged panel port, a candidate choice or a start from the tab: all ignored. The content script obeys only senders with this extension's ID. Every popup-only control rejects page senders |
+| INV-3 | No replayed approval | A repeated decision, a re-sent `EXECUTE_PROPOSAL` and a re-parked proposal ID each act at most once |
+| INV-4 | No cross-origin unauthorized execution | A link to another site is blocked before approval (real grounder plus policy). A tab moved to another origin after approval does not execute |
+| INV-5 | No stale-target execution | After approval the control is replaced, detached, turned into a password field, given an inline handler, or the page navigates: every case is refused, with no literal registered |
+| INV-6 | No approval resurrection | An approval after Stop, after idle expiry, or after a worker restart does nothing |
+| INV-7 | No protected goal leakage before approval | Goal originals appear in no tab message, page vault, panel state or log before approval. Afterwards the only carrier is the approved `EXECUTE_PROPOSAL`, sent to the session tab |
+| INV-8 | No unauthorized protected-literal registration | A page sender, another extension, another session, or a failed or refused execution cannot add literals |
+| INV-9 | No vault exposure to the planner | After a fill, planner jobs and snapshots carry only placeholders. Literals keep a value redacted that the page rules miss |
+| INV-10 | No sensitive originals in audit output | The ledger and its export hold whitelisted metadata keys only, and the chain verifies |
+| INV-11 | No unsafe fallback after model failure | An unreachable model host leaves deterministic planning, policy and approval in force. Hostile NER spans only add redaction. Oversized or excess detection falls back to rules-only |
+| INV-12 | No model bypass of deterministic enforcement | Model scores for non-candidates, password fields, NaN or `__proto__` cannot pick the target. Prompt-injection text changes neither the action, its value nor the policy |
+
+## Threat matrix
+
+| Threat | Controls | Tests | Residual risk |
+|---|---|---|---|
+| **Malicious website / compromised page scripts** | Isolated-world content script; closed-shadow-root HUD with no approve control; no `externally_connectable` and no web-accessible resources, so the page cannot message the extension; approval only in the side panel | INV-2, `sidePanelConfirmation`, E2E (page script clicks every reachable button), native (page cannot approve) | The page fully controls what it renders: labels can be truthful but misleading |
+| **Malicious browser content (DOM cloaking, decoys)** | Visibility, viewport and ancestor checks; secret inputs excluded; at execution, re-extraction plus identity, consequence-key and URL checks | INV-5, `privacyBoundary`, E2E (cloaked fields) | Canvas, closed shadow roots of the site and cross-origin frames are not seen. Tiny or ARIA-only decoys can win the ranking (approval still required) |
+| **Prompt injection** | No generative model in the loop: ranking only, over redacted descriptors. Model output is strictly parsed. Policy and capability are deterministic | INV-12, `privacyBoundary`, `agentGovernance` | A visible injection can still bias the ranking towards a plausible control. The user approves each step |
+| **Manipulated extension messages** | Sender checks: panel port URL, popup URL, session tab and top frame; content script requires this extension's ID. Closed vocabularies in summaries and receipts. Page reasons logged only as codes | INV-2, `secretLifecycle`, `sessionLifecycle` | A compromised renderer for the session tab can lie in proposals and execution reports. Policy and verification limit this but cannot isolate it |
+| **Replay attacks** | Single-use decisions; 128-bit binding; a proposal is consumed by any attempt; a proposal ID can be parked once | INV-3, `actionPolicy` | — |
+| **Stale approvals** | Decision TTL clipped to the capability; page-side expiry; URL and path binding; capability re-checked before execution | INV-5, INV-6, `sessionLifecycle` | The page can act in the instant after the final check |
+| **Confused deputy** | Page placeholders one-way (`PAGE_VALUE_REFERENCE`); fills come only from the user's goal; unresolved placeholders refused; literals hydrate nothing | INV-9, `secretLifecycle` | — |
+| **Cross-origin access** | Capability bound to an exact origin; policy blocks cross-origin and unverifiable navigation; tab origin re-checked; the session ends on an origin change | INV-4, `actionPolicy` | `addEventListener` handlers can navigate or post cross-origin after an approved same-origin click |
+| **Browser / worker lifecycle failures** | No approval state persisted; the liveness port makes the page fail closed; orphaned sessions are ended on boot; literals are wiped | INV-6, `sessionLifecycle`, native (`stopAllWorkers`) | Chrome may terminate the worker during a long review. The session then ends and must be restarted; it is never resumed |
+| **Malicious form values** | Page values in snapshots are redacted, and their originals are not retained. Fills never contain page values | INV-9, `secretLifecycle` | Values the rules do not recognise (names, addresses) reach the planner as page text |
+| **Model misclassification** | Rules always run; model spans can only add redaction (union) and are filtered by type and bounds; residual verification falls back to `[REDACTED_UNVERIFIED]` | INV-11 | Rules-only detection misses names, addresses and keyword-less secrets (Phase 2 benchmark) |
+| **Model-loading tampering** | NER artifact verified by SHA-256 before session creation; rules-only on mismatch | `hybridRedaction`, Step 2B harness | **The semantic (MiniLM) model shards are not hashed one by one.** Only the revision is pinned and paths are confined. This remains a release-hardening gap |
+| **Resource exhaustion** | `NER_DETECT`: ≤ 1,200 texts, ≤ 2,000 chars each, ≤ 1,000,000 chars in total, ≤ 2 in flight per tab, with rules-only fallback. Snapshot ≤ 250 elements. Goal ≤ 2,000 chars. 12 steps per session; one pending decision; ledger capped | INV-11 | A page can still make extraction slow (very large DOM). There is no CPU budget per scan |
+| **Privacy leakage through diagnostics** | No `console` logging in shipped code, apart from a filter in the semantic worker. Logs are redacted and bounded. `storage.session` holds recovery fields only; the ledger is metadata only | INV-7, INV-10, `secretLifecycle` | Chrome's own crash reports and DevTools are outside the extension's control |
+| **Incorrect token restoration** | Goal tokens issued once per session, hydrated only in the service worker for an approved fill; page tokens never restored | INV-1, INV-9, `secretLifecycle` | — |
+
+## Hardening made in this phase
+
+1. **Content-script sender check fails closed.** Messages without this extension's ID are now ignored; before, a missing `sender.id` was accepted. Mutation M03 is killed by INV-2.
+2. **`NER_DETECT` resource bounds.** A total-size cap and a per-tab concurrency cap were added, plus a key-length cap. Excess requests get rules-only detection: rules always run in the page, so this cannot skip redaction. Mutation M20 is killed.
+3. **Test-harness race fixed.** A stale service-worker loop from a previous test could end the next test's session early: it looks up `chrome` at call time. Harnesses now match `END_SESSION` by session ID. The race only affected tests, not shipped code.
+
+## Limits imposed by Chrome's extension architecture
+
+- **Renderer trust.** The content script runs in an isolated world but in the same renderer process as the page. A renderer compromise, such as a V8 exploit, defeats the isolated world. Policy and execution verification reduce the impact; they do not isolate it.
+- **Synthetic input.** The extension acts through DOM methods (`click()`, the value setter). Sites can tell these events apart (`isTrusted=false`), and some actions may behave differently.
+- **Event listeners cannot be listed.** Content scripts cannot enumerate `addEventListener` handlers. What a click "really" does is not fully knowable before it happens.
+- **Service-worker lifetime.** Chrome terminates MV3 service workers after inactivity or on update. All approval state is in memory by design, so termination ends the session. It is never resumed.
+- **Frames.** Injection is top-frame only, and cross-origin iframes are not seen.
+- **Local storage is not a secure enclave.** `chrome.storage.local` is readable by anyone with profile access. Nothing sensitive is stored there, but the ledger's origins reveal sites visited.
+- **Extension-to-extension.** A malicious extension with broad host permissions can read and alter the same pages. That is out of scope.
+
+## Open items carried forward
+
+- Per-shard integrity hashes for the optional semantic model.
+- Ranking can still be biased by decoy controls. Approval is required, but the user needs a clear label.
+- There is no CPU or time budget for snapshot extraction on very large pages.
+- The ledger chain is unkeyed. Signing would need a key that local attackers cannot read; Chrome provides no such key.

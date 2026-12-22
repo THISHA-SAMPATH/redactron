@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Phase 6 security review and adversarial testing
+
+- `docs/SECURITY_REVIEW.md` holds:
+  - a structured threat matrix covering every directive threat class (controls, tests, residual risk);
+  - Chrome's architectural limits;
+  - open items.
+- Permanent security invariants (`tests/securityInvariants.test.js`, 26 tests, INV-1…INV-12): the real service worker against the real content script, grounder, vault and redaction.
+- Mutation testing (`npm run test:mutation`, `scripts/security/mutation-test.mjs`):
+  - 24 injected defects in a throwaway copy, and all 24 are killed;
+  - stale anchors fail the run.
+  - Of the first run's two survivors, one was an equivalent mutant (retargeted) and one exposed a weak span test (strengthened).
+- Hardening:
+  - the content script rejects messages without this extension's sender ID;
+  - `NER_DETECT` has total-size (1,000,000 chars), per-tab concurrency (2) and key-length caps, with rules-only fallback.
+- Fixed a cross-test race in the lifecycle test harnesses: a stale worker loop could end another test's session.
+- Results: 274 unit tests, E2E 1/1, native 16/16, mutation 24/24.
+
 ## Unreleased — Phase 5 token vault and secret lifecycle
 
 - Page placeholders are now one-way:

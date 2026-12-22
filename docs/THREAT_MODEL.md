@@ -52,6 +52,15 @@ Not verified natively:
 - an approval left open for more than a few seconds
 - the timeout paths, which are covered by unit tests with a mocked clock
 
+## Phase 6: security review and adversarial testing (2026-12-22)
+
+See `docs/SECURITY_REVIEW.md` for the full threat matrix, Chrome's architectural limits and the open items.
+- Twelve permanent invariants live in `tests/securityInvariants.test.js` (26 tests). They exercise the real service worker against the real content script, grounder, vault and redaction.
+- Mutation testing: `npm run test:mutation` kills 24/24 injected defects. Of the first-run survivors, one was an equivalent mutant (retargeted) and one exposed a weak test (strengthened).
+- Hardening:
+  - the content script requires this extension's sender ID;
+  - `NER_DETECT` has total-size and per-tab concurrency caps, with rules-only fallback.
+
 ## Phase 5: token vault and secret lifecycle (2026-12-22)
 
 The full inventory of where originals live is in `docs/DATA_LIFECYCLE.md`. Tests are in `tests/secretLifecycle.test.js` (19). Three of the new controls were removed one at a time and 4 tests failed.
@@ -144,6 +153,7 @@ Between steps 2 and 4, `src/actionPolicy.js` decides block, acknowledge or appro
 
 ## Security test inventory
 
+- Invariants: `tests/securityInvariants.test.js` (INV-1…INV-12). Mutation testing: `npm run test:mutation`.
 - Policy: `tests/actionPolicy.test.js` covers every rule, capability escalation, forged, replayed and stale bindings, navigation changes, DOM mutation and substitution, lying pages, and ledger provenance.
 - Fast tests: `tests/privacyBoundary.test.js`, `tests/hybridRedaction.test.js`, `tests/agentGovernance.test.js`, `tests/sidePanelConfirmation.test.js` via `npm test`.
 - Lifecycle: `tests/sessionLifecycle.test.js` (popup start order, duplicate start, worker restart, overlay cleanup, expiry, revocation, panel reopen).

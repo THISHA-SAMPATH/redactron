@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+// Phase 6 mutation testing for the security invariants (docs/SECURITY_REVIEW.md).
+//
+// Each mutation injects one realistic defect (a removed or weakened control) into a THROWAWAY
+// copy of the extension and runs the security test suites there. A mutation must be "killed":
+// at least one test has to fail. The repository working tree is never modified.
+//
+//   node scripts/security/mutation-test.mjs            # all mutations
+//   node scripts/security/mutation-test.mjs INV-4 M07  # only matching IDs/invariants
+//
+// Exit code 0 only if the unmutated baseline passes and every selected mutation is killed.
+// A mutation whose anchor text no longer exists is reported as STALE (exit 1): update its
+// `find` text when the code moves, so the list never silently stops testing anything.
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
+const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js"];
+
+const MUTATIONS = [
+  { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
+    find: `  if (message.approve && pending.requiresAcknowledgement && message.acknowledged !== true) return { ok: false, code: "ACKNOWLEDGEMENT_REQUIRED" };\n`, replace: "" },
+  { id: "M02", inv: "INV-2", what: "side-panel sender check always passes", file: "src/background.js",
+    find: `function isSidePanelSender(sender){return !!sender&&`, replace: `function isSidePanelSender(sender){return true||!!sender&&` },
+  { id: "M03", inv: "INV-2", what: "content script accepts messages without this extension's ID", file: "src/content.js",
+    find: `|| sender?.id !== chrome.runtime.id) return false;`, replace: `) return false;` },
+  { id: "M04", inv: "INV-3", what: "parked proposal not consumed on execution", file: "src/actionGrounder.js",
+    find: `const parked=pending;pending=null;removePanels();`, replace: `const parked=pending;removePanels();` },
+  { id: "M05", inv: "INV-3", what: "decision not single-use", file: "src/confirmationBroker.js",
+    find: `  pending.settled = true;\n  return { ok: true, approved: message.approve };`, replace: `  return { ok: true, approved: message.approve };` },
+  { id: "M06", inv: "INV-4", what: "policy ignores cross-origin consequences", file: "src/actionPolicy.js",
+    find: `  if (flags.crossOrigin || (targetOrigin && targetOrigin !== session) || !session) fired.add("CROSS_ORIGIN");\n`, replace: "" },
+  { id: "M07", inv: "INV-4", what: "no tab-origin re-check before execution", file: "src/background.js",
+    find: `if(execOrigin!==agentState.origin){`, replace: `if(false){` },
+  { id: "M08", inv: "INV-5", what: "target identity not re-checked at execution", file: "src/actionGrounder.js",
+    find: `||targetIdentity(currentRecord)!==targetIdentity(record))`, replace: `)` },
+  // The URL is checked before AND after the execution-time re-extraction. Removing only the first check
+  // is an equivalent mutant (the second still refuses), so the mutation targets the final check.
+  { id: "M09", inv: "INV-5", what: "page URL not re-checked after the execution-time re-extraction", file: "src/actionGrounder.js",
+    find: `    if(pageKey()!==parked.pageUrl||Date.now()>=parked.expiresAt)return{ok:false,executed:false,reason:"page_changed"};\n`, replace: "" },
+  { id: "M10", inv: "INV-5", what: "approval binding not checked", file: "src/actionGrounder.js",
+    find: `    if(typeof binding!=="string"||binding!==parked.binding)return{ok:false,executed:false,reason:"binding_mismatch"};\n`, replace: "" },
+  { id: "M11", inv: "INV-6", what: "an approval can revive an inactive capability", file: "src/capabilityBroker.js",
+    find: `export function recordUserActivity(capability, { sessionId, origin, now = Date.now() }) {\n  if (capabilityStatus(capability, { sessionId, origin, now }) !== "active") return false;`,
+    replace: `export function recordUserActivity(capability, { sessionId, origin, now = Date.now() }) {\n  if (!capability) return false;` },
+  { id: "M12", inv: "INV-7", what: "goal originals hydrated into the proposal sent to the page", file: "src/background.js",
+    find: `const pageAction={action:action.action,rid:action.rid,...(action.action==="fill"?{value:String(action.value??"")}:{})`,
+    replace: `const pageAction={action:action.action,rid:action.rid,...(action.action==="fill"?{value:hydrateGoalValue(String(action.value??""),goalTokens)}:{})` },
+  { id: "M13", inv: "INV-8", what: "literals registered even when the fill did not execute", file: "src/content.js",
+    find: `if(result?.ok&&result.executed===true&&activeSession===msg.sessionId)vault.protectLiterals(literals);`, replace: `vault.protectLiterals(literals);` },
+  { id: "M14", inv: "INV-8", what: "PROTECT_LITERALS accepted for any session", file: "src/content.js",
+    find: `if (!activeSession || msg.sessionId !== activeSession || !Array.isArray(msg.literals))`, replace: `if (!Array.isArray(msg.literals))` },
+  { id: "M15", inv: "INV-9", what: "protected literals ignored by redaction", file: "src/redaction.js",
+    find: `const spans=literalSpans(text,options.literals),`, replace: `const spans=[],` },
+  { id: "M16", inv: "INV-9", what: "page placeholders resolvable again (confused deputy)", file: "src/actionPolicy.js",
+    find: `fired.add("PAGE_VALUE_REFERENCE");`, replace: `void 0;` },
+  { id: "M17", inv: "INV-10", what: "audit receipts keep full URLs instead of bare origins", file: "src/auditLedger.js",
+    find: `origin: minimalOrigin(data.origin),`, replace: `origin: String(data.origin || ""),` },
+  { id: "M18", inv: "INV-10", what: "ledger provenance not covered by the hash", file: "src/auditLedger.js",
+    find: `  if (value.decision !== undefined) base.decision = value.decision;\n`, replace: "" },
+  { id: "M19", inv: "INV-11", what: "model spans can shrink a rule redaction", file: "src/redaction.js",
+    find: `if(group&&span.start<group.end){group.end=Math.max(group.end,span.end);group.members.push(span);}`,
+    replace: `if(group&&span.start<group.end){if(span.source==="ner"){group.end=span.end;group.start=span.start;}group.members.push(span);}` },
+  { id: "M20", inv: "INV-11", what: "oversized detection requests forwarded instead of falling back", file: "src/background.js",
+    find: `if(total>NER_MAX_TOTAL_CHARS||`, replace: `if(` },
+  { id: "M21", inv: "INV-12", what: "planner may fill password fields", file: "src/agentLoop.js",
+    find: `tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type))&&!element.disabled`,
+    replace: `tag==="input"&&!/^(hidden|button|submit|reset|checkbox|radio|file)$/.test(type))&&!element.disabled` },
+  { id: "M22", inv: "INV-12", what: "page's own block verdict ignored by policy", file: "src/actionPolicy.js",
+    find: `  if (summary?.blockedReason) fired.add("PAGE_POLICY_BLOCK");\n`, replace: "" },
+  { id: "M23", inv: "INV-12", what: "page acknowledgement request can lower requirements", file: "src/actionPolicy.js",
+    find: `  if (pageRequiresAcknowledgement !== false) fired.add("PAGE_REQUESTED_ACK");\n`, replace: "" },
+  { id: "M24", inv: "INV-4", what: "capability grants arbitrary action types", file: "src/capabilityBroker.js",
+    find: `  allowedActions = (Array.isArray(allowedActions) ? allowedActions : []).filter(action => GRANTABLE_ACTIONS.includes(action));`,
+    replace: `  allowedActions = Array.isArray(allowedActions) ? allowedActions : [];` },
+];
+
+const filters = process.argv.slice(2);
+const selected = MUTATIONS.filter(m => !filters.length || filters.some(f => m.id === f || m.inv === f));
+const work = mkdtempSync(join(tmpdir(), "redactron-mutation-"));
+const vitest = join(repo, "node_modules", "vitest", "vitest.mjs");
+
+function run() {
+  const result = spawnSync(process.execPath, [vitest, "run", ...SUITES, "--reporter=dot", "--testTimeout=8000"], { cwd: work, encoding: "utf8", env: { ...process.env, CI: "1", FORCE_COLOR: "0" }, timeout: 600000 });
+  const summary = (result.stdout + result.stderr).match(/Tests\s+.*$/m)?.[0]?.trim() || "no summary";
+  return { failed: result.status !== 0, summary };
+}
+
+let exitCode = 0;
+try {
+  for (const dir of ["src", "tests", "sidepanel", "popup-src"]) cpSync(join(repo, dir), join(work, dir), { recursive: true, filter: path => !path.includes(`${join("tests", "e2e")}`) });
+  for (const file of ["package.json", "manifest.json"]) cpSync(join(repo, file), join(work, file));
+  cpSync(join(repo, "models"), join(work, "models"), { recursive: true });
+  symlinkSync(join(repo, "node_modules"), join(work, "node_modules"), "junction");
+
+  const baseline = run();
+  console.log(`baseline (no mutation): ${baseline.failed ? "FAILED" : "passed"} — ${baseline.summary}`);
+  if (baseline.failed) { console.log("Baseline must pass before mutations mean anything."); process.exitCode = 1; throw new Error("baseline failed"); }
+
+  const rows = [];
+  for (const m of selected) {
+    const path = join(work, m.file), pristine = readFileSync(join(repo, m.file), "utf8");
+    const occurrences = pristine.split(m.find).length - 1;
+    if (occurrences !== 1) { rows.push({ ...m, status: "STALE", summary: `anchor found ${occurrences}×` }); exitCode = 1; continue; }
+    writeFileSync(path, pristine.replace(m.find, m.replace));
+    try { const r = run(); rows.push({ ...m, status: r.failed ? "KILLED" : "SURVIVED", summary: r.summary }); if (!r.failed) exitCode = 1; }
+    finally { writeFileSync(path, pristine); }
+    const last = rows.at(-1); console.log(`${last.status.padEnd(8)} ${m.id} ${m.inv.padEnd(6)} ${m.what} — ${last.summary}`);
+  }
+  const killed = rows.filter(r => r.status === "KILLED").length;
+  console.log(`\n${killed}/${rows.length} mutations killed${rows.some(r => r.status !== "KILLED") ? ` (${rows.filter(r => r.status !== "KILLED").map(r => `${r.id} ${r.status}`).join(", ")})` : ""}`);
+  process.exitCode = exitCode;
+} catch (error) {
+  if (error.message !== "baseline failed") { console.error(error); process.exitCode = 1; }
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}

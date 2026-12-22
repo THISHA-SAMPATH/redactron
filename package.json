@@ -9,6 +9,7 @@
     "test": "vitest run --exclude \"tests/e2e/**\"",
     "test:e2e": "npm run build && playwright test --config tests/e2e/playwright.config.js",
     "test:native": "npm run build && node scripts/native/verify-native-chrome.mjs",
+    "test:mutation": "node scripts/security/mutation-test.mjs",
     "bench:corpus": "node benchmarks/js/cli.mjs corpus",
     "bench:redactron": "node benchmarks/js/cli.mjs ablation",
     "bench:report": "node benchmarks/js/cli.mjs report",

@@ -16,6 +16,7 @@ const migration=(async()=>{
   await chrome.storage.local.remove([...new Set([...legacyKeys,...staleErrorKeys])]);
 })();
 const pending=new Map();let offscreenCreation;let sequence=0;
+const NER_MAX_IN_FLIGHT_PER_TAB=2,NER_MAX_TOTAL_CHARS=1_000_000,nerInFlight=new Map();
 const MODEL_DOWNLOAD_ORIGINS=["https://huggingface.co/*","https://*.huggingface.co/*","https://hf.co/*","https://*.hf.co/*"];
 let modelDownloadTask=null,modelDownloadCancelled=false;
 
@@ -119,7 +120,16 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
     case"CLEAR_AUDIT_LEDGER":if(!isPopupSender(sender)||msg.confirm!==true){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}clearLedger(chrome.storage.local).then(()=>sendResponse({ok:true}),()=>sendResponse({ok:false,code:"AUDIT_CLEAR_FAILED"}));return true;
     case"PREPARE_LOCAL_MODEL_DOWNLOAD":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}if(modelDownloadTask){sendResponse({ok:false,code:"LOCAL_MODEL_SETUP_BUSY"});return false;}modelDownloadCancelled=false;modelDownloadTask=runModelDownloadWorkflow(sendResponse).finally(()=>{modelDownloadTask=null;});return true;
     case"CANCEL_LOCAL_MODEL_DOWNLOAD":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}modelDownloadCancelled=true;sendResponse({ok:true});return false;
-    case"NER_DETECT":if(!sender.tab?.id||!sender.url||sender.url.startsWith("chrome-extension://")||!Array.isArray(msg.texts)||msg.texts.length>1200||msg.texts.some(x=>!x||typeof x.key!=="string"||typeof x.text!=="string"||x.text.length>2000)){sendResponse({status:"fallback_rules_only",code:"INVALID_WORKER_REQUEST",spans:{}});return false;}requestNer("DETECT",msg.texts).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}}));return true;
+    case"NER_DETECT":{
+      if(!sender.tab?.id||!sender.url||sender.url.startsWith("chrome-extension://")||!Array.isArray(msg.texts)||msg.texts.length>1200||msg.texts.some(x=>!x||typeof x.key!=="string"||x.key.length>40||typeof x.text!=="string"||x.text.length>2000)){sendResponse({status:"fallback_rules_only",code:"INVALID_WORKER_REQUEST",spans:{}});return false;}
+      // Phase 6 resource bounds: per-tab concurrency and total size. Excess requests get rules-only
+      // detection (rules always run in the page), never an error that could skip redaction.
+      const tabId=sender.tab.id,total=msg.texts.reduce((sum,item)=>sum+item.text.length,0);
+      if(total>NER_MAX_TOTAL_CHARS||(nerInFlight.get(tabId)||0)>=NER_MAX_IN_FLIGHT_PER_TAB){sendResponse({status:"fallback_rules_only",code:"NER_BUSY",spans:{}});return false;}
+      nerInFlight.set(tabId,(nerInFlight.get(tabId)||0)+1);
+      requestNer("DETECT",msg.texts).then(sendResponse,()=>sendResponse({status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}})).finally(()=>{const left=(nerInFlight.get(tabId)||1)-1;if(left>0)nerInFlight.set(tabId,left);else nerInFlight.delete(tabId);});
+      return true;
+    }
     default:return false;
   }
 });
