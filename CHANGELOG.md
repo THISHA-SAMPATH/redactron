@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — Phase 4 policy and action governance
+
+- New deterministic action policy (`src/actionPolicy.js`, `docs/POLICY.md`):
+  - It runs in the service worker on every proposal, with 18 stable rules (12 block, 6 acknowledge).
+  - Page-side verdicts can only tighten it. A lying page summary is still blocked.
+  - The proposal must match the planned action, value and target.
+- Approval binding:
+  - Each parked proposal gets a 128-bit binding (never sent to the panel or the page), the proposal-time URL and an expiry.
+  - Execution requires the binding, the same URL and no expiry.
+  - Any attempt consumes the proposal, and a proposal ID can be parked only once.
+  - The service worker re-checks origin and path before execution and verifies the execution report afterwards (`EXECUTION_MISMATCH` ends the session).
+- Same-name fallback targets are flagged (`targetSubstituted`) and require acknowledgement.
+- Capabilities grant only click/fill/focus and an exact http(s) origin; the action list is frozen.
+- Audit receipts record `decision` and `policyRules` for approved, declined, blocked, refused, expired and mismatched outcomes. Older chains still verify.
+- The side panel shows the reason for each rule that fired.
+- Tests: `tests/actionPolicy.test.js` (63 tests). Harnesses were updated to the binding protocol, with no assertion relaxed. The E2E and native checks were updated for receipt provenance and decline receipts.
+- Results: 227 unit tests, E2E 1/1 and native 16/16 pass.
+
 ## Unreleased — Phase 1.5 security fixes
 
 - Security: action approval and candidate choice moved from the in-page overlay to the extension side panel; page overlay is display-only in a closed shadow root. Fixes page scripts being able to approve actions.
@@ -20,6 +38,15 @@
   - PHONE requires token boundaries and phone structure, rejects ISBN-style groups and reference-number context, and now accepts `(202) 555-0100`
 
   Test split: exact precision 74.7 → 95.5, recall 62.3 → 68.1, hard-negative record FPR 51.4% → 16.4%.
+- Phase 3 step 2B: compact token classifiers trained and evaluated, **all NO-GO, nothing integrated**:
+  - DistilBERT-base-cased, Ettin-encoder-32m and -17m, 36 Kaggle GPU runs on synthetic data only.
+  - None passed the eval-dev false-alarm constraint, so the test split was not run.
+  - INT8 parity failed for all three.
+  - A realistic 250-field page costs 4.7–32 s.
+  - Licences of upstream pretraining data are unresolved.
+  - Report: `docs/research/phase3_step2b_report.md`; licences: `docs/research/phase3_step2b_licences.md`.
+  - The extension's unused NER worker now uses a first-sub-token decoder shared with the Python training code (`src/workers/nerDecode.js`, `benchmarks/training/ner_common.py`), with parity tests. Shipped detection is unchanged: the model slot stays `fallback_rules_only`.
+  - New tooling: ONNX export and verification, Python ONNX predictor, dev selection and gated test evaluator (bootstrap CIs, complete-address coverage, residual leakage), and a Chromium end-to-end harness (latency, 250-field snapshots, private-working-set memory, fallback checks). See `benchmarks/training/README.md`.
 - Phase 3 step 2A (no training yet):
   - pre-registered protocol for a compact token classifier: `docs/research/phase3_step2_preregistration.md`
   - independent synthetic training-data generator `benchmarks/training_data/`: 8,400 records, split-isolated train/dev/gval, manifest-hashed

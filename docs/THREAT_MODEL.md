@@ -52,14 +52,44 @@ Not verified natively:
 - an approval left open for more than a few seconds
 - the timeout paths, which are covered by unit tests with a mocked clock
 
+## Phase 4: policy and action governance (2026-12-22)
+
+Full rules and trust table: `docs/POLICY.md`. Each gap below has tests in `tests/actionPolicy.test.js` (63 tests). Some of those tests were checked by temporarily removing the control; 7 tests failed when the cross-origin rule and the binding check were disabled.
+
+1. **The service worker trusted the page's verdict.** `blockedReason` and `requiresAcknowledgement` came only from the content script.
+   - **Now** `src/actionPolicy.js` evaluates every proposal in the service worker against the *planned* action, the capability and the session origin.
+   - Page verdicts can only add restrictions. A page that reports `crossOrigin`, `formSubmission`, `sensitiveField` or `unknownEffect` with `blockedReason: null` is still blocked.
+   - A different target origin is blocked even when the page claims it is same-origin.
+2. **The proposal was not checked against the plan; the execution report was trusted.**
+   - **Now** a different action, value or missing target is blocked before approval.
+   - After execution, any mismatch between the reported action, rid or value and the approved ones ends the session (`EXECUTION_MISMATCH`).
+3. **Approval was not bound to page state.**
+   - **Now** each parked proposal has a 128-bit binding issued in the isolated world, the proposal-time URL (origin, path and query) and an expiry.
+   - `EXECUTE_PROPOSAL` must carry the binding. The binding is never sent to the panel or the page.
+   - The service worker re-checks origin **and path**; the content script re-checks URL and expiry before and after re-extraction.
+   - Any execution attempt consumes the proposal, and a `proposalId` can be parked only once (no replay).
+4. **Silent target substitution.** The grounder's same-name-and-role fallback is now reported (`targetSubstituted`) and requires acknowledgement.
+5. **Capability widening.** `createCapability` now drops any action type except click, fill and focus, and rejects non-origin `allowedOrigin` values. The action list is frozen.
+6. **No record of non-executions.**
+   - **Now** blocked, declined, expired, refused and mismatched outcomes each write a receipt with `decision` and `policyRules`.
+   - The fields are optional in the hash, so pre-Phase-4 chains still verify. Tampering with them breaks verification.
+   - The side panel shows the extension-owned reason for each rule that fired.
+
+Protocol change: `PROPOSE_ACTION` carries `expiresAt`. A proposal returns `binding`, `groundedRid` and `targetSubstituted`. `EXECUTE_PROPOSAL` requires `binding`. Older test harnesses were updated to the stricter protocol; no assertion was relaxed.
+
+One existing test approved an ELEVATED-risk mock without acknowledgement. That combination cannot come from the real grounder, and policy now requires the acknowledgement, so the test now sends it. The native check now expects a `declined` receipt and still requires that a decline adds no `action` receipt.
+
 ### Approval flow
 
 1. Service worker plans on redacted data and authorizes the action against `src/capabilityBroker.js`.
 2. `PROPOSE_ACTION` → the content script grounds the target, inspects consequences and **parks** the action under the extension-issued `proposalId`. Nothing executes. A redacted summary returns.
 3. The service worker re-redacts and bounds the summary (`sanitizeSummary`). Blocked actions stop here.
 4. The side panel shows the summary; the user approves or declines (`src/confirmationBroker.js` validates).
-5. Immediately before execution the service worker re-checks the tab origin and records the approval against the capability, which fails unless the capability is still active (never revived).
-6. `EXECUTE_PROPOSAL` (with the hydrated fill value, if any) → the content script executes only the parked proposal with that ID, once, after re-extracting the DOM and re-checking target identity, visibility, type and consequence key.
+5. Immediately before execution the service worker re-checks the tab origin and path, and records the approval against the capability. That fails unless the capability is still active; it is never revived.
+6. `EXECUTE_PROPOSAL` carries the proposal's binding and, if any, the hydrated fill value. The content script executes only the parked proposal with that ID and binding, once, and only if it is unexpired and on the same URL. It first re-extracts the DOM and re-checks target identity, visibility, type and consequence key.
+7. The service worker verifies that the reported action equals the approved one and writes a receipt with the decision and policy rules.
+
+Between steps 2 and 4, `src/actionPolicy.js` decides block, acknowledge or approve (Phase 4). A blocked action never reaches the side panel.
 
 ## STRIDE and agent-specific threat matrix
 
@@ -76,6 +106,8 @@ Not verified natively:
 | Model supply-chain tampering | Replaced ONNX or LLM weights execute locally (Tampering/Elevation) | NER: `src/workers/nerEngine.js` verifies SHA-256 before ONNX session creation. LLM: `src/workers/llmWorker.js` pins a model revision and confines explicit downloads to manifest paths, but does not hash every model shard | `tests/hybridRedaction.test.js`; `tests/agentGovernance.test.js` validates URL allowlisting | LLM artifact digests remain a release hardening gap; the configured source and transport are trusted without full per-shard integrity verification |
 | Cloud egress | Page or prompt data sent to a cloud endpoint (Information disclosure) | `manifest.json` declares optional artifact hosts only; `src/localNetworkGuard.js` allows exact model paths only during the explicit download operation and inference returns to extension-origin-only fetch | `tests/agentGovernance.test.js`; E2E observes requests during scan and planning | Model weights are downloaded only after explicit action/permission; browser/host page traffic is outside extension control |
 | Capability replay/overreach | Reuse after stop, another origin or too many actions (Elevation) | `src/capabilityBroker.js` binds session ID, origin, actions, a 30-minute hard cap, a 15-minute inactivity limit, permanent revocation and a maximum of 12 steps; approval cannot revive it; `src/background.js` rechecks current tab origin | `tests/agentGovernance.test.js`, `tests/sessionLifecycle.test.js` | Browser lifecycle/navigation races and compromised extension context remain relevant |
+| Policy bypass by a lying page | Content script or page reports benign flags, a different action or value, or a different executed target (Tampering/Elevation) | `src/actionPolicy.js` in the service worker; page verdicts only tighten; planned-vs-proposed and approved-vs-executed checks | `tests/actionPolicy.test.js` (lying summaries, mismatches, execution mismatch) | Both the proposal and the execution report come from the tab's renderer; a compromised renderer can still lie consistently about consequences it alone can see |
+| Replayed, forged or stale approval | Re-sending `EXECUTE_PROPOSAL`, guessing a binding, re-parking a used ID, approving after navigation or expiry (Spoofing/Replay) | Single-use decisions; 128-bit binding; consume on any attempt; once-only `proposalId`; page-side expiry ≤ approval window; URL binding; service-worker origin and path check | `tests/actionPolicy.test.js`, `tests/sidePanelConfirmation.test.js`, `tests/sessionLifecycle.test.js` | A page can still react in the interval after the final check |
 | Audit modification | Local storage receipt changed or reordered (Repudiation/Tampering) | `src/auditLedger.js` chains canonical JSON receipts with SHA-256; receipts omit raw text and values | `tests/agentGovernance.test.js`; E2E recomputes receipt chain and checks raw synthetic values absent | Local storage is not a hardware-protected or signed append-only store; an attacker able to rewrite the entire chain can recompute it |
 
 ## Trust boundaries
@@ -90,6 +122,7 @@ Not verified natively:
 
 ## Security test inventory
 
+- Policy: `tests/actionPolicy.test.js` covers every rule, capability escalation, forged, replayed and stale bindings, navigation changes, DOM mutation and substitution, lying pages, and ledger provenance.
 - Fast tests: `tests/privacyBoundary.test.js`, `tests/hybridRedaction.test.js`, `tests/agentGovernance.test.js`, `tests/sidePanelConfirmation.test.js` via `npm test`.
 - Lifecycle: `tests/sessionLifecycle.test.js` (popup start order, duplicate start, worker restart, overlay cleanup, expiry, revocation, panel reopen).
 - Browser boundary: `tests/e2e/extensionBoundary.spec.mjs` via `npm run test:e2e` (side panel opened as a tab; not native).
@@ -107,7 +140,8 @@ Not verified natively:
   - **Spaced-digit phone numbers** are detected again by a dedicated rule: one digit per group, a single separator kind, 10–15 digits, and the same reference-number context check.
   - **Protected literals:** goal originals hydrated into an approved fill stay redacted in later page snapshots, even where the page profile would not recognise them (`src/tokenVault.js`, `goalLiteralsFor`).
 - Still not handled: PAN values that are lower case, have no "PAN" keyword, and appear only in page text (not from the goal). Mixed-separator digit spellings ("9 8-4 5…"). Phone formats beyond those tested; no claim of international coverage is made.
-- The audit ledger stores plaintext origins without a size cap; its hash chain is unkeyed.
+- The audit ledger stores plaintext origins without a size cap; its hash chain is unkeyed. Since Phase 4 it also records declines, blocks and refusals, so it grows faster.
+- Phase 4 policy is defence in depth against the page, not against a compromised renderer of the session's own tab (see `docs/POLICY.md`, Limitations).
 - The service worker holds goal originals in memory for the session. If Chrome terminates it, the session ends fail-closed and must be restarted; there is no resume.
 - The session-port and side-panel pings are expected to keep the worker alive during a long review. This has not been verified natively over minutes.
 - A compromised renderer for the session's own tab could hold or drop the liveness port. That can only end the session early; it cannot approve anything.

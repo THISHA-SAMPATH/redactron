@@ -8,6 +8,7 @@ const root = new URL("../", import.meta.url);
 const source = path => readFile(new URL(path, root), "utf8");
 const PID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const OTHER_PID = "00000000-0000-4000-8000-000000000000";
+const BINDING = "0123456789abcdef0123456789abcdef";
 
 // Synthetic secrets only.
 const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abcDEF123_-xyz";
@@ -115,7 +116,7 @@ async function loadPage() {
   let listener;
   const chrome = { runtime: { id: "ext", onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async message => { sent.push(message); return {}; },
     connect: () => { const port = { posted: [], onDisconnect: { addListener(fn) { port.drop = fn; } }, postMessage(message) { port.posted.push(message); }, disconnect() { port.closed = true; } }; ports.push(port); return port; } } };
-  const context = { window, document, chrome, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, MutationObserver: function () {}, setTimeout, clearTimeout, setInterval, clearInterval };
+  const context = { window, document, chrome, crypto: globalThis.crypto, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, MutationObserver: function () {}, setTimeout, clearTimeout, setInterval, clearInterval };
   for (const file of ["src/tokenVault.js", "src/actionGrounder.js"]) runInNewContext(await source(file), context);
   window.Redactron.resolveElement = () => target;
   window.Redactron.extractSnapshot = async () => ({ snapshot: { elements } });
@@ -166,9 +167,9 @@ describe("page HUD is display-only and cannot authorize", () => {
     // The wrong-ID attempt consumed nothing; the real one still runs, exactly once.
     const page2 = await loadPage();
     await page2.call({ type: "BEGIN_SESSION", sessionId: "s1" });
-    await page2.call({ type: "PROPOSE_ACTION", sessionId: "s1", proposalId: PID, action: { action: "click", rid: "r1", targetName: "Continue", targetRole: "button" } });
-    await expect(page2.call({ type: "EXECUTE_PROPOSAL", sessionId: "s1", proposalId: PID })).resolves.toMatchObject({ ok: true, executed: true });
-    await expect(page2.call({ type: "EXECUTE_PROPOSAL", sessionId: "s1", proposalId: PID })).resolves.toMatchObject({ ok: false, reason: "unknown_proposal" });
+    const { proposal } = await page2.call({ type: "PROPOSE_ACTION", sessionId: "s1", proposalId: PID, action: { action: "click", rid: "r1", targetName: "Continue", targetRole: "button" } });
+    await expect(page2.call({ type: "EXECUTE_PROPOSAL", sessionId: "s1", proposalId: PID, binding: proposal.binding })).resolves.toMatchObject({ ok: true, executed: true });
+    await expect(page2.call({ type: "EXECUTE_PROPOSAL", sessionId: "s1", proposalId: PID, binding: proposal.binding })).resolves.toMatchObject({ ok: false, reason: "unknown_proposal" });
     expect(page2.target.clicks).toBe(1);
   });
 
@@ -204,8 +205,8 @@ function makeChrome({ tabUrl = "https://example.test/compose" } = {}) {
         tabMessages.push(JSON.parse(JSON.stringify(message)));
         switch (message.type) {
           case "GET_SNAPSHOT": { const done = tabMessages.some(m => m.type === "EXECUTE_PROPOSAL"); return { snapshot: { url: "https://example.test/compose", title: "Compose", headings: [], elements: done ? [] : elements }, hitCount: 0, hitsByType: {} }; }
-          case "PROPOSE_ACTION": return { ok: true, proposal: { proposalId: message.proposalId, action: message.action.action, label: "Message", value: message.action.value, display: { risk: "ELEVATED", sensitiveValue: true, target: "" }, requiresAcknowledgement: true, blockedReason: null } };
-          case "EXECUTE_PROPOSAL": return { ok: true, executed: true, action: { action: "fill", rid: "r0", value: "[redacted]" }, label: "Message" };
+          case "PROPOSE_ACTION": return { ok: true, proposal: { proposalId: message.proposalId, binding: "0123456789abcdef0123456789abcdef", groundedRid: message.action.rid, action: message.action.action, label: "Message", value: message.action.value, display: { risk: "ELEVATED", sensitiveValue: true, target: "" }, requiresAcknowledgement: true, blockedReason: null } };
+          case "EXECUTE_PROPOSAL": { const proposed = tabMessages.find(m => m.type === "PROPOSE_ACTION" && m.proposalId === message.proposalId); return message.binding === BINDING && proposed ? { ok: true, executed: true, action: { action: proposed.action.action, rid: proposed.action.rid, ...(proposed.action.action === "fill" ? { value: proposed.action.value } : {}) }, label: "Message" } : { ok: false, executed: false, reason: "binding_mismatch" }; }
           default: return { ok: true };
         }
       },

@@ -124,9 +124,16 @@ test("unpacked MV3 extension stays local, excludes cloaked fields, approves only
   for (const receipt of receipts) {
     expect(receipt.previousHash).toBe(previous);
     const canonical = {timestamp:receipt.timestamp,origin:receipt.origin,eventType:receipt.eventType,actionType:receipt.actionType,entityCounts:Object.fromEntries(Object.entries(receipt.entityCounts).sort(([a],[b])=>a.localeCompare(b))),previousHash:receipt.previousHash};
+    // Phase 4 provenance fields are hashed only when present, so pre-Phase-4 receipts keep verifying.
+    if (receipt.decision !== undefined) canonical.decision = receipt.decision;
+    if (receipt.policyRules !== undefined) canonical.policyRules = receipt.policyRules;
     expect(createHash("sha256").update(JSON.stringify(canonical)).digest("hex")).toBe(receipt.hash);
     previous = receipt.hash;
   }
+  // Phase 4: the executed step records that the user approved it, and which policy rules applied.
+  const actionReceipt = receipts.find(receipt => receipt.eventType === "action");
+  expect(actionReceipt?.decision).toBe("approved");
+  expect(Array.isArray(actionReceipt?.policyRules)).toBe(true);
   const receiptText = JSON.stringify(receipts);
   for (const raw of ["e2e.person@example.test", "E2E-password-secret", "234567890124"]) expect(receiptText).not.toContain(raw);
   expect(externalRequests).toEqual([]);

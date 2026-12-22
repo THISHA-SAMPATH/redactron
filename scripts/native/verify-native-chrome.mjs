@@ -63,7 +63,7 @@ try{
   await sleep(600);const hudAfterDecline=await hudText(pageS);
   const ledgerTypes=async()=>(await getSw()).evaluate(async()=>((await chrome.storage.local.get("redactronAuditLedger")).redactronAuditLedger||[]).map(e=>`${e.eventType}:${e.actionType}`));
   const hashAfterDecline=await page.evaluate(()=>location.hash);const ledgerAfterDecline=await ledgerTypes();
-  check("6a. decline ends the step without executing",!/\nApprove\b/.test(st.pending)&&hashAfterDecline===""&&ledgerAfterDecline.length===0,`hash=${JSON.stringify(hashAfterDecline)} ledger=${JSON.stringify(ledgerAfterDecline)} hud=${JSON.stringify(hudAfterDecline)}`);
+  check("6a. decline ends the step without executing",!/\nApprove\b/.test(st.pending)&&hashAfterDecline===""&&!ledgerAfterDecline.some(e=>e.startsWith("action:"))&&ledgerAfterDecline.filter(e=>e==="declined:click").length===1,`hash=${JSON.stringify(hashAfterDecline)} ledger=${JSON.stringify(ledgerAfterDecline)} hud=${JSON.stringify(hudAfterDecline)}`);
 
   // ---------- 6b: approve ----------
   const run2=await startFromPopup("click Continue");await sleep(1500);
@@ -78,7 +78,7 @@ try{
   const ledger=await (await getSw()).evaluate(async()=>((await chrome.storage.local.get("redactronAuditLedger")).redactronAuditLedger||[]).map(e=>e.kind||e.type||e.event||Object.keys(e).join(",")));
   st=await panelStatus(panel2.s);
   const hashAfterApprove=await page.evaluate(()=>location.hash);const ledgerAfterApprove=await ledgerTypes();
-  check("6b. approve executes exactly the approved action",hashAfterApprove==="#confirmed"&&ledgerAfterApprove.length===1,`hash=${hashAfterApprove} ledger=${JSON.stringify(ledgerAfterApprove)}`);
+  check("6b. approve executes exactly the approved action",hashAfterApprove==="#confirmed"&&ledgerAfterApprove.filter(e=>e.startsWith("action:")).length===1,`hash=${hashAfterApprove} ledger=${JSON.stringify(ledgerAfterApprove)}`);
   await page.evaluate(()=>{history.replaceState(null,"",location.pathname);});
   // stop any continuing session
   if(!/Idle|No active/i.test(st.status+st.goal)){await cdp.clickSelector(panel2.s,"#stop").catch(()=>{});await sleep(800);}

@@ -1,6 +1,7 @@
 import { buildUserPrompt, validateDisambiguation, proposalFromScores, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase, hydrateGoalValue, goalLiteralsFor } from "./agentLoop.js";
 import { createCapability, authorizeCapability, cancelCapability, capabilityStatus, recordUserActivity, remainingCapabilityMs } from "./capabilityBroker.js";
-import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary, DECISION_TTL_MS } from "./confirmationBroker.js";
+import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary, isBinding, DECISION_TTL_MS } from "./confirmationBroker.js";
+import { evaluateActionPolicy, explainPolicy, verifyExecutionReport } from "./actionPolicy.js";
 import { appendReceipt, verifyLedger } from "./auditLedger.js";
 import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "./guidingSession.js";
 
@@ -189,28 +190,42 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       log("step","PLAN_MATCH",undefined,undefined,action.reason);
       // 1) Page grounds + inspects and parks the action under an extension-issued ID. Nothing executes yet.
       const proposalId=crypto.randomUUID();
+      // The planned action, normalized. This (not the page's echo) is what policy and execution are checked against.
       const pageAction={action:action.action,rid:action.rid,...(action.action==="fill"?{value:String(action.value??"")}:{}),reason:typeof action.reason==="string"?action.reason:"",targetName:action.targetName,targetRole:action.targetRole};
-      const proposed=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",sessionId,proposalId,action:pageAction,context:pageContext()});
-      if(!proposed?.ok||proposed.proposal?.proposalId!==proposalId){log("error","TARGET_REJECTED",undefined,undefined,typeof proposed?.reason==="string"?proposed.reason:"TARGET_REJECTED");break;}
-      const summary=sanitizeSummary(proposed.proposal,redactText);
+      const planned={action:pageAction.action,rid:pageAction.rid,...(pageAction.action==="fill"?{value:pageAction.value}:{})};
+      // The parked proposal expires in the page no later than the approval window does.
+      const parkTtl=decisionTtl();if(!parkTtl){endForCapability();break;}
+      const proposed=await chrome.tabs.sendMessage(tab.id,{type:"PROPOSE_ACTION",sessionId,proposalId,expiresAt:Date.now()+parkTtl,action:pageAction,context:pageContext()});
       const cancelInPage=()=>chrome.tabs.sendMessage(tab.id,{type:"CANCEL_PROPOSAL",sessionId,proposalId}).catch(()=>{});
-      if(summary.blockedReason){panelEvent("blocked","ACTION_BLOCKED",`Blocked: ${summary.blockedReason.replaceAll("_"," ")} (${summary.action} · ${summary.label})`);log("error","ACTION_BLOCKED",undefined,undefined,summary.blockedReason);await cancelInPage();break;}
-      // 2) Only the side panel can approve. The decision is bound to sessionId + proposalId and single-use.
+      if(!proposed?.ok||proposed.proposal?.proposalId!==proposalId||!isBinding(proposed.proposal?.binding)){await cancelInPage();log("error","TARGET_REJECTED",undefined,undefined,typeof proposed?.reason==="string"?proposed.reason:"TARGET_REJECTED");await record(currentTab,"proposal_rejected",planned.action,{},{decision:"refused"});break;}
+      const binding=proposed.proposal.binding;
+      const summary=sanitizeSummary(proposed.proposal,redactText);
+      // 2) Deterministic policy in the service worker. Page verdicts can only make it stricter.
+      const policy=evaluateActionPolicy({planned,proposed:{action:proposed.proposal.action,value:proposed.proposal.value,groundedRid:proposed.proposal.groundedRid},summary,allowedActions:agentState.capability.allowedActions,sessionOrigin:agentState.origin,pageRequiresAcknowledgement:proposed.proposal.requiresAcknowledgement});
+      const explained=explainPolicy(policy);
+      if(policy.decision==="block"){const first=explained.rules.find(rule=>rule.effect==="block");panelEvent("blocked","ACTION_BLOCKED",`Blocked: ${first?.text||"safety policy"} (${summary.action} · ${summary.label})`);log("error","ACTION_BLOCKED",undefined,undefined,policy.rules.filter(id=>explained.rules.find(rule=>rule.id===id)?.effect==="block").join(","));await cancelInPage();await record(currentTab,"policy_block",planned.action,{},{decision:"blocked",policyRules:policy.rules});break;}
+      // 3) Only the side panel can approve. The decision is bound to sessionId + proposalId, single-use, and
+      //    the parked proposal can execute only with its binding, which never leaves the extension.
+      // Re-clip after the (possibly slow) proposal: a decision window never outlives the capability.
       const approvalTtl=decisionTtl();if(!approvalTtl){await cancelInPage();endForCapability();break;}
-      const decision=await awaitDecision(createPendingConfirmation({sessionId,proposalId,summary,requiresAcknowledgement:proposed.proposal.requiresAcknowledgement,ttlMs:approvalTtl}));
+      const decision=await awaitDecision(createPendingConfirmation({sessionId,proposalId,summary,requiresAcknowledgement:policy.requiresAcknowledgement,policy:explained,ttlMs:approvalTtl}));
       if(!agentState.running||agentState.sessionId!==sessionId){await cancelInPage();break;}
-      if(!decision?.approved){await cancelInPage();const code=decision?.code==="CONFIRMATION_EXPIRED"?"CONFIRMATION_EXPIRED":"DECLINED_BY_USER";if(code==="CONFIRMATION_EXPIRED")panelEvent("error",code,"The approval request expired. No action was taken.");log("info",code);break;}
-      // 3) Re-check origin and capability immediately before execution.
-      const execTab=await chrome.tabs.get(tab.id);let execOrigin="";try{execOrigin=new URL(execTab.url).origin;}catch{}
-      if(execOrigin!==agentState.origin){await cancelInPage();log("error","ORIGIN_CHANGED");break;}
+      if(!decision?.approved){await cancelInPage();const code=decision?.code==="CONFIRMATION_EXPIRED"?"CONFIRMATION_EXPIRED":"DECLINED_BY_USER";if(code==="CONFIRMATION_EXPIRED")panelEvent("error",code,"The approval request expired. No action was taken.");log("info",code);await record(currentTab,code==="CONFIRMATION_EXPIRED"?"approval_expired":"declined",planned.action,{},{decision:code==="CONFIRMATION_EXPIRED"?"expired":"declined",policyRules:policy.rules});break;}
+      // 4) Re-check origin, page path and capability immediately before execution.
+      const execTab=await chrome.tabs.get(tab.id);let execOrigin="",execPath="",planPath="";try{const url=new URL(execTab.url);execOrigin=url.origin;execPath=url.pathname;}catch{}try{planPath=new URL(currentTab.url).pathname;}catch{}
+      if(execOrigin!==agentState.origin){await cancelInPage();log("error","ORIGIN_CHANGED");await record(currentTab,"execution_refused",planned.action,{},{decision:"refused",policyRules:["CROSS_ORIGIN"]});break;}
+      if(execPath!==planPath){await cancelInPage();log("error","PAGE_CHANGED");await record(currentTab,"execution_refused",planned.action,{},{decision:"refused"});break;}
       // An approval never revives the capability: it must still be active *now*, and only then is the decision recorded as activity.
       if(!recordUserActivity(agentState.capability,{sessionId,origin:agentState.origin})){await cancelInPage();endForCapability();break;}
       // 4) Goal originals are hydrated here (service worker) and sent only to this tab, only for an approved fill.
       const fillValue=action.action==="fill"?hydrateGoalValue(String(action.value??""),goalTokens):undefined;
       const protectLiterals=action.action==="fill"?goalLiteralsFor(String(action.value??""),goalTokens):[];
-      const result=await chrome.tabs.sendMessage(tab.id,{type:"EXECUTE_PROPOSAL",sessionId,proposalId,...(fillValue!==undefined?{fillValue}:{}),...(protectLiterals.length?{protectLiterals}:{})});
-      if(!result?.ok){log("error","TARGET_REJECTED",undefined,undefined,typeof result?.reason==="string"?result.reason:"TARGET_REJECTED");break;}if(!result.executed)break;
-      const executedAction=result.action||action,executedLabel=result.label||planningSnapshot.elements.find(element=>element.rid===executedAction.rid)?.accessibleName||"control";agentState.history.push({action:executedAction.action,rid:executedAction.rid,label:executedLabel});agentState.guidingSession=recordCompletedStep(agentState.guidingSession,executedLabel,currentTab.url,executedAction.rid);agentState.stepCount++;await persistGuidingSession();await record(currentTab,"action",executedAction.action,response.hitsByType);log("step","GUIDING_STEP_COMPLETE",agentState.guidingSession.stepNumber-1,undefined,`Completed step ${agentState.guidingSession.stepNumber-1}: ${redactText(executedLabel).slice(0,80)}`);
+      const result=await chrome.tabs.sendMessage(tab.id,{type:"EXECUTE_PROPOSAL",sessionId,proposalId,binding,...(fillValue!==undefined?{fillValue}:{}),...(protectLiterals.length?{protectLiterals}:{})});
+      if(!result?.ok||result.executed!==true){log("error","TARGET_REJECTED",undefined,undefined,typeof result?.reason==="string"?result.reason:"TARGET_REJECTED");await record(currentTab,"execution_refused",planned.action,{},{decision:"refused",policyRules:policy.rules});break;}
+      // 5) The page must report exactly the approved action on the approved target. A mismatch ends the session.
+      const verified=verifyExecutionReport({action:planned.action,rid:proposed.proposal.groundedRid,...(planned.action==="fill"?{value:planned.value}:{})},result);
+      if(!verified.ok){log("error",verified.code);panelEvent("error",verified.code,"The page reported a different action from the one you approved. The guide was stopped.");await record(currentTab,"execution_mismatch",planned.action,{},{decision:"refused",policyRules:policy.rules});break;}
+      const executedAction=result.action||action,executedLabel=result.label||planningSnapshot.elements.find(element=>element.rid===executedAction.rid)?.accessibleName||"control";agentState.history.push({action:executedAction.action,rid:executedAction.rid,label:executedLabel});agentState.guidingSession=recordCompletedStep(agentState.guidingSession,executedLabel,currentTab.url,executedAction.rid);agentState.stepCount++;await persistGuidingSession();await record(currentTab,"action",executedAction.action,response.hitsByType,{decision:"approved",policyRules:policy.rules});log("step","GUIDING_STEP_COMPLETE",agentState.guidingSession.stepNumber-1,undefined,`Completed step ${agentState.guidingSession.stepNumber-1}: ${redactText(executedLabel).slice(0,80)}`);
       if(!agentState.guidingSession.active){log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");break;}
       broadcastPanel();
       try{await chrome.tabs.sendMessage(tab.id,{type:"UPDATE_GUIDE",sessionId,context:pageContext(),status:"Step confirmed · finding the next safe action…"});}catch{}
@@ -225,5 +240,5 @@ async function persistGuidingSession(){if(agentState.guidingSession)await chrome
 function stopAgent(){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;settlePending({approved:false,candidate:null,code:"STOPPED_BY_USER"});agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId}).catch(()=>{}).finally(closeSessionPorts);else closeSessionPorts();log("info","STOPPED_BY_USER");}
 async function scanExposure(tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCAN_EXPOSURE"});}
 async function scrubExposure(ids,tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCRUB_EXPOSURE",ids});}
-async function record(tab,eventType,actionType,entityCounts){try{await appendReceipt(chrome.storage.local,{origin:new URL(tab.url).origin,eventType,actionType,entityCounts});}catch{log("warn","AUDIT_WRITE_FAILED");}}
+async function record(tab,eventType,actionType,entityCounts,provenance={}){try{await appendReceipt(chrome.storage.local,{origin:new URL(tab.url).origin,eventType,actionType,entityCounts,...provenance});}catch{log("warn","AUDIT_WRITE_FAILED");}}
 function log(type,code,count,detail,reason,candidates){const entry={type,code,ts:Date.now()};if(Number.isFinite(count))entry.count=count;if(detail&&typeof detail==="object")entry.detail=Object.fromEntries(Object.entries(detail).filter(([k,v])=>/^[A-Z_]+$/.test(k)&&Number.isFinite(v)));if(typeof reason==="string")entry.reason=redactText(reason).slice(0,180);if(Array.isArray(candidates))entry.candidates=candidates.slice(0,3).map(({rid,label,action})=>({rid,label:redactText(String(label||"control")).slice(0,100),action}));if(agentState.sessionId)entry.sessionId=agentState.sessionId;chrome.runtime.sendMessage({type:"LOG",entry}).catch(()=>{});}

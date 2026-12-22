@@ -31,9 +31,15 @@ flowchart TD
 3. `src/content.js` sends eligible text to the local NER worker. `src/redaction.js` merges local ONNX spans (only after digest verification) with checksum-aware rules, replaces exact original offsets with typed placeholders, and verifies residual structured leaks.
 4. The page snapshot returned to the worker/popup contains redacted strings and entity counts. User goal text is similarly sanitized before a model prompt. Goal text is redacted with the `goal` rule profile, which is a strict superset of the page profile (it adds lower-case PANs with a valid holder-type character). Goal placeholder-to-original mappings stay in service-worker memory and are hydrated there only for a fill approved in the side panel. That fill also carries the originals as protected literals, which the content script redacts in every later snapshot of the session; page mappings are held in content-script RAM for the current proposal.
 5. `src/background.js` sends only the redacted goal and PII-redacted semantic descriptors to the offscreen document. The ONNX NER and CPU WASM sentence-embedding models run in separate Web Workers. Missing semantic weights select deterministic TF-IDF + character-trigram scoring.
-6. A model candidate must pass JSON schema parsing and `src/capabilityBroker.js` checks. The content script resolves only the current RID to a visible, connected, expected control. `src/actionGrounder.js` parks the action under an extension-issued proposal ID and returns consequence metadata; approval happens only in the side panel (`sidepanel/`, `src/confirmationBroker.js`), after which the parked action is re-validated and executed once.
+6. A model candidate must pass JSON schema parsing and `src/capabilityBroker.js` checks. The content script resolves only the current RID to a visible, connected, expected control. `src/actionGrounder.js` parks the action under an extension-issued proposal ID and returns consequence metadata; Before the user is asked, the service worker runs the deterministic policy (`src/actionPolicy.js`, see `docs/POLICY.md`): blocked actions are never offered. Approval happens only in the side panel (`sidepanel/`, `src/confirmationBroker.js`). The parked action then executes once, and only if all of these hold:
+   - the extension-held binding matches;
+   - the proposal has not expired;
+   - the page URL is unchanged;
+   - a full re-validation passes.
+
+   The service worker then verifies the execution report and writes a receipt with the decision and the rules that fired.
 7. Exposure findings contain opaque IDs, storage area, and entity counts across the extension message boundary. Exact keys remain in content-script RAM until the user selects scrub. Stop and page unload clear session token mappings.
-8. `src/auditLedger.js` stores a chain of hashes over timestamp, origin, event/action type, entity counts, and previous hash. No raw DOM strings, goal text, original values, or model output are receipts.
+8. `src/auditLedger.js` stores a chain of hashes over timestamp, origin, event/action type, entity counts, previous hash and, since Phase 4, the decision and policy rule IDs. No raw DOM strings, goal text, original values, or model output are receipts.
 
 ## MV3 worker isolation
 

@@ -61,7 +61,7 @@
       case "PROPOSE_ACTION": {
         if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ok:false,reason:"session_mismatch"}); return false; }
         buildRedactedSnapshot()
-          .then(({snapshot})=>window.Redactron.proposeAction(msg.action,snapshot.elements,{proposalId:msg.proposalId,...guideContext(msg)}))
+          .then(({snapshot})=>window.Redactron.proposeAction(msg.action,snapshot.elements,{proposalId:msg.proposalId,expiresAt:Number.isFinite(msg.expiresAt)?msg.expiresAt:undefined,...guideContext(msg)}))
           .then(result=>{if(!result?.ok)vault.clearPageValues();sendResponse(result);},()=>{vault.clearPageValues();sendResponse({ok:false,reason:"snapshot_unavailable"});});
         return true; // async response
       }
@@ -69,7 +69,7 @@
       case "EXECUTE_PROPOSAL": {
         if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ok:false,executed:false,reason:"session_mismatch"}); return false; }
         if (typeof msg.fillValue === "string" && Array.isArray(msg.protectLiterals)) vault.protectLiterals(msg.protectLiterals);
-        window.Redactron.executeProposal(msg.proposalId,{fillValue:typeof msg.fillValue==="string"?msg.fillValue:undefined,hydratePage:value=>vault.hydrate(value),refreshSnapshot:buildRedactedSnapshot})
+        window.Redactron.executeProposal(msg.proposalId,{binding:typeof msg.binding==="string"?msg.binding:undefined,fillValue:typeof msg.fillValue==="string"?msg.fillValue:undefined,hydratePage:value=>vault.hydrate(value),refreshSnapshot:buildRedactedSnapshot})
           .then(result=>sendResponse(result),()=>sendResponse({ok:false,executed:false,reason:"execution_failed"}))
           .finally(()=>vault.clearPageValues());
         return true;

@@ -10,10 +10,18 @@
 export const SESSION_MAX_MS = 30 * 60 * 1000;
 export const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 
-export function createCapability({ sessionId, allowedOrigin, allowedActions = ["click", "fill", "focus"], maxSteps = 12, now = Date.now(), ttlMs = SESSION_MAX_MS, idleMs = IDLE_TIMEOUT_MS }) {
+// Phase 4: the only action types a capability can ever grant. Anything else a caller passes
+// (e.g. "submit", "navigate", "execute_script") is dropped; a capability with none left is invalid.
+export const GRANTABLE_ACTIONS = Object.freeze(["click", "fill", "focus"]);
+
+export function createCapability({ sessionId, allowedOrigin, allowedActions = GRANTABLE_ACTIONS, maxSteps = 12, now = Date.now(), ttlMs = SESSION_MAX_MS, idleMs = IDLE_TIMEOUT_MS }) {
   if (typeof sessionId !== "string" || !sessionId || typeof allowedOrigin !== "string") throw new Error("INVALID_CAPABILITY");
+  let origin;try{const url=new URL(allowedOrigin);origin=["http:","https:"].includes(url.protocol)?url.origin:null;}catch{origin=null;}
+  if (origin !== allowedOrigin) throw new Error("INVALID_CAPABILITY");
+  allowedActions = (Array.isArray(allowedActions) ? allowedActions : []).filter(action => GRANTABLE_ACTIONS.includes(action));
+  if (!allowedActions.length) throw new Error("INVALID_CAPABILITY");
   const hardTtl = Math.min(SESSION_MAX_MS, Math.max(0, ttlMs)), idle = Math.min(IDLE_TIMEOUT_MS, Math.max(0, idleMs));
-  return { sessionId, allowedOrigin, allowedActions: [...new Set(allowedActions)], maxSteps: Math.min(12, Math.max(1, maxSteps)), createdAt: now, expiresAt: now + hardTtl, idleMs: idle, idleExpiresAt: Math.min(now + idle, now + hardTtl), steps: 0, cancelled: false };
+  return { sessionId, allowedOrigin, allowedActions: Object.freeze([...new Set(allowedActions)]), maxSteps: Math.min(12, Math.max(1, maxSteps)), createdAt: now, expiresAt: now + hardTtl, idleMs: idle, idleExpiresAt: Math.min(now + idle, now + hardTtl), steps: 0, cancelled: false };
 }
 
 // "active" | "revoked" | "expired" | "idle_expired" | "mismatch" | "missing"
@@ -27,7 +35,7 @@ export function capabilityStatus(capability, { sessionId, origin, now = Date.now
 }
 
 export function authorizeCapability(capability, { sessionId, origin, action, now = Date.now() }) {
-  if (capabilityStatus(capability, { sessionId, origin, now }) !== "active" || capability.steps >= capability.maxSteps || !capability.allowedActions.includes(action)) return false;
+  if (!GRANTABLE_ACTIONS.includes(action) || capabilityStatus(capability, { sessionId, origin, now }) !== "active" || capability.steps >= capability.maxSteps || !capability.allowedActions.includes(action)) return false;
   capability.steps++;
   return true;
 }

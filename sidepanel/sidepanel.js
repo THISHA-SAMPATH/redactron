@@ -4,7 +4,7 @@
 (function () {
   const PORT_NAME = "redactron-sidepanel";
   const $ = id => document.getElementById(id);
-  const FLAG_TEXT = { crossOrigin: "Cross-origin destination", highRisk: "High-impact action", navigation: "Same-origin navigation", formSubmission: "Form submission", sensitiveField: "Sensitive field", sensitiveValue: "A sensitive value from your goal will be entered", unknownEffect: "Page-side effect cannot be fully inspected" };
+  const FLAG_TEXT = { crossOrigin: "Cross-origin destination", highRisk: "High-impact action", navigation: "Same-origin navigation", formSubmission: "Form submission", sensitiveField: "Sensitive field", sensitiveValue: "A sensitive value from your goal will be entered", unknownEffect: "Page-side effect cannot be fully inspected", targetSubstituted: "The page changed; a control with the same name and role was matched instead" };
   const EVENT_TEXT = { ACKNOWLEDGEMENT_REQUIRED: "Tick the acknowledgement box before approving.", CONFIRMATION_EXPIRED: "That approval request expired; no action was taken.", PROPOSAL_MISMATCH: "That request is no longer current; no action was taken.", NO_PENDING_CONFIRMATION: "Nothing is waiting for approval.", ACTION_BLOCKED: "This action was blocked by safety policy.", INVALID_CHOICE: "That option is no longer available.", CHOICE_EXPIRED: "That choice request expired; no action was taken.", SESSION_INTERRUPTED: "Redactron restarted, so the guide was ended. No action was taken. Start again from the popup.", SESSION_EXPIRED: "The guide reached its 30-minute limit. Start again from the popup.", SESSION_IDLE_EXPIRED: "The guide timed out without a decision. Start again from the popup.", CAPABILITY_REVOKED: "The guide was stopped; no further actions are authorized." };
   let port = null, state = null, pingTimer = null, reconnectTimer = null;
 
@@ -37,6 +37,9 @@
     container.appendChild(el("span", `sp-risk sp-risk-${s.risk}`, `Risk ${s.risk}`));
     const flags = Object.entries(s.flags || {}).filter(([, on]) => on).map(([flag]) => FLAG_TEXT[flag]).filter(Boolean);
     if (flags.length) { const list = el("ul", "sp-flags"); flags.forEach(text => list.appendChild(el("li", "", text))); container.appendChild(list); }
+    // Why approval/acknowledgement is required: extension-owned policy rule text (src/actionPolicy.js), never page text.
+    const reasons = (pending.policy?.rules || []).filter(rule => rule && typeof rule.text === "string" && /^[A-Z_]{1,40}$/.test(rule.id || ""));
+    if (reasons.length) { const box = el("details", "sp-policy"); box.appendChild(el("summary", "", "Why Redactron is asking")); const list = el("ul", "sp-flags"); reasons.forEach(rule => list.appendChild(el("li", "", rule.text.slice(0, 200)))); box.appendChild(list); container.appendChild(box); }
     let ack = null;
     if (pending.requiresAcknowledgement) {
       const label = el("label", "sp-ack"); ack = el("input"); ack.type = "checkbox"; ack.id = "ack";

@@ -11,6 +11,12 @@
  */
 (function(){
   let hudHost=null,hudRoot=null,guideContext={},pending=null,endTimer=null;
+  // Phase 4: every proposal ID this document has ever parked. An ID is parked at most once and
+  // executed at most once, so a replayed PROPOSE/EXECUTE pair can never act twice.
+  const consumedProposalIds=new Set();const MAX_PARK_MS=10*60*1000;
+  function newBinding(){const bytes=new Uint8Array(16);(globalThis.crypto||window.crypto).getRandomValues(bytes);return[...bytes].map(b=>b.toString(16).padStart(2,"0")).join("");}
+  // The page the approval was given on: origin, path and query (fragment changes are in-page).
+  function pageKey(){try{const url=new URL(location.href);return`${url.origin}${url.pathname}${url.search}`;}catch{return"";}}
   const colors={paper:"#191d23",ink:"#f7f4ec",accent:"#f2b705",border:"rgba(255,255,255,.18)"};
   const PROPOSAL_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const SECRET_ATTR=/(?:otp|totp|one.?time|verification.?code|pin|cvv|cvc|secret|token|password|passwd|auth.?code)/i;
@@ -76,34 +82,46 @@
     guideContext={...guideContext,...(Number.isSafeInteger(context.stepNumber)?{stepNumber:context.stepNumber}:{}),...(typeof context.sessionId==="string"?{sessionId:context.sessionId}:{})};
     pending=null;removeSpotlights();
     if(!PROPOSAL_ID.test(String(context.proposalId||"")))return Promise.resolve({ok:false,reason:"invalid_proposal_id"});
+    if(consumedProposalIds.has(context.proposalId))return Promise.resolve({ok:false,reason:"proposal_replayed"});
+    consumedProposalIds.add(context.proposalId);if(consumedProposalIds.size>512)consumedProposalIds.delete(consumedProposalIds.values().next().value);
     if(!action||!["click","fill","focus"].includes(action.action))return Promise.resolve({ok:false,reason:"invalid_action"});
     if(!/^r\d{1,8}$/.test(action.rid||""))return Promise.resolve({ok:false,reason:"invalid_target"});
     const grounded=resolveGroundedTarget(action,snapshotElements);if(!grounded)return Promise.resolve({ok:false,reason:"stale_element"});
     const{record,node}=grounded;if(!visibleConnected(node))return Promise.resolve({ok:false,reason:"element_not_visible"});if(!typeAllowed(node,action.action))return Promise.resolve({ok:false,reason:"invalid_target_type"});
     const boundAction={action:action.action,rid:action.rid,...(action.action==="fill"?{value:String(action.value??"")}:{}),reason:typeof action.reason==="string"?action.reason.slice(0,160):"",targetName:action.targetName||record.accessibleName,targetRole:action.targetRole||record.role,targetTag:action.targetTag||record.tag,targetType:action.targetType||record.type};
     const inspected=inspectConsequence(node,boundAction);
-    pending={proposalId:context.proposalId,action:boundAction,record,node,key:inspected.key,blockedReason:inspected.blockedReason};
+    let binding;try{binding=newBinding();}catch{return Promise.resolve({ok:false,reason:"binding_unavailable"});}
+    const now=Date.now(),expiresAt=Number.isFinite(context.expiresAt)?Math.min(context.expiresAt,now+MAX_PARK_MS):now+MAX_PARK_MS;
+    const targetSubstituted=record.rid!==action.rid,url=pageKey();if(!url)return Promise.resolve({ok:false,reason:"page_unavailable"});
+    pending={proposalId:context.proposalId,action:boundAction,groundedRid:record.rid,record,node,key:inspected.key,blockedReason:inspected.blockedReason,binding,expiresAt,pageUrl:url};
     showGuide(guideContext,inspected.blockedReason?"This step is blocked by safety policy. See the Redactron side panel.":"Review and approve this step in the Redactron side panel.");addSpotlight(node);
-    return Promise.resolve({ok:true,proposal:{proposalId:context.proposalId,action:boundAction.action,label:recordLabel(record),value:boundAction.action==="fill"?boundAction.value:"",display:inspected.display,requiresAcknowledgement:inspected.display.requiresAcknowledgement,blockedReason:inspected.blockedReason}});
+    return Promise.resolve({ok:true,proposal:{proposalId:context.proposalId,binding,groundedRid:record.rid,targetSubstituted,action:boundAction.action,label:recordLabel(record),value:boundAction.action==="fill"?boundAction.value:"",display:inspected.display,requiresAcknowledgement:inspected.display.requiresAcknowledgement||targetSubstituted,blockedReason:inspected.blockedReason}});
   }
 
   // Executes ONLY the parked proposal with the matching ID, once. `fillValue` is the
   // background-hydrated goal value; `hydratePage` resolves page placeholders from the
   // proposal-time snapshot. Everything is re-validated against a fresh snapshot first.
-  async function executeProposal(proposalId,{fillValue,hydratePage=value=>value,refreshSnapshot}={}){
+  // Phase 4: the caller must also present the proposal's binding (issued here, echoed by the
+  // service worker after side-panel approval). The parked proposal is consumed by ANY attempt,
+  // so a wrong binding cannot be retried; it must still be unexpired and on the same page.
+  async function executeProposal(proposalId,{binding,fillValue,hydratePage=value=>value,refreshSnapshot}={}){
     if(!pending||!PROPOSAL_ID.test(String(proposalId||""))||pending.proposalId!==proposalId)return{ok:false,executed:false,reason:"unknown_proposal"};
     const parked=pending;pending=null;removePanels();
+    if(typeof binding!=="string"||binding!==parked.binding)return{ok:false,executed:false,reason:"binding_mismatch"};
+    if(Date.now()>=parked.expiresAt)return{ok:false,executed:false,reason:"proposal_expired"};
+    if(pageKey()!==parked.pageUrl)return{ok:false,executed:false,reason:"page_changed"};
     if(parked.blockedReason)return{ok:false,executed:false,reason:parked.blockedReason};
     if(typeof refreshSnapshot!=="function")return{ok:false,executed:false,reason:"execution_revalidation_unavailable"};
     const{action,node,record}=parked;
     let value;if(action.action==="fill")value=hydratePage(typeof fillValue==="string"?fillValue:action.value);
     let latest;try{latest=await refreshSnapshot();}catch{latest=null;}
     const records=latest?.snapshot?.elements||[],currentRecord=records.find(item=>window.Redactron.resolveElement(item.rid)===node);
+    if(pageKey()!==parked.pageUrl||Date.now()>=parked.expiresAt)return{ok:false,executed:false,reason:"page_changed"};
     if(!currentRecord||!node.isConnected||!visibleConnected(node)||!typeAllowed(node,action.action)||targetIdentity(currentRecord)!==targetIdentity(record))return{ok:false,executed:false,reason:"stale_or_modified_target"};
     const current=inspectConsequence(node,action);
     if(current.blockedReason||current.key!==parked.key)return{ok:false,executed:false,reason:current.blockedReason||"consequence_changed"};
     try{executeAction(node,{...action,value});}catch{return{ok:false,executed:false,reason:"execution_failed"};}
-    return{ok:true,executed:true,metadata:current.display,action:{action:action.action,rid:action.rid,...(action.action==="fill"?{value:action.value}:{})},label:recordLabel(currentRecord)};
+    return{ok:true,executed:true,metadata:current.display,action:{action:action.action,rid:parked.groundedRid,...(action.action==="fill"?{value:action.value}:{})},label:recordLabel(currentRecord)};
   }
   function cancelProposal(proposalId){if(!pending||(proposalId&&pending.proposalId!==proposalId))return false;pending=null;removeSpotlights();return true;}
   function executeAction(node,action){node.scrollIntoView({behavior:"smooth",block:"center"});switch(action.action){case"click":node.click();break;case"fill":if("value"in node){const proto=node.tagName.toLowerCase()==="textarea"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;const setter=Object.getOwnPropertyDescriptor(proto,"value")?.set;if(setter)setter.call(node,action.value);node.dispatchEvent(new Event("input",{bubbles:true}));node.dispatchEvent(new Event("change",{bubbles:true}));}else if(node.isContentEditable)node.textContent=action.value;break;case"focus":node.focus();break;}}

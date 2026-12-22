@@ -6,7 +6,7 @@ import { buildUserPrompt, parseAgentResponse } from "../src/agentLoop.js";
 const root = new URL("../", import.meta.url);
 const PID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const TIMERS = {setTimeout,clearTimeout,setInterval,clearInterval};
-const GROUNDER_ENV = {...TIMERS,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
+const GROUNDER_ENV = {...TIMERS,crypto:globalThis.crypto,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
 async function source(path) { return readFile(new URL(path, root), "utf8"); }
 function mockElement(){return{style:{},className:"",listeners:{},children:[],setAttribute(){},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(child){this.children.push(child);},append(...children){this.children.push(...children);},attachShadow(){const shadow={children:[],appendChild(child){this.children.push(child);},querySelectorAll(){return[];}};this.shadowRoot=shadow;return shadow;},set textContent(value){this._text=value;},get textContent(){return`${this._text||""}${(this.children||[]).map(child=>child.textContent||"").join(" ")}`;},remove(){}};}
 
@@ -116,9 +116,9 @@ describe("local privacy boundary",()=>{
     const document={documentElement:{appendChild:node=>created.push(node)},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:rid=>rid==="r0"?element:null}};
     runInNewContext(code,{window,document,...GROUNDER_ENV});
     const elements=[{rid:"r0",tag:"button",type:"button",role:"button",accessibleName:"Continue",disabled:false}];
-    const proposed=await window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button",reason:"Continue setup"},elements,{proposalId:PID});
+    const proposed=await window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button",reason:"Continue setup"},elements,{proposalId:PID});const binding=proposed.proposal?.binding;
     expect(proposed).toMatchObject({ok:true,proposal:{proposalId:PID,action:"click",label:"Continue",blockedReason:null}});expect(element.clicked).not.toBe(true);
-    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>({snapshot:{elements}})})).resolves.toMatchObject({ok:true,executed:true,label:"Continue"});expect(element.clicked).toBe(true);
+    await expect(window.Redactron.executeProposal(PID,{binding,refreshSnapshot:async()=>({snapshot:{elements}})})).resolves.toMatchObject({ok:true,executed:true,label:"Continue"});expect(element.clicked).toBe(true);
   });
 
   it("rejects stale RID recovery when the exact role and accessible name are ambiguous",async()=>{
@@ -137,7 +137,7 @@ describe("local privacy boundary",()=>{
     const initial=[{rid:"r1",tag:"button",type:"submit",role:"button",accessibleName:"Delete account",disabled:false}];
     const {proposal}=await window.Redactron.proposeAction({action:"click",rid:"r1",reason:"Delete this account"},initial,{proposalId:PID});
     expect(proposal.display).toMatchObject({crossOrigin:true,highRisk:true,risk:"HIGH"});expect(proposal.blockedReason).toBe("cross_origin_blocked");
-    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>({snapshot:{elements:initial}})})).resolves.toMatchObject({ok:false,executed:false,reason:"cross_origin_blocked"});expect(node.clicked).not.toBe(true);
+    await expect(window.Redactron.executeProposal(PID,{binding:proposal.binding,refreshSnapshot:async()=>({snapshot:{elements:initial}})})).resolves.toMatchObject({ok:false,executed:false,reason:"cross_origin_blocked"});expect(node.clicked).not.toBe(true);
   });
 
   it("keeps originals private while redacting extraction once and retains only a fill mapping",async()=>{
@@ -158,8 +158,8 @@ describe("local privacy boundary",()=>{
     const document={documentElement:{appendChild:node=>created.push(node)},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:()=>target}};
     runInNewContext(code,{window,document,...GROUNDER_ENV});
     const initial=[{rid:"r1",tag:"button",type:"button",role:"button",accessibleName:"Continue",disabled:false}],changed=[{...initial[0],accessibleName:"Delete account"}];
-    await window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"button"},initial,{proposalId:PID});
-    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>({snapshot:{elements:changed}})})).resolves.toMatchObject({ok:false,reason:"stale_or_modified_target"});expect(target.clicked).not.toBe(true);
+    const {proposal}=await window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"button"},initial,{proposalId:PID});
+    await expect(window.Redactron.executeProposal(PID,{binding:proposal.binding,refreshSnapshot:async()=>({snapshot:{elements:changed}})})).resolves.toMatchObject({ok:false,reason:"stale_or_modified_target"});expect(target.clicked).not.toBe(true);
   });
 
   it("rejects a cross-origin destination changed after the user reviewed the confirmation",async()=>{
@@ -171,7 +171,7 @@ describe("local privacy boundary",()=>{
     const elements=[{rid:"r1",tag:"a",type:"",role:"link",accessibleName:"Continue",disabled:false}];
     const {proposal}=await window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"link"},elements,{proposalId:PID});
     expect(proposal).toMatchObject({requiresAcknowledgement:true,blockedReason:null});
-    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>{target.href="https://evil.example/collect";return{snapshot:{elements}};}})).resolves.toMatchObject({ok:false,reason:"cross_origin_blocked"});expect(target.clicked).not.toBe(true);
+    await expect(window.Redactron.executeProposal(PID,{binding:proposal.binding,refreshSnapshot:async()=>{target.href="https://evil.example/collect";return{snapshot:{elements}};}})).resolves.toMatchObject({ok:false,reason:"cross_origin_blocked"});expect(target.clicked).not.toBe(true);
   });
 
   it("blocks controls with inspectable page-side handlers whose effects cannot be verified",async()=>{
@@ -181,7 +181,7 @@ describe("local privacy boundary",()=>{
     const elements=[{rid:"r1",tag:"button",type:"button",role:"button",accessibleName:"Continue",disabled:false}];
     const {proposal}=await window.Redactron.proposeAction({action:"click",rid:"r1",targetName:"Continue",targetRole:"button"},elements,{proposalId:PID});
     expect(proposal.blockedReason).toBe("unverified_page_effect");
-    await expect(window.Redactron.executeProposal(PID,{refreshSnapshot:async()=>({snapshot:{elements}})})).resolves.toMatchObject({ok:false,reason:"unverified_page_effect"});expect(target.clicked).not.toBe(true);
+    await expect(window.Redactron.executeProposal(PID,{binding:proposal.binding,refreshSnapshot:async()=>({snapshot:{elements}})})).resolves.toMatchObject({ok:false,reason:"unverified_page_effect"});expect(target.clicked).not.toBe(true);
   });
 
   it("fills an approved value but never returns the original to the caller",async()=>{
@@ -192,7 +192,7 @@ describe("local privacy boundary",()=>{
     const elements=[{rid:"r1",tag:"input",type:"text",role:"textbox",accessibleName:"Email",disabled:false}],action={action:"fill",rid:"r1",targetName:"Email",targetRole:"textbox",value:"[GOAL_EMAIL_1]"};
     const {proposal}=await window.Redactron.proposeAction(action,elements,{proposalId:PID});
     expect(proposal).toMatchObject({requiresAcknowledgement:true,value:"[GOAL_EMAIL_1]"});expect(proposal.display.sensitiveValue).toBe(true);
-    const result=await window.Redactron.executeProposal(PID,{fillValue:"alice@example.test",refreshSnapshot:async()=>({snapshot:{elements}})});
+    const result=await window.Redactron.executeProposal(PID,{binding:proposal.binding,fillValue:"alice@example.test",refreshSnapshot:async()=>({snapshot:{elements}})});
     expect(node._value).toBe("alice@example.test");expect(result.action.value).toBe("[GOAL_EMAIL_1]");expect(JSON.stringify(result)).not.toContain("alice@example.test");
   });
 

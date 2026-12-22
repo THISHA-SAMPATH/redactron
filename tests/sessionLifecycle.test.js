@@ -106,8 +106,8 @@ function makeChrome({ sessionStore = {}, holdPropose = null, injectDelay = null 
       sendMessage: async (_id, message) => {
         tabMessages.push(JSON.parse(JSON.stringify(message)));
         if (message.type === "GET_SNAPSHOT") return { snapshot: { url: tab.url, title: "Compose", headings: [], elements: tabMessages.some(m => m.type === "EXECUTE_PROPOSAL") ? [] : elements }, hitCount: 0, hitsByType: {} };
-        if (message.type === "PROPOSE_ACTION") { if (holdPropose) await holdPropose.promise; return { ok: true, proposal: { proposalId: message.proposalId, action: message.action.action, label: "Message", value: message.action.value, display: { risk: "ELEVATED", sensitiveValue: false, target: "" }, requiresAcknowledgement: false, blockedReason: null } }; }
-        if (message.type === "EXECUTE_PROPOSAL") return { ok: true, executed: true, action: { action: "fill", rid: "r0" }, label: "Message" };
+        if (message.type === "PROPOSE_ACTION") { if (holdPropose) await holdPropose.promise; return { ok: true, proposal: { proposalId: message.proposalId, binding: "0123456789abcdef0123456789abcdef", groundedRid: message.action.rid, action: message.action.action, label: "Message", value: message.action.value, display: { risk: "ELEVATED", sensitiveValue: false, target: "" }, requiresAcknowledgement: false, blockedReason: null } }; }
+        if (message.type === "EXECUTE_PROPOSAL") { const proposed = tabMessages.find(m => m.type === "PROPOSE_ACTION" && m.proposalId === message.proposalId); return { ok: true, executed: true, action: { action: proposed.action.action, rid: proposed.action.rid, ...(proposed.action.action === "fill" ? { value: proposed.action.value } : {}) }, label: "Message" }; }
         return { ok: true };
       },
     },
@@ -197,7 +197,9 @@ describe("service worker session lifecycle", () => {
     const reopened = env.connectPanel();
     const restored = await waitFor(() => reopened.posted.at(-1)?.pending, "restored state");
     expect(restored).toMatchObject({ kind: "confirm", proposalId: pending.proposalId, sessionId: pending.sessionId });
-    reopened.send({ type: "DECIDE", sessionId: pending.sessionId, proposalId: pending.proposalId, approve: true });
+    // Phase 4: an ELEVATED-risk summary always needs acknowledgement (the page's own flag can only add to that).
+    expect(restored.requiresAcknowledgement).toBe(true);
+    reopened.send({ type: "DECIDE", sessionId: pending.sessionId, proposalId: pending.proposalId, approve: true, acknowledged: true });
     await waitFor(() => env.tabMessages.find(m => m.type === "EXECUTE_PROPOSAL"), "execution after reopen");
   });
 
@@ -298,7 +300,7 @@ async function loadPage({ connectThrows = false } = {}) {
   const window = { Redactron: {} };let listener;
   const chrome = { runtime: { id: "ext", onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async () => ({}),
     connect: () => { if (connectThrows) throw new Error("Extension context invalidated."); const port = { posted: [], onDisconnect: { addListener(fn) { port.fire = fn; } }, postMessage(m) { port.posted.push(m); }, disconnect() { port.closed = true; } }; ports.push(port); return port; } } };
-  const context = { window, document: { documentElement: { appendChild: n => created.push(n) }, querySelectorAll: () => [], createElement: domNode }, chrome, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, MutationObserver: function () {}, setTimeout, clearTimeout, setInterval, clearInterval };
+  const context = { window, document: { documentElement: { appendChild: n => created.push(n) }, querySelectorAll: () => [], createElement: domNode }, chrome, crypto: globalThis.crypto, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, MutationObserver: function () {}, setTimeout, clearTimeout, setInterval, clearInterval };
   for (const file of ["src/tokenVault.js", "src/actionGrounder.js"]) runInNewContext(await source(file), context);
   window.Redactron.resolveElement = () => target;
   window.Redactron.extractSnapshot = async () => ({ snapshot: { elements } });
