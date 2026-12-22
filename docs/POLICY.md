@@ -70,9 +70,9 @@ Rule IDs are stable. The texts are extension constants shown in the side panel.
 | `PAGE_POLICY_BLOCK` | block | the page-side inspection returned a `blockedReason` |
 | `CROSS_ORIGIN` | block | the page flags cross-origin, the target origin differs from the session origin, or the session origin is invalid |
 | `NAVIGATION_TARGET_UNKNOWN` | block | a link click has no verifiable destination origin |
-| `FORM_SUBMISSION` | block | the click would submit a form |
+| `FORM_SUBMISSION` | block | the click would submit a form: judged by what the click activates (the clicked node or its nearest activatable ancestor, or a label's control), using the control's form owner (`form="id"` included) and HTML's default `type` (Phase 15). A submission that page script starts after an approved action is cancelled at run time and stops the guide (`docs/ARCHITECTURE.md`, Form submissions) |
 | `SENSITIVE_FIELD` | block | it is a fill into a password, OTP, PIN or secret field |
-| `UNVERIFIED_EFFECT` | block | there is an inline or `onsubmit` handler, a custom element, or an unparsable target |
+| `UNVERIFIED_EFFECT` | block | there is an inline or `onsubmit` handler (for a fill: inline `oninput`, `onchange`, `onkeydown`, `onkeyup`, `onblur` or `onclick`, Phase 15), a custom element, or an unparsable target |
 | `NAVIGATION` | acknowledge | it is a same-origin link |
 | `HIGH_RISK` | acknowledge | it contains high-impact words (delete, pay, send money, …) or the risk is HIGH |
 | `ELEVATED_RISK` | acknowledge | the page-side check rated the risk ELEVATED |

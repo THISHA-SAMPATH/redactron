@@ -1,0 +1,92 @@
+/* Redactron shared design system (Phase 15): one set of tokens and base components for the popup and the side
+ * panel. Colours keep the original paper/ink/red identity. Every text pair here meets WCAG AA (4.5:1) and every
+ * control border meets 3:1 against its background, in both themes; tests/userExperience.test.js checks the pairs.
+ * The handwritten face (Shadows Into Light, OFL-1.1, popup/fonts) is used for the wordmark only. */
+:root {
+  color-scheme: light dark;
+  --bg: #f4ecd8;
+  --card: #fbf7ec;
+  --ink: #221c14;
+  --muted: #5c5140;
+  --accent: #a83e2c;
+  --on-accent: #ffffff;
+  --high: #8a2f20;
+  --high-bg: #f6dcd4;
+  --ok: #2f5629;
+  --ok-bg: #dfeacd;
+  --warn: #5e4a10;
+  --warn-bg: #f1e3b5;
+  --border: #8f8065;
+  --hairline: rgba(34, 28, 20, 0.14);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+  --radius: 8px;
+  --space: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17140f;
+    --card: #231f18;
+    --ink: #f2ece0;
+    --muted: #c0b49c;
+    --accent: #e8917c;
+    --on-accent: #17140f;
+    --high: #ffb3a3;
+    --high-bg: #4a2219;
+    --ok: #a9d99f;
+    --ok-bg: #1f3a1c;
+    --warn: #ecd07c;
+    --warn-bg: #3d3212;
+    --border: #7d7058;
+    --hairline: rgba(242, 236, 224, 0.14);
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 var(--font); }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+
+/* Buttons: real <button> elements, 32px minimum target, visible focus, disabled state by more than colour. */
+.r-button { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; max-width: 100%;
+  padding: 7px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--ink);
+  font: 600 13px/1.2 var(--font); cursor: pointer; text-align: center; overflow-wrap: anywhere; }
+.r-button:hover:not(:disabled) { border-color: var(--ink); }
+.r-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.r-primary:hover:not(:disabled) { border-color: var(--ink); }
+.r-danger { background: var(--high-bg); border-color: var(--high); color: var(--high); }
+.r-quiet { background: transparent; border-color: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; padding-inline: 4px; }
+.r-button:disabled { opacity: .55; cursor: not-allowed; }
+.r-button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.r-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius); padding: var(--space); }
+.r-hint { color: var(--muted); font-size: 12px; }
+.r-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.r-stack { display: flex; flex-direction: column; gap: 8px; }
+
+/* Status words always carry the meaning; the colour and the dot only repeat it. */
+.r-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--card); color: var(--ink); max-width: 100%; overflow-wrap: anywhere; }
+.r-chip::before { flex: none; }
+.r-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.r-chip-active { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.r-chip-active::before { background: var(--ok); }
+.r-chip-attention { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.r-chip-attention::before { background: var(--warn); }
+
+.r-note { border-radius: var(--radius); padding: 8px 10px; font-size: 12px; border: 1px solid var(--hairline); background: var(--card); overflow-wrap: anywhere; }
+.r-note-ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.r-note-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.r-note-high { background: var(--high-bg); color: var(--high); border-color: var(--high); }
+
+details > summary { cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+@media (forced-colors: active) { .r-chip::before { forced-color-adjust: none; background: CanvasText; } .r-button { border: 1px solid ButtonText; } }
+
+/* Wordmark: the only use of the handwritten face. */
+@font-face { font-family: "Shadows Into Light"; src: url("../popup/fonts/ShadowsIntoLight-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+.r-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.r-brand img { width: 22px; height: 22px; flex: none; }
+.r-wordmark { font: 400 22px/1 "Shadows Into Light", var(--font); letter-spacing: .02em; color: var(--ink); }

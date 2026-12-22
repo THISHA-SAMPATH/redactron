@@ -42,8 +42,6 @@ export function authorizeCapability(capability, { sessionId, origin, action, now
 
 export function cancelCapability(capability) { if (capability) capability.cancelled = true; }
 
-// Non-consuming re-check used immediately before an approved action executes.
-
 // Records an explicit user decision. Refuses (returns false, changes nothing) unless the
 // capability is active right now, so an approval can never revive an expired/revoked one.
 export function recordUserActivity(capability, { sessionId, origin, now = Date.now() }) {

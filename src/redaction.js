@@ -9,7 +9,8 @@
   const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
   const PATTERNS = [
     { type: "PRIVATE_KEY", regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g },
-    { type: "BEARER_TOKEN", regex: /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi },
+    // Phase 15: the credential must be at least 16 characters, so prose ("the bearer of this letter") is not a token.
+    { type: "BEARER_TOKEN", regex: /\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*/gi },
     { type: "JWT", regex: /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g },
     { type: "AWS_ARN", regex: /\barn:aws:[a-zA-Z0-9-]+:[a-zA-Z0-9-]*:\d{0,12}:[^\s"'<>]+/g },
     { type: "AWS_ACCESS_KEY", regex: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
@@ -26,7 +27,8 @@
     // IBAN: any case, compact or in groups of 4, and only if the ISO 13616 country length and
     // ISO 7064 mod-97 checksum both hold (part numbers and booking codes rarely pass).
     { type: "IBAN", regex: /\b[A-Za-z]{2}\d{2}(?: ?[A-Za-z0-9]{4}){2,7}(?: ?[A-Za-z0-9]{1,4})?\b/g, validate: ibanCheck },
-    { type: "AZURE_ID", regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
+    // Phase 15: was labelled AZURE_ID, but it matches every UUID (Azure or not); same position and regex, honest label.
+    { type: "UUID", regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
     { type: "EMAIL", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
     { type: "IPV4", regex: /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g },
     // PHONE: whole tokens only (not inside IBANs, ISBNs, timestamps, tracking or version numbers), then phoneCheck.
@@ -41,7 +43,6 @@
     // space; 6–64 characters, at least one non-letter, no trailing sentence punctuation.
     { type: "PASSWORD", regex: /(?<=\b(?:pass(?:word|wd|phrase|code)|pwd)(?:\s*[:=]\s*|\s+(?:(?:is|was)\s+)?))[^\s"'<>()[\]{}]{5,63}[^\s"'<>()[\]{}.,;:]/gi, validate: passwordCheck },
     { type: "NUMERIC_ID", regex: /\b\d{16,19}\b/g },
-    { type: "UUID", regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
   ];
   const NER_TYPES = new Set(["PERSON", "ORG", "LOC", "ADDRESS", "ID_NUM", "EMAIL", "PHONE", "SECRET"]);
   const D = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];

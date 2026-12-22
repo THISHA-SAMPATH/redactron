@@ -20,7 +20,12 @@
   function pageKey(){try{const url=new URL(location.href);return`${url.origin}${url.pathname}${url.search}`;}catch{return"";}}
   const colors={paper:"#191d23",ink:"#f7f4ec",accent:"#f2b705",border:"rgba(255,255,255,.18)"};
   const PROPOSAL_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-  const SECRET_ATTR=/(?:otp|totp|one.?time|verification.?code|pin|cvv|cvc|secret|token|password|passwd|auth.?code)/i;
+  // Phase 15: secret-field hints are matched as whole words (camelCase, snake_case and kebab-case are split first), so
+  // "shipping" or "spinner" no longer read as "pin", and the field's visible <label> text and placeholder count too.
+  // The term list is unchanged; keep it identical in src/actionGrounder.js and src/pageStateExtractor.js (tests check).
+  const SECRET_TERMS=/(?:^| )(?:otp|totp|one ?time|verification ?code|pin|cvv|cvc|cc ?csc|security ?code|card ?code|cc ?number|credit ?card|secret|token|password|passwd|auth ?code)(?= |$)/;
+  function hintWords(value){return String(value||"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[^A-Za-z0-9]+/g," ").toLowerCase().trim();}
+  function secretHint(el){const labels=(()=>{try{return Array.from(el.labels||[]).map(label=>label.innerText||label.textContent||"");}catch{return[];}})();return[...["name","id","autocomplete","aria-label","placeholder"].map(key=>el.getAttribute?.(key)||""),...labels].some(value=>SECRET_TERMS.test(hintWords(value)));}
   function ensureHud(){
     if(hudRoot)return hudRoot;hudHost=document.createElement("div");hudHost.id="redactron-quick-guide";hudHost.setAttribute("data-redactron-ui","true");Object.assign(hudHost.style,{position:"fixed",inset:"0",zIndex:"2147483647",pointerEvents:"none",contain:"layout style",margin:"0",padding:"0",border:"0",background:"transparent",maxWidth:"none",maxHeight:"none"});
     // Closed: page scripts get null from hudHost.shadowRoot and cannot query the HUD.
@@ -33,7 +38,7 @@
   function clearHighlight(){removePanels();pending=null;}
   function hideGuide(){clearTimeout(endTimer);endTimer=null;pending=null;removePanels();hudHost?.remove();hudHost=null;hudRoot=null;}
   function visibleConnected(node){if(!node?.isConnected)return false;const r=node.getBoundingClientRect();if(r.width<=0||r.height<=0||r.bottom<=0||r.right<=0||r.top>=innerHeight||r.left>=innerWidth)return false;for(let n=node;n&&n.nodeType===1;n=n.parentElement||n.getRootNode?.().host){const s=getComputedStyle(n);if(s.display==="none"||s.visibility==="hidden"||Number.parseFloat(s.opacity)<.1||n.getAttribute?.("aria-hidden")==="true")return false;}return true;}
-  function typeAllowed(node,action){const tag=node.tagName.toLowerCase(),type=(node.getAttribute("type")||"").toLowerCase();if(action==="fill")return(tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type)||node.isContentEditable)&&!node.disabled&&!node.readOnly&&!(["name","id","autocomplete","aria-label"].some(key=>SECRET_ATTR.test(node.getAttribute?.(key)||"")));if(action==="focus")return typeof node.focus==="function";return["a","button","input","select","textarea","summary"].includes(tag)||["button","link","menuitem","tab"].includes(node.getAttribute("role"))||node.tabIndex>=0;}
+  function typeAllowed(node,action){const tag=node.tagName.toLowerCase(),type=(node.getAttribute("type")||"").toLowerCase();if(action==="fill")return(tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type)||node.isContentEditable)&&!node.disabled&&!node.readOnly&&!secretHint(node);if(action==="focus")return typeof node.focus==="function";return["a","button","input","select","textarea","summary"].includes(tag)||["button","link","menuitem","tab"].includes(node.getAttribute("role"))||node.tabIndex>=0;}
   function resolveGroundedTarget(action,elements){
     let record=(elements||[]).find(item=>item.rid===action.rid),node=window.Redactron.resolveElement(action.rid);
     const metadataMatches=record&&(!action.targetName||record.accessibleName===action.targetName)&&(!action.targetRole||record.role===action.targetRole)&&(!action.targetTag||record.tag===action.targetTag)&&(!action.targetType||record.type===action.targetType);
@@ -43,21 +48,33 @@
     if(exact.length!==1)return null;const replacement=window.Redactron.resolveElement(exact[0].rid);
     return replacement?.isConnected&&visibleConnected(replacement)&&typeAllowed(replacement,action.action)?{record:exact[0],node:replacement}:null;
   }
+  // Phase 15: what a click on `node` really activates. The browser runs the activation behaviour of the nearest
+  // element (the node itself or an ancestor) that has one, and a label passes activation on to its control. So a
+  // span inside a submit button, or a label for one, submits the form exactly like the button would.
+  const ACTIVATION="a[href],area[href],button,input,label,summary,select,textarea";
+  function activationTarget(node){let target=node.closest?.(ACTIVATION)||node;for(let hops=0;hops<3&&String(target?.tagName||"").toLowerCase()==="label";hops++){const control=target.control;if(!control||control===target)break;target=control.closest?.(ACTIVATION)||control;}return target||node;}
+  // The form a control submits: its real form owner (this honours the form="id" attribute), else an ancestor form.
+  function formOwner(node){const owner=node&&"form" in node?node.form:undefined;return owner===undefined?(node?.closest?.("form")||null):owner;}
+  function isSubmitter(node){const tag=String(node?.tagName||"").toLowerCase(),type=String(node?.type||node?.getAttribute?.("type")||"").toLowerCase();return tag==="button"?type!=="button"&&type!=="reset"&&type!=="menu":tag==="input"&&(type==="submit"||type==="image");}
   function inspectConsequence(node,action){
-    const form=node.closest?.("form")||null,anchor=node.closest?.("a[href]")||null,rawTarget=anchor?.href||node.getAttribute?.("formaction")||(form?(form.getAttribute?.("action")||form.action||location.href):"");
+    const activator=action.action==="click"?activationTarget(node):node,submitter=action.action==="click"&&isSubmitter(activator)&&!activator.disabled;
+    const form=formOwner(activator)||(action.action==="fill"?formOwner(node):null)||node.closest?.("form")||null,anchor=node.closest?.("a[href]")||node.closest?.("area[href]")||null;
+    const rawTarget=anchor?.href||(submitter?(activator.getAttribute?.("formaction")||(form?(form.getAttribute?.("action")||form.action||location.href):"")):(form?(form.getAttribute?.("action")||form.action||location.href):""));
     let targetOrigin="",targetDisplay="",crossOrigin=false,targetValid=true;
     try{if(rawTarget){const parsed=new URL(rawTarget,location.href);targetOrigin=parsed.origin;crossOrigin=parsed.origin!==location.origin;targetDisplay=window.Redactron?.redactText?.(`${parsed.origin}${parsed.pathname}`).redacted||`${parsed.origin}${parsed.pathname}`;if(!["http:","https:"].includes(parsed.protocol))targetValid=false;}}catch{targetValid=false;}
     const type=String(node.getAttribute?.("type")||node.type||"").toLowerCase(),tag=String(node.tagName||"").toLowerCase();
-    const formSubmission=action.action==="click"&&!!form&&((tag==="button"&&!type||type==="submit")||((tag==="input")&&["submit","image"].includes(type)));
+    const formSubmission=submitter&&!!formOwner(activator);
     const navigation=action.action==="click"&&!!anchor;
     const terms=`${action.reason||""} ${node.innerText||""} ${node.getAttribute?.("aria-label")||""}`;
     const highRisk=/\b(submit|delete|remove|pay|payment|transfer|purchase|send money|grant|revoke)\b/i.test(terms)||formSubmission;
-    const sensitiveField=action.action==="fill"&&(/^(password|hidden)$/i.test(type)||["name","id","autocomplete","aria-label"].some(key=>SECRET_ATTR.test(node.getAttribute?.(key)||"")));
+    const sensitiveField=action.action==="fill"&&(/^(password|hidden)$/i.test(type)||secretHint(node));
     const sensitiveValue=action.action==="fill"&&/\[[A-Z][A-Z0-9_]*_\d+\]/.test(String(action.value||""));
-    const inlineHandler=typeof node.onclick==="function"||!!node.getAttribute?.("onclick"),submitHandler=!!form&&(typeof form.onsubmit==="function"||!!form.getAttribute?.("onsubmit"));
+    // Inline handlers the page wrote into the markup. A fill fires input and change events, so their handlers count too.
+    const handlerAttrs=action.action==="fill"?["onclick","oninput","onchange","onkeydown","onkeyup","onblur"]:["onclick"];
+    const inlineHandler=[node,activator].some(item=>handlerAttrs.some(attr=>typeof item?.[attr]==="function"||!!item?.getAttribute?.(attr))),submitHandler=!!form&&(typeof form.onsubmit==="function"||!!form.getAttribute?.("onsubmit"));
     const unknownEffect=inlineHandler||submitHandler||tag.includes("-")||!targetValid;
     const display={crossOrigin,highRisk,navigation,formSubmission,sensitiveField,sensitiveValue,unknownEffect,target:targetDisplay,targetOrigin,risk:crossOrigin||formSubmission||highRisk||sensitiveField?"HIGH":navigation||unknownEffect||sensitiveValue?"ELEVATED":form||anchor?"MEDIUM":"LOW",formMethod:String(node.getAttribute?.("formmethod")||form?.method||"").toUpperCase(),formEnctype:String(node.getAttribute?.("formenctype")||form?.enctype||""),requiresAcknowledgement:navigation||highRisk||unknownEffect||sensitiveValue};
-    const key=JSON.stringify({rawTarget,targetOrigin,targetValid,navigation,formSubmission,formMethod:display.formMethod,formEnctype:display.formEnctype,highRisk,sensitiveField,sensitiveValue,unknownEffect,inlineHandler,submitHandler,tag,type,anchorTarget:anchor?.target||""});
+    const key=JSON.stringify({rawTarget,targetOrigin,targetValid,navigation,formSubmission,formMethod:display.formMethod,formEnctype:display.formEnctype,highRisk,sensitiveField,sensitiveValue,unknownEffect,inlineHandler,submitHandler,tag,type,anchorTarget:anchor?.target||"",activatorTag:String(activator?.tagName||"").toLowerCase(),activatorType:String(activator?.type||"").toLowerCase(),formOwned:!!form,formId:String(form?.id||"")});
     const blockedReason=crossOrigin?"cross_origin_blocked":formSubmission?"form_submission_blocked":sensitiveField?"sensitive_field_blocked":!targetValid?"unverified_consequence":unknownEffect?"unverified_page_effect":null;
     return{display,key,blockedReason};
   }
@@ -121,12 +138,31 @@
     if(!currentRecord||!node.isConnected||!visibleConnected(node)||!typeAllowed(node,action.action)||targetIdentity(currentRecord)!==targetIdentity(record))return{ok:false,executed:false,reason:"stale_or_modified_target"};
     const current=inspectConsequence(node,action);
     if(current.blockedReason||current.key!==parked.key)return{ok:false,executed:false,reason:current.blockedReason||"consequence_changed"};
-    try{executeAction(node,{...action,value});}catch{return{ok:false,executed:false,reason:"execution_failed"};}
+    const guard=armSubmitGuard();guard.executing=true;
+    try{executeAction(node,{...action,value});}catch{guard.executing=false;return{ok:false,executed:false,reason:"execution_failed"};}
+    guard.executing=false;
+    // The action ran, but it made the page try to submit a form; that submission was cancelled. Say so: never "done".
+    if(guard.prevented){preventedSubmissions=Math.max(0,preventedSubmissions-guard.prevented);return{ok:false,executed:true,reason:"submission_prevented",action:{action:action.action,rid:parked.groundedRid}};}
     return{ok:true,executed:true,metadata:current.display,action:{action:action.action,rid:parked.groundedRid,...(action.action==="fill"?{value:action.value}:{})},label:recordLabel(currentRecord)};
   }
   function cancelProposal(proposalId){if(!pending||(proposalId&&pending.proposalId!==proposalId))return false;pending=null;removeSpotlights();return true;}
+  // Phase 15: Redactron never submits forms (FORM_SUBMISSION is block-only), but page script can react to an approved
+  // click or fill by calling requestSubmit() or clicking a submit button itself: invisible to inspection
+  // (addEventListener). For a short window after each guided action, a capture listener cancels any submit event the
+  // user did not cause; real (trusted) pointer or key input from the user ends the window at once.
+  // Limits: form.submit() fires no event and cannot be cancelled here, and a hostile page that stops propagation in
+  // its own earlier window listener can still submit (docs/THREAT_MODEL.md).
+  const SUBMIT_GUARD_MS=1500;let submitGuard=null,preventedSubmissions=0;
+  function armSubmitGuard(){disarmSubmitGuard();const guard={prevented:0,timer:null};
+    guard.onSubmit=event=>{event.preventDefault();event.stopImmediatePropagation();guard.prevented++;preventedSubmissions++;if(!guard.executing)try{window.Redactron.onSubmissionPrevented?.();}catch{}};
+    guard.onUser=event=>{if(event.isTrusted)disarmSubmitGuard();};
+    addEventListener("submit",guard.onSubmit,true);for(const type of ["pointerdown","keydown"])addEventListener(type,guard.onUser,true);
+    guard.timer=setTimeout(disarmSubmitGuard,SUBMIT_GUARD_MS);submitGuard=guard;return guard;}
+  function disarmSubmitGuard(){const guard=submitGuard;if(!guard)return;submitGuard=null;clearTimeout(guard.timer);removeEventListener("submit",guard.onSubmit,true);for(const type of ["pointerdown","keydown"])removeEventListener(type,guard.onUser,true);}
+  // Submissions cancelled after an action's own report (scheduled by page script); content.js reports and resets.
+  function takePreventedSubmissions(){const count=preventedSubmissions;preventedSubmissions=0;return count;}
   function executeAction(node,action){node.scrollIntoView({behavior:"smooth",block:"center"});switch(action.action){case"click":node.click();break;case"fill":if("value"in node){const proto=node.tagName.toLowerCase()==="textarea"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;const setter=Object.getOwnPropertyDescriptor(proto,"value")?.set;if(setter)setter.call(node,action.value);node.dispatchEvent(new Event("input",{bubbles:true}));node.dispatchEvent(new Event("change",{bubbles:true}));}else if(node.isContentEditable)node.textContent=action.value;break;case"focus":node.focus();break;}}
   function updateGuide(context,status){showGuide({...guideContext,...context},status);}
   window.Redactron=window.Redactron||{};
-  Object.assign(window.Redactron,{proposeAction,executeProposal,cancelProposal,getConsequence,clearHighlight,hideGuide,showGuide,showEnded,updateGuide});
+  Object.assign(window.Redactron,{proposeAction,executeProposal,cancelProposal,getConsequence,clearHighlight,hideGuide,showGuide,showEnded,updateGuide,takePreventedSubmissions});
 })();

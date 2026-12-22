@@ -4,22 +4,24 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Redactron approvals</title>
+<link rel="stylesheet" href="../ui/tokens.css" />
 <link rel="stylesheet" href="sidepanel.css" />
 </head>
 <body>
   <header class="sp-header">
-    <h1>Redactron</h1>
-    <span id="status" class="sp-status" role="status" aria-live="polite">Connecting…</span>
+    <div class="r-brand"><img src="../icons/icon48.png" alt="" /><h1 class="r-wordmark">Redactron</h1></div>
+    <span id="status" class="r-chip" role="status" aria-live="polite">Connecting…</span>
   </header>
-  <main>
-    <p class="sp-note">Redactron never acts on a page without your approval here. Each approval covers one action on this page, and expires. Detection runs on this device and can miss sensitive values.</p>
-    <section class="sp-goal" aria-labelledby="goal-heading">
+  <main class="r-stack">
+    <p class="r-hint">Redactron never acts on a page without your approval here. Each approval covers one action on this page, and expires. Detection runs on this device and can miss sensitive values.</p>
+    <section class="r-card r-stack" aria-labelledby="goal-heading">
       <h2 id="goal-heading">Your goal (sensitive values hidden)</h2>
       <p id="goal" class="sp-goal-text">No guide is running. Start one from the Redactron popup.</p>
+      <p id="protection" class="r-hint" hidden></p>
     </section>
-    <section id="pending" class="sp-pending" aria-labelledby="pending-heading" hidden></section>
+    <section id="pending" class="sp-pending r-card r-stack" aria-labelledby="pending-heading" hidden></section>
     <p id="last" class="sp-last" role="status" aria-live="polite" tabindex="-1"></p>
-    <button id="stop" class="sp-button sp-secondary" type="button" disabled>Stop guide</button>
+    <div><button id="stop" class="r-button" type="button" disabled>Stop guide</button></div>
   </main>
   <script src="sidepanel.js"></script>
 </body>

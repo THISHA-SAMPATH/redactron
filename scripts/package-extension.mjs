@@ -28,7 +28,8 @@ const files = [
   "dist/ort-wasm-simd-threaded.wasm",
   "dist/ort-wasm-simd-threaded.mjs",
 ];
-files.push(...await walk("icons"), ...await walk("popup/fonts"), ...await walk("src"), ...await walk("sidepanel"));
+// Phase 15: ui/ holds the shared design system (tokens.css) that both extension pages link.
+files.push(...await walk("icons"), ...await walk("popup/fonts"), ...await walk("src"), ...await walk("sidepanel"), ...await walk("ui"));
 // Phase 8: worker sources are bundled into dist/ and never loaded from src/ at runtime. A rules-only build
 // (src/nerRelease.js) also leaves out the NER worker and its ONNX runtime, which could never run.
 const NER_RUNTIME = new Set(["dist/nerWorker.bundle.js", "dist/ort-wasm-simd-threaded.wasm", "dist/ort-wasm-simd-threaded.mjs"]);
@@ -43,6 +44,15 @@ const background = await readFile(join(root, manifestJson.background.service_wor
 const runtimeNeeds = [manifestJson.background.service_worker, manifestJson.action.default_popup, manifestJson.side_panel.default_path, "src/nerHost.html", "src/nerHost.js",
   ...[...background.matchAll(/files:\s*\[([^\]]+)\]/g)].flatMap(m => [...m[1].matchAll(/["']([^"']+)["']/g)].map(f => f[1])),
   ...(NER_MODEL_BUNDLED ? [...NER_RUNTIME] : [])];
+// Phase 15: every stylesheet, script and image an extension page links must be in the package too.
+for (const page of [manifestJson.action.default_popup, manifestJson.side_panel.default_path]) {
+  const html = await readFile(join(root, page), "utf8"), base = page.split("/").slice(0, -1);
+  for (const [, ref] of html.matchAll(/(?:href|src)="([^"#?:]+)"/g)) {
+    const parts = [...base];
+    for (const piece of ref.split("/")) { if (piece === "..") parts.pop(); else if (piece !== ".") parts.push(piece); }
+    runtimeNeeds.push(parts.join("/"));
+  }
+}
 const missing = runtimeNeeds.filter(file => !names.has(file));
 if (missing.length) throw new Error(`package would miss runtime files: ${missing.join(", ")}`);
 const entries = [...new Set(packaged)].sort().map(path => ({

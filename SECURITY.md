@@ -30,6 +30,7 @@ The invariant that inference sends nothing off the device therefore holds withou
 - Rule and NER quality varies by locale, language, encoding, DOM structure, model, browser, and hardware. Adversarial cloaking and obfuscation can evade extraction or detection.
 - A hash proves byte equality to a trusted expected digest; it does not prove that the model is benign, accurate, licensed correctly, or free of poisoning.
 - Explicit confirmation does not make a high-impact page action safe. Users must review the highlighted target and destination.
+- Redactron never submits a form, and cancels submissions that page script starts within 1.5 s of an approved action. It cannot stop `form.submit()` (no event fires), a page listener that runs before its own, or navigation and requests started without a form (`docs/KNOWN_LIMITATIONS.md`).
 - No component or release is claimed to be “100% secure.”
 
 ## Verification commands
@@ -37,8 +38,8 @@ The invariant that inference sends nothing off the device therefore holds withou
 ```powershell
 npm test                 # includes the 12 security invariants (tests/securityInvariants.test.js)
 npm run build
-npm run test:e2e
-npm run test:mutation    # 36 injected defects, all must be caught
+npm run test:e2e         # includes the form-submission bypass regressions (tests/e2e/formSubmission.spec.mjs)
+npm run test:mutation    # 42 injected defects, all must be caught
 npm run test:native      # headed; add -- --browser=chrome for Google Chrome Stable
 npm run test:lifecycle   # headed; real idle service-worker lifecycle
 ```

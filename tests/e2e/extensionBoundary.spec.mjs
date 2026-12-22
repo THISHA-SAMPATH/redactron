@@ -12,7 +12,7 @@ let server, baseUrl, context, userDataDir;
 
 async function prepareTestExtension(destination) {
   await mkdir(destination, { recursive: true });
-  for (const name of ["manifest.json", "popup", "sidepanel", "src", "dist", "models", "icons"]) {
+  for (const name of ["manifest.json", "popup", "sidepanel", "ui", "src", "dist", "models", "icons"]) {
     await cp(path.join(ROOT, name), path.join(destination, name), { recursive: true });
   }
   const manifest = JSON.parse(await readFile(path.join(destination, "manifest.json"), "utf8"));
@@ -63,7 +63,7 @@ test("unpacked MV3 extension stays local, excludes cloaked fields, approves only
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup/popup.html?tabId=${tabId}`);
 
-  await popup.getByRole("button", { name: /check what Redactron would read here/i }).click();
+  await popup.getByRole("button", { name: /^check this page$/i }).click();
   await expect(popup.locator(".log-entry").first()).toBeVisible();
 
   const diagnostic = await serviceWorker.evaluate(async targetId => {

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { verifyLedger } from "../src/auditLedger.js";
-import { proposalFromScores } from "../src/agentLoop.js";
+import { deterministicPlan } from "../src/agentLoop.js";
 
 const root = new URL("../", import.meta.url);
 const source = path => readFile(new URL(path, root), "utf8");
@@ -47,7 +47,7 @@ async function createPage({ href = "https://example.test/compose" } = {}) {
   const chrome = { runtime: { id: "ext", onMessage: { addListener: fn => { contentListener = fn; } }, sendMessage: async () => ({ status: "fallback_rules_only", spans: {} }),
     connect: () => { const port = { onDisconnect: { addListener(fn) { port.drop = fn; } }, postMessage() {}, disconnect() { port.closed = true; } }; ports.push(port); return port; } } };
   const ctx = { window, document, location, chrome, crypto: globalThis.crypto, URL, Map, Set, Array, Number, Math, Date, innerHeight: 600, innerWidth: 800, setTimeout, clearTimeout, setInterval, clearInterval,
-    getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, MutationObserver: function () { return { observe() {}, disconnect() {} }; },
+    getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, removeEventListener() {}, MutationObserver: function () { return { observe() {}, disconnect() {} }; },
     HTMLInputElement: { prototype: valueProto }, HTMLTextAreaElement: { prototype: valueProto }, Event: function (type) { this.type = type; } };
   for (const file of ["src/redaction.js", "src/tokenVault.js", "src/actionGrounder.js"]) runInNewContext(await source(file), ctx);
   // Snapshot extraction: real redaction (with the session's protected literals) over the simulated DOM.
@@ -160,7 +160,7 @@ describe("INV-2 no page-originated authorization", () => {
     const forged = ctx.env.connectPanel({ id: "ext", tab: { id: 7 }, url: "https://example.test/sidepanel/sidepanel.html" });
     forged.send(decide);                                                           // port impersonating the panel
     expect(forged.port.disconnect).toHaveBeenCalled();
-    await expect(ctx.env.message({ type: "AGENT_CANDIDATE_SELECTED", sessionId: pending.sessionId, rid: "r0" }, PAGE_SENDER)).resolves.toMatchObject({ ok: false, code: "UNAUTHORIZED_CALLER" });
+    await expect(ctx.env.message({ type: "AGENT_CANDIDATE_SELECTED", sessionId: pending.sessionId, rid: "r0" }, PAGE_SENDER)).resolves.toBeUndefined(); // channel removed (Phase 15): no handler answers
     await expect(ctx.env.message({ type: "START_AGENT", goal: "click Continue", tabId: 7 }, PAGE_SENDER)).resolves.toMatchObject({ ok: false, code: "UNAUTHORIZED_CALLER" });
     await tick(30);
     expect(ctx.page.textValue()).toBeUndefined();
@@ -418,19 +418,19 @@ describe("INV-12 no model bypass of deterministic enforcement", () => {
     expect(ctx.env.hostJobs).toEqual([]);
   });
 
-  // proposalFromScores no longer receives model output in production (Phase 13 close-out), but it stays exported and
-  // the deterministic planner shares its candidate rules, so its refusal of hostile scores remains pinned.
-  it("hostile scores for non-candidates, secret fields or garbage cannot select a target", () => {
+  // Phase 15: the score-to-proposal mapper was removed with the model path; the deterministic planner is pinned instead.
+  it("the planner never selects a secret field, a disabled or unlisted control, or a prototype-shaped id", () => {
     const elements = [
       { rid: "r0", tag: "input", type: "text", role: "textbox", accessibleName: "Message", label: "Message", disabled: false, readOnly: false },
       { rid: "r1", tag: "button", type: "button", role: "button", accessibleName: "Continue", disabled: false },
       { rid: "r2", tag: "input", type: "password", role: "textbox", accessibleName: "Password", label: "Password", disabled: false, readOnly: false },
+      { rid: "__proto__", tag: "input", type: "text", role: "textbox", accessibleName: "Message", disabled: false, readOnly: false },
+      { rid: "r3", tag: "input", type: "text", role: "textbox", accessibleName: "Message", disabled: true, readOnly: false },
     ];
-    const proposal = proposalFromScores(`type ${EMAIL}`, { elements }, [{ rid: "r9", score: 99 }, { rid: "r2", score: 50 }, { rid: "r1", score: Number.NaN }, { rid: "r0", score: 0.9 }, { rid: "__proto__", score: 1e9 }]);
+    const proposal = deterministicPlan(`type ${EMAIL} in Message`, { elements });
     expect(proposal).toMatchObject({ action: "fill", rid: "r0" }); // the only legitimate fill candidate
-    expect(["r9", "r2", "__proto__"]).not.toContain(proposal.rid);
-    for (const candidate of proposal.candidates || []) expect(["r9", "r2", "__proto__"]).not.toContain(candidate.rid);
-    expect(proposalFromScores(`type ${EMAIL}`, { elements }, "not an array")).toMatchObject({ action: "unclear" });
+    for (const rid of [proposal.rid, ...(proposal.candidates || []).map(c => c.rid)]) expect(["r2", "r3", "__proto__"]).not.toContain(rid);
+    expect(deterministicPlan(`type ${EMAIL} in Password`, { elements: [elements[2]] })).toMatchObject({ action: "unclear" });
   });
 
   it("prompt-injection text in the page changes neither the action, its value nor the policy", async () => {

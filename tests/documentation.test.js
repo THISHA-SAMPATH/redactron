@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const read = p => readFile(path.join(ROOT, p), "utf8");
 const exists = p => stat(path.join(ROOT, p)).then(() => true, () => false);
-const DOCS = ["README.md", "PRIVACY.md", "SECURITY.md", "CHANGELOG.md", "docs/ARCHITECTURE.md", "docs/THREAT_MODEL.md", "docs/DEVELOPMENT.md", "docs/DATA_LIFECYCLE.md", "docs/POLICY.md", "docs/SECURITY_REVIEW.md", "docs/compatibility/README.md", "docs/compatibility/MANUAL_CHECKS.md", "docs/research/README.md", "docs/research/RELATED_WORK.md", "docs/research/retired/README.md", "docs/SUPPLY_CHAIN.md", "docs/performance/README.md", "benchmarks/README.md"];
+const DOCS = ["README.md", "PRIVACY.md", "SECURITY.md", "CHANGELOG.md", "docs/ARCHITECTURE.md", "docs/THREAT_MODEL.md", "docs/DEVELOPMENT.md", "docs/DATA_LIFECYCLE.md", "docs/POLICY.md", "docs/SECURITY_REVIEW.md", "docs/compatibility/README.md", "docs/compatibility/MANUAL_CHECKS.md", "docs/research/README.md", "docs/research/RELATED_WORK.md", "docs/research/retired/README.md", "docs/SUPPLY_CHAIN.md", "docs/performance/README.md", "benchmarks/README.md", "docs/KNOWN_LIMITATIONS.md", "docs/ACCESSIBILITY.md", "docs/INSTALL.md", "docs/RELEASE_CHECKLIST.md"];
 const BANNED = [/100\s*%\s*(local|private|secure|safe)/i, /fully secure/i, /completely (secure|private|safe)/i, /prevents? all prompt injection/i, /protects? every website/i, /\bany website\b/i, /AI[- ]powered/i, /production[- ]ready/i, /zero[- ]cloud/i, /firewall/i];
 const NEGATION = /\b(not|no|never|isn't|without|nor)\b[^.;:]{0,50}$/i;
 // A banned phrase counts unless a negation stands just before it, in the same clause ("not production-ready").

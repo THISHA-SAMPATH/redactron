@@ -221,7 +221,7 @@ async function loadGrounder({ href = "https://example.test/compose?x=1" } = {}) 
   const registry = new Map([["r1", node], ["r2", other]]);
   const window = { Redactron: { resolveElement: rid => registry.get(rid) || null } };
   const document = { documentElement: { appendChild() {} }, createElement: () => ({ style: {}, appendChild() {}, addEventListener() {}, setAttribute() {}, attachShadow: () => ({ appendChild() {}, querySelectorAll: () => [] }) }) };
-  runInNewContext(await source("src/actionGrounder.js"), { window, document, location, crypto: globalThis.crypto, URL, innerHeight: 600, innerWidth: 800, setTimeout, clearTimeout, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), chrome: { runtime: { sendMessage: async () => {} } } });
+  runInNewContext(await source("src/actionGrounder.js"), { window, document, location, crypto: globalThis.crypto, URL, addEventListener() {}, removeEventListener() {}, innerHeight: 600, innerWidth: 800, setTimeout, clearTimeout, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), chrome: { runtime: { sendMessage: async () => {} } } });
   const elements = [{ rid: "r1", tag: "button", type: "button", role: "button", accessibleName: "Continue", disabled: false }];
   const refreshSnapshot = async () => ({ snapshot: { elements } });
   const propose = (id = PID, action = { action: "click", rid: "r1", targetName: "Continue", targetRole: "button" }, context = {}) => window.Redactron.proposeAction(action, elements, { proposalId: id, ...context });
@@ -495,5 +495,95 @@ describe("service worker policy enforcement", () => {
     await start(env);
     await waitFor(() => ledger(env).length, "receipt");
     await expect(verifyLedger(env.chrome.storage.local)).resolves.toMatchObject({ valid: true });
+  });
+});
+
+// ---------------- 6. Phase 15: form submission, at the logic level ----------------
+// Real submission semantics are verified in Chromium (tests/e2e/formSubmission.spec.mjs). These mocks model the
+// same DOM facts (activation target, form owner, label control, submit events) so the mutation suite can see them.
+async function loadSubmissionCase({ node, listeners = {} }) {
+  const window = { Redactron: { resolveElement: rid => rid === "r1" ? node : null } };
+  const document = { documentElement: { appendChild() {} }, createElement: () => ({ style: {}, appendChild() {}, addEventListener() {}, setAttribute() {}, attachShadow: () => ({ appendChild() {}, querySelectorAll: () => [] }) }) };
+  const location = { href: "https://example.test/page", origin: "https://example.test" };
+  const addEventListener = (type, fn) => { (listeners[type] ||= []).push(fn); };
+  const removeEventListener = (type, fn) => { listeners[type] = (listeners[type] || []).filter(item => item !== fn); };
+  runInNewContext(await source("src/actionGrounder.js"), { window, document, location, crypto: globalThis.crypto, URL, addEventListener, removeEventListener, innerHeight: 600, innerWidth: 800, setTimeout, clearTimeout, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }) });
+  const elements = [{ rid: "r1", tag: String(node.tagName).toLowerCase(), type: node.getAttribute("type") || "", role: "button", accessibleName: "Target", disabled: false }];
+  const propose = (action = { action: "click", rid: "r1" }) => window.Redactron.proposeAction(action, elements, { proposalId: PID });
+  const execute = binding => window.Redactron.executeProposal(PID, { binding, refreshSnapshot: async () => ({ snapshot: { elements } }) });
+  return { G: window.Redactron, propose, execute, listeners };
+}
+function domNode({ tag, type = "", attrs = {}, typeProp, form, control, closest = {}, onClick }) {
+  const node = { isConnected: true, nodeType: 1, tagName: tag.toUpperCase(), innerText: "Target", disabled: false, readOnly: false, tabIndex: 0, parentElement: null,
+    type: typeProp ?? type, getAttribute: name => name === "type" ? (type || null) : (attrs[name] ?? null),
+    getBoundingClientRect: () => ({ width: 100, height: 30, right: 110, bottom: 40, top: 10, left: 10 }), scrollIntoView() {},
+    click() { this.clicks = (this.clicks || 0) + 1; onClick?.(); },
+    closest: selector => selector in closest ? closest[selector] : (selector.split(",").includes(tag) ? node : null) };
+  if (form !== undefined) node.form = form;
+  if (control !== undefined) node.control = control;
+  return node;
+}
+const ACTIVATION = "a[href],area[href],button,input,label,summary,select,textarea";
+const FORM = { id: "f", action: "https://example.test/submit", getAttribute: name => name === "action" ? "/submit" : null };
+
+describe("Phase 15: clicks that submit a form are recognised however they are wired", () => {
+  it("a submit button outside its form, tied to it with form=, is a form submission", async () => {
+    const button = domNode({ tag: "button", type: "submit", form: FORM });
+    const { proposal } = await (await loadSubmissionCase({ node: button })).propose();
+    expect(proposal).toMatchObject({ blockedReason: "form_submission_blocked", display: { formSubmission: true } });
+  });
+
+  it("a focusable child inside a submit button submits through the button", async () => {
+    const button = domNode({ tag: "button", type: "submit", form: FORM });
+    const span = domNode({ tag: "span", closest: { [ACTIVATION]: button } });
+    const { proposal } = await (await loadSubmissionCase({ node: span })).propose();
+    expect(proposal).toMatchObject({ blockedReason: "form_submission_blocked", display: { formSubmission: true } });
+  });
+
+  it("a label passes activation to its submit-button control", async () => {
+    const button = domNode({ tag: "button", type: "submit", form: FORM });
+    const label = domNode({ tag: "label", control: button });
+    const { proposal } = await (await loadSubmissionCase({ node: label })).propose();
+    expect(proposal).toMatchObject({ blockedReason: "form_submission_blocked", display: { formSubmission: true } });
+  });
+
+  it("a button whose invalid type defaults to submit is a submission; type=button is not", async () => {
+    const odd = domNode({ tag: "button", type: "foo", typeProp: "submit", form: FORM });
+    expect((await (await loadSubmissionCase({ node: odd })).propose()).proposal.blockedReason).toBe("form_submission_blocked");
+    const plain = domNode({ tag: "button", type: "button", form: FORM });
+    const { proposal } = await (await loadSubmissionCase({ node: plain })).propose();
+    expect(proposal).toMatchObject({ blockedReason: null, display: { formSubmission: false } });
+  });
+
+  it("a fill into a field with an inline input or change handler is an unverifiable effect", async () => {
+    const field = domNode({ tag: "input", type: "text", attrs: { onchange: "this.form.requestSubmit()" }, form: FORM });
+    const { proposal } = await (await loadSubmissionCase({ node: field })).propose({ action: "fill", rid: "r1", value: "hello" });
+    expect(proposal).toMatchObject({ blockedReason: "unverified_page_effect", display: { unknownEffect: true } });
+  });
+
+  it("a submit event caused by an approved click is cancelled, reported honestly, and the guard is removed", async () => {
+    const listeners = {}, events = [];
+    const fire = () => { for (const fn of [...(listeners.submit || [])]) { const event = { prevented: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() {} }; fn(event); events.push(event); } };
+    const button = domNode({ tag: "button", type: "button", form: FORM, onClick: fire });
+    const page = await loadSubmissionCase({ node: button, listeners });
+    const { proposal } = await page.propose();
+    expect(proposal.blockedReason).toBeNull();
+    await expect(page.execute(proposal.binding)).resolves.toMatchObject({ ok: false, executed: true, reason: "submission_prevented" });
+    expect(events).toHaveLength(1);
+    expect(events[0].prevented).toBe(true);
+    expect(button.clicks).toBe(1);
+    // Trusted user input ends the guard window at once, so the user's own submit is never blocked.
+    for (const fn of [...(listeners.pointerdown || [])]) fn({ isTrusted: true });
+    expect(listeners.submit || []).toHaveLength(0);
+  });
+});
+
+describe("Phase 15: one definition of a secret field", () => {
+  it("the extractor and the grounder use the identical whole-word term list", async () => {
+    const pick = text => text.match(/const SECRET_TERMS=\/.*\/;/)?.[0];
+    const extractor = pick(await source("src/pageStateExtractor.js")), grounder = pick(await source("src/actionGrounder.js"));
+    expect(extractor).toBeTruthy();
+    expect(grounder).toBe(extractor);
+    expect(await source("src/actionGrounder.js")).not.toMatch(/SECRET_ATTRS?\b/);
   });
 });

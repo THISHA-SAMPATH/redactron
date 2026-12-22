@@ -40,7 +40,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 const dir = await mkdtemp(path.join(tmpdir(), "rx-lifecycle-")); const ext = path.join(dir, "ext"), profile = path.join(dir, "profile");
 await mkdir(ext, { recursive: true });
-for (const n of ["manifest.json", "popup", "sidepanel", "src", "dist", "models", "icons"]) await cp(path.join(ROOT, n), path.join(ext, n), { recursive: true }).catch(() => {});
+for (const n of ["manifest.json", "popup", "sidepanel", "ui", "src", "dist", "models", "icons"]) await cp(path.join(ROOT, n), path.join(ext, n), { recursive: true }).catch(() => {});
 const manifest = JSON.parse(await readFile(path.join(ext, "manifest.json"), "utf8")); manifest.host_permissions = ["http://127.0.0.1/*"];
 await writeFile(path.join(ext, "manifest.json"), JSON.stringify(manifest));
 

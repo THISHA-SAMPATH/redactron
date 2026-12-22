@@ -1,0 +1,98 @@
+{
+  "generated_by": "scripts/docs/capture-states.mjs",
+  "browser": "Google Chrome (chrome)",
+  "version": "159.0.8154.110",
+  "fixture": "tests/e2e/states-fixture.html (synthetic)",
+  "captures": [
+    {
+      "file": "docs/images/states/popup-initial.png",
+      "shows": "Popup before anything happens: goal field, page tools, empty activity.",
+      "how": "Opened with chrome.action.openPopup() on the fixture page."
+    },
+    {
+      "file": "docs/images/states/popup-initial-dark.png",
+      "shows": "Same, dark theme.",
+      "how": "prefers-color-scheme: dark emulated over CDP."
+    },
+    {
+      "file": "docs/images/states/popup-detection.png",
+      "shows": "Detection result after 'Check this page' (counts by type; the page is not changed).",
+      "how": "Real click on 'Check this page'."
+    },
+    {
+      "file": "docs/images/states/popup-storage-confirm.png",
+      "shows": "Destructive storage removal asks first and states what it deletes and what it can break.",
+      "how": "Fixture seeded one localStorage entry with fake contact data; 'Check site storage' then 'Review removal…'."
+    },
+    {
+      "file": "docs/images/states/popup-settings.png",
+      "shows": "Settings: privacy, permissions, detection, planner, audit receipts.",
+      "how": "Settings toggle pressed."
+    },
+    {
+      "file": "docs/images/states/popup-active.png",
+      "shows": "Popup while a guide waits for approval: status chip says 'Needs approval'.",
+      "how": "Guide started from the popup; the request is pending in the side panel."
+    },
+    {
+      "file": "docs/images/states/sidepanel-approval.png",
+      "shows": "Pending approval: action, value shown as its kind only, risk, what to check, acknowledgement, countdown, and what was hidden.",
+      "how": "Goal holds a fake email; the planner chose the Note field."
+    },
+    {
+      "file": "docs/images/states/sidepanel-keyboard.png",
+      "shows": "Keyboard only: acknowledgement ticked with Space, focus moved with Tab (focused: \"Approve\").",
+      "how": "Input.dispatchKeyEvent Tab/Space; no mouse."
+    },
+    {
+      "file": "docs/images/states/sidepanel-narrow-320.png",
+      "shows": "Pending approval at 320 CSS px wide.",
+      "how": "Emulation.setDeviceMetricsOverride width 320."
+    },
+    {
+      "file": "docs/images/states/sidepanel-zoom-200.png",
+      "shows": "Pending approval with 2x zoom (content reflows into half the width, like 200% browser zoom).",
+      "how": "CSS zoom: 2 on <html>; browser zoom itself cannot be set over CDP."
+    },
+    {
+      "file": "docs/images/states/sidepanel-approval-dark.png",
+      "shows": "Pending approval, dark theme.",
+      "how": "prefers-color-scheme: dark emulated over CDP."
+    },
+    {
+      "file": "docs/images/states/sidepanel-done.png",
+      "shows": "After approval: 'Done' only once the page confirmed the action.",
+      "how": "Approve pressed (real click)."
+    },
+    {
+      "file": "docs/images/states/sidepanel-stopped.png",
+      "shows": "Guide stopped by the user.",
+      "how": "'Stop guide' pressed."
+    },
+    {
+      "file": "docs/images/states/sidepanel-declined.png",
+      "shows": "Declined: nothing ran on the page.",
+      "how": "Decline pressed."
+    },
+    {
+      "file": "docs/images/states/sidepanel-blocked.png",
+      "shows": "Form submission: \"Blocked: Submitting forms is not allowed. Nothing was done on the page. (click · Send message)\"",
+      "how": "Goal names the form's submit button."
+    },
+    {
+      "file": "docs/images/states/sidepanel-reconnecting.png",
+      "shows": "Right after the service worker was stopped: \"Reconnecting to Redactron…\"",
+      "how": "ServiceWorker.stopAllWorkers over CDP."
+    },
+    {
+      "file": "docs/images/states/sidepanel-recovered.png",
+      "shows": "After reconnecting: \"Idle · no guide running\" / \"Not done: Redactron restarted, so the guide was ended. No action was taken. Start again from the Redactron popup.\"",
+      "how": "Panel reconnected on its own (port retry)."
+    },
+    {
+      "file": "docs/images/states/sidepanel-expired.png",
+      "shows": "Expired request: \"Not done: The approval request expired. Nothing was done on the page.\"",
+      "how": "Waited the real TTL; no clock was faked."
+    }
+  ]
+}

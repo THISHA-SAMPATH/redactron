@@ -20,7 +20,7 @@ const fixture=await readFile(`${ROOT}/tests/e2e/fixture.html`);
 const server=createServer((q,r)=>{r.writeHead(200,{"content-type":"text/html"});r.end(fixture);});await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const base=`http://127.0.0.1:${server.address().port}`;
 const dir=await mkdtemp(path.join(tmpdir(),"rx-native-"));const ext=path.join(dir,"ext"),profile=path.join(dir,"profile");await mkdir(ext,{recursive:true});
-for(const n of ["manifest.json","popup","sidepanel","src","dist","models","icons"])await cp(path.join(ROOT,n),path.join(ext,n),{recursive:true});
+for(const n of ["manifest.json","popup","sidepanel","ui","src","dist","models","icons"])await cp(path.join(ROOT,n),path.join(ext,n),{recursive:true});
 const m=JSON.parse(await readFile(path.join(ext,"manifest.json"),"utf8"));if(!process.argv.includes("--production-permissions"))m.host_permissions=["http://127.0.0.1/*"];await writeFile(path.join(ext,"manifest.json"),JSON.stringify(m));
 const BROWSER=(process.argv.find(a=>a.startsWith("--browser="))||"--browser=chromium").split("=")[1];
 if(!["chromium","chrome","msedge"].includes(BROWSER))throw new Error(`unknown --browser=${BROWSER}`);

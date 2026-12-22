@@ -48,6 +48,9 @@
   async function buildRedactedSnapshot() {
     return window.Redactron.extractSnapshot({maxElements:250,detectSensitive:texts=>chrome.runtime.sendMessage({type:"NER_DETECT",texts}),vault:activeSession?vault:null});
   }
+  // Phase 15: the submit guard (actionGrounder.js) cancelled a form submission that page script started after an
+  // approved action had already reported back. Tell the service worker, which ends the guide and says why.
+  window.Redactron.onSubmissionPrevented=()=>{const sessionId=activeSession;if(sessionId)chrome.runtime.sendMessage({type:"SUBMISSION_PREVENTED",sessionId}).catch(()=>{});};
   function guideContext(msg){return{sessionId:activeSession,stepNumber:Number.isSafeInteger(msg.context?.stepNumber)?msg.context.stepNumber:undefined};}
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

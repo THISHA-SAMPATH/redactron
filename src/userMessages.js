@@ -55,6 +55,8 @@ export const MESSAGES = Object.freeze({
   TARGET_REJECTED: "The control changed or disappeared before the action ran. " + NOTHING,
   PLACEHOLDER_UNRESOLVED: "The value to enter isn't one you typed in your goal, so Redactron won't enter it. " + NOTHING,
   EXECUTION_MISMATCH: "The page reported something different from what you approved, so the guide stopped.",
+  // Phase 15: the approved action ran, then page script tried to submit a form. Honest: the action did happen.
+  SUBMISSION_PREVENTED: "The approved step ran, but the page then tried to submit a form. Redactron cancelled that submission and stopped the guide. Check the page before you continue.",
   EXECUTION_REFUSED: "The page refused the action. " + NOTHING,
   // Scanning, detection, storage
   REDACTION_COMPLETE: "Sensitive values on this page were redacted before planning.",
@@ -92,6 +94,7 @@ export const PAGE_REASONS = Object.freeze({
   stale_or_modified_target: "the control changed",
   unknown_proposal: "no matching request was waiting",
   unresolved_placeholder: "the value isn't one from your goal",
+  submission_prevented: "the page tried to submit a form after the action, and Redactron cancelled it",
 });
 
 const GENERIC = "Something went wrong. " + NOTHING;
@@ -105,6 +108,16 @@ export function userMessage(code, detail) {
 // Readable labels for side-panel risk badges and goal placeholders.
 export const RISK_TEXT = Object.freeze({ LOW: "Low risk", MEDIUM: "Medium risk", ELEVATED: "Elevated risk", HIGH: "High risk" });
 const PLACEHOLDER_KIND = Object.freeze({ EMAIL: "email address", PHONE: "phone number", CREDIT_CARD: "card number", PAN: "PAN", AADHAAR: "Aadhaar number", SSN: "Social Security number", IBAN: "IBAN", IP: "IP address", IPV4: "IP address", PASSWORD: "password", DATE_OF_BIRTH: "date of birth", ADDRESS: "address", PERSON: "name", ID_NUM: "ID number", NUMERIC_ID: "ID number", UUID: "identifier", JWT: "token", BEARER_TOKEN: "token", GITHUB_TOKEN: "GitHub token", GOOGLE_API_KEY: "API key", AWS_ACCESS_KEY: "AWS key", AWS_ARN: "AWS resource name", AZURE_ID: "Azure ID", PRIVATE_KEY: "private key", VENDOR_SECRET_KEY: "secret key", SECRET: "secret" });
+// Phase 15: "email address (2), phone number (1)" from {EMAIL:2,PHONE:1}. Counts and kinds only, never values.
+export function describeCounts(counts) {
+  const merged = new Map();
+  for (const [type, n] of Object.entries(counts || {})) {
+    if (!/^[A-Z][A-Z0-9_]{0,39}$/.test(type) || !Number.isInteger(n) || n <= 0) continue;
+    const kind = PLACEHOLDER_KIND[type] || "other sensitive value";
+    merged.set(kind, (merged.get(kind) || 0) + n);
+  }
+  return [...merged].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([kind, n]) => `${kind} (${n})`).join(", ");
+}
 // "[GOAL_EMAIL_1]" -> "‹your email address, hidden›". Only the kind is shown, never the value.
 export function describePlaceholder(value) {
   return String(value ?? "").replace(/\[GOAL_([A-Z][A-Z0-9_]*?)_\d+\]/g, (_, kind) => `‹your ${PLACEHOLDER_KIND[kind] || "sensitive value"}, hidden›`);

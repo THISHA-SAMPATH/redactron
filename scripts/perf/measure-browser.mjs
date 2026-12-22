@@ -36,14 +36,18 @@ const fixture = await readFile(`${ROOT}/tests/e2e/fixture.html`, "utf8");
 // Controls are laid out in a compact grid at the top so they are inside the viewport: extraction only reads
 // on-screen elements (isVisible), so controls below the fold would not be measured at all.
 const page = (rows, inputs) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic ${rows}/${inputs}</title><style>body{margin:4px;font:10px sans-serif}.g{display:grid;grid-template-columns:repeat(20,1fr);gap:1px}.g input,.g a{font-size:9px;width:100%;box-sizing:border-box;height:14px;padding:0}</style></head><body><h1>Directory</h1><form class="g">${Array.from({ length: inputs }, (_, i) => `<input aria-label="Field ${i}" name="f${i}" value="user${i}@example.test">`).join("")}</form><div class="g">${Array.from({ length: Math.ceil(inputs / 5) }, (_, i) => `<a href="#l${i}">Link ${i}</a>`).join("")}</div><button id="go">Continue</button>${Array.from({ length: rows }, (_, i) => `<p>Row ${i}: contact user${i}@example.test or +1 555 01${String(i % 100).padStart(2, "0")}</p>`).join("")}</body></html>`;
-const PAGES = { small: null, medium: page(100, 40), large: page(1000, 300) };
-const server = createServer((q, r) => { r.writeHead(200, { "content-type": "text/html; charset=utf-8" }); const k = (q.url.match(/^\/(medium|large)/) || [])[1]; r.end(k ? PAGES[k] : fixture); });
+// Phase 15: a hostile page. 250 on-screen buttons whose names are long, regex-stressing runs (digit runs,
+// near-emails, near-IBANs, dotted numbers), within the extractor's per-field limits. Synthetic; no real data.
+const hostileName = i => [`${"9".repeat(18)}-${i}`, `a${i}@b.${"c".repeat(40)}`, `GB${String(i).padStart(2, "0")} ${"ABCD ".repeat(8)}`, `${"1.".repeat(30)}${i}`, `Bearer ${"x".repeat(60)}`, `+${"1 ".repeat(20)}${i}`].join(" ");
+const hostile = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hostile 250</title><style>body{margin:2px;font:6px sans-serif}.g{display:grid;grid-template-columns:repeat(25,1fr);gap:1px}.g button{font-size:5px;height:10px;overflow:hidden;padding:0}</style></head><body><div class="g">${Array.from({ length: 250 }, (_, i) => `<button aria-label="${hostileName(i)}" title="${hostileName(i + 1)}">${hostileName(i + 2)}</button>`).join("")}</div></body></html>`;
+const PAGES = { small: null, medium: page(100, 40), large: page(1000, 300), hostile };
+const server = createServer((q, r) => { r.writeHead(200, { "content-type": "text/html; charset=utf-8" }); const k = (q.url.match(/^\/(medium|large|hostile)/) || [])[1]; r.end(k ? PAGES[k] : fixture); });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
 const dir = await mkdtemp(path.join(tmpdir(), "rx-perf-")); const ext = path.join(dir, "ext"), profile = path.join(dir, "profile");
 await mkdir(ext, { recursive: true });
-for (const n of ["manifest.json", "popup", "sidepanel", "src", "dist", "models", "icons"]) await cp(path.join(ROOT, n), path.join(ext, n), { recursive: true }).catch(() => {});
+for (const n of ["manifest.json", "popup", "sidepanel", "ui", "src", "dist", "models", "icons"]) await cp(path.join(ROOT, n), path.join(ext, n), { recursive: true }).catch(() => {});
 const manifest = JSON.parse(await readFile(path.join(ext, "manifest.json"), "utf8"));
 manifest.host_permissions = ["http://127.0.0.1/*"];
 await writeFile(path.join(ext, "manifest.json"), JSON.stringify(manifest));
@@ -147,7 +151,7 @@ try {
 
   // ---------- page extraction and redaction ----------
   const tabIdOf = urlPattern => cdp.evaluate(popup.s, `(async()=>(await chrome.tabs.query({url:${JSON.stringify(urlPattern)}}))[0]?.id??null)()`);
-  for (const [name, url] of [["small", "/fixture.html"], ["medium", "/medium"], ["large", "/large"]]) {
+  for (const [name, url] of [["small", "/fixture.html"], ["medium", "/medium"], ["large", "/large"], ["hostile", "/hostile"]]) {
     const tab = name === "small" ? fixtureTab : await openTab(base + url);
     await sleep(800);
     const contexts = [];
@@ -170,7 +174,7 @@ try {
       await closeTab(fresh);
     }
     out.extraction[name] = {
-      page: name === "small" ? "tests/e2e/fixture.html" : name === "medium" ? "100 text rows + 40 inputs + 8 links" : "1000 text rows + 300 inputs + 60 links",
+      page: name === "small" ? "tests/e2e/fixture.html" : name === "medium" ? "100 text rows + 40 inputs + 8 links" : name === "large" ? "1000 text rows + 300 inputs + 60 links" : "hostile: 250 buttons, each name/title/text a long regex-stressing run",
       scanRoundTripMs: { cold: stats([scan[0].ms, ...coldScans]), coldIncludes: "first scan of a fresh document: script injection + extraction + redaction + messaging", warm: stats(scan.slice(1).map(x => x.ms)) },
       elementsInSnapshot: split?.els ?? null, hits: split?.hits ?? scan[0].hits,
       inPage: split ? { extractionMs: stats(split.ex), redactionMs: stats(split.rd), totalMs: stats(split.tot) } : "isolated world not found",

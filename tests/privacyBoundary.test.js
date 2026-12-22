@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
-import { buildUserPrompt, parseAgentResponse } from "../src/agentLoop.js";
+import { deterministicPlan } from "../src/agentLoop.js";
 
 const root = new URL("../", import.meta.url);
 const PID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const TIMERS = {setTimeout,clearTimeout,setInterval,clearInterval};
-const GROUNDER_ENV = {...TIMERS,crypto:globalThis.crypto,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
+const GROUNDER_ENV = {...TIMERS,addEventListener(){},removeEventListener(){},crypto:globalThis.crypto,location:{href:"https://example.test/",origin:"https://example.test"},URL,innerHeight:600,innerWidth:800,scrollY:0,scrollX:0,getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})};
 async function source(path) { return readFile(new URL(path, root), "utf8"); }
 function mockElement(){return{style:{},className:"",listeners:{},children:[],setAttribute(){},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(child){this.children.push(child);},append(...children){this.children.push(...children);},attachShadow(){const shadow={children:[],appendChild(child){this.children.push(child);},querySelectorAll(){return[];}};this.shadowRoot=shadow;return shadow;},set textContent(value){this._text=value;},get textContent(){return`${this._text||""}${(this.children||[]).map(child=>child.textContent||"").join(" ")}`;},remove(){}};}
 
@@ -79,19 +79,13 @@ describe("local privacy boundary",()=>{
     expect(india.hits.some(h=>h.type==="PAN")).toBe(true);
     expect(india.hits.some(h=>h.type==="AADHAAR"&&h.original==="234567890124")).toBe(true);
     expect(india.hits.some(h=>h.type==="AADHAAR"&&h.original==="234567890123")).toBe(false);
-    const credentials=window.Redactron.redactText("Bearer abc.def_token GitHub ghp_123456789012345678901234 AWS AKIA1234567890ABCDEF");
+    const credentials=window.Redactron.redactText("Bearer abc.def_token_0123456 GitHub ghp_123456789012345678901234 AWS AKIA1234567890ABCDEF");
     expect(credentials.hits.map(h=>h.type)).toEqual(expect.arrayContaining(["BEARER_TOKEN","GITHUB_TOKEN","AWS_ACCESS_KEY"]));
   });
 
-  it("sanitizes goals and candidate accessible names before prompt serialization",()=>{
-    const prompt=buildUserPrompt({goal:"Email alice@example.com about 9876543210",snapshot:{url:"https://example.test/alice%40example.test",title:"Owner alice@example.com",elements:[{rid:"r1",tag:"button",role:"button",label:"Contact alice@example.com",text:"phone 9876543210"}]},history:[]});
-    expect(prompt).not.toContain("alice@example.com");expect(prompt).not.toContain("9876543210");
-  });
-
-  it("rejects malformed JSON, unknown actions, invalid targets and oversized fills",()=>{
-    for(const text of ["not-json",JSON.stringify({action:{type:"delete",rid:"r1"},reason:"bad"}),JSON.stringify({action:{type:"click",rid:"bad"},reason:"bad"}),JSON.stringify({action:{type:"fill",rid:"r2",value:"x".repeat(501)},reason:"bad"}),JSON.stringify({action:{type:"click",rid:"r4"},reason:"ok",extra:true})]) expect(()=>parseAgentResponse(text)).toThrow("INVALID_AGENT_RESPONSE");
-    expect(parseAgentResponse(JSON.stringify({action:{type:"click",rid:"r4"},reason:"Open target"}))).toMatchObject({action:"click",rid:"r4"});
-    expect(parseAgentResponse(JSON.stringify({action:null,reason:"No unique target"})).action).toBe("unclear");
+  it("the plan derived from a goal and page holding PII carries no original value",()=>{
+    const plan=deterministicPlan("Email alice@example.com about 9876543210",{url:"https://example.test/alice%40example.test",title:"Owner alice@example.com",elements:[{rid:"r1",tag:"button",role:"button",accessibleName:"Email",label:"Contact alice@example.com",text:"phone 9876543210",disabled:false}]});
+    expect(JSON.stringify(plan)).not.toContain("alice@example.com");expect(JSON.stringify(plan)).not.toContain("9876543210");
   });
 
   it("has strict target resolution and no fuzzy fallback",async()=>{

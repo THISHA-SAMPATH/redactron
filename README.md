@@ -41,15 +41,15 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/POLICY.md](docs/POL
 
 ## Screenshots
 
-These come from the real extension in Google Chrome 159, on a synthetic local test page; every value shown is fake. Regenerate them with `node scripts/docs/capture-screenshots.mjs`.
+These come from the real extension in Google Chrome 159, on a synthetic local test page; every value shown is fake. Regenerate them with `node scripts/docs/capture-states.mjs` (popup and side panel; every state is in [docs/images/states/](docs/images/states/)) and `node scripts/docs/capture-screenshots.mjs` (page overlay).
 
 | Popup | Side panel: approval request | Side panel: after the page confirmed |
 |---|---|---|
-| ![Popup with a goal typed](docs/images/popup-start.png) | ![Approval request with risk and reasons](docs/images/sidepanel-approval.png) | ![Outcome after execution](docs/images/sidepanel-done.png) |
+| ![Popup before a guide starts](docs/images/states/popup-initial.png) | ![Approval request with risk and reasons](docs/images/states/sidepanel-approval.png) | ![Outcome after execution](docs/images/states/sidepanel-done.png) |
 
 | Page: information-only guide bar and highlight | Popup settings: privacy and permissions |
 |---|---|
-| ![Page overlay](docs/images/page-overlay.png) | ![Settings](docs/images/popup-settings.png) |
+| ![Page overlay](docs/images/page-overlay.png) | ![Settings](docs/images/states/popup-settings.png) |
 
 ## What is implemented
 
@@ -61,6 +61,8 @@ These come from the real extension in Google Chrome 159, on a synthetic local te
   - JWTs, PEM private keys, cloud and API keys, bearer tokens;
   - dates of birth and passwords, but only after a keyword (`src/redaction.js`).
 - **Guided actions** (click, fill, focus) on the page you invoked Redactron on. Each one needs side-panel approval.
+  - **Never submits a form.** A click is judged by what it really activates (a child of a submit button, a label for one, a submit button tied to its form with `form="id"`, a button with an invalid `type`), and is blocked before approval. For 1.5 s after each approved action, a submission started by page script is cancelled and the guide stops. `form.submit()` and some page-script tricks cannot be stopped from an extension; see [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+  - "type X into Note" or "fill Email with X" types only X into the named field. A field phrase is split off only when it names a real field on the page.
 - **Approval binding and replay protection.**
   - An approval is tied to the session, the proposal ID, a 128-bit binding nonce, the page URL and path, and the exact target.
   - Consumed proposal IDs are refused.
@@ -68,13 +70,14 @@ These come from the real extension in Google Chrome 159, on a synthetic local te
 - **Capability limits.** Each guide is bound to one origin and allows at most 12 steps. It ends after 30 minutes in total or 15 minutes without a decision. Stop revokes it immediately. If the service worker restarts, the guide ends and nothing runs.
 - **Goal secrets.** Originals never reach the planner, logs, session storage, the side panel or audit receipts. They go to the page only inside an approved fill.
 - **Local audit receipts.** A SHA-256 hash chain in `chrome.storage.local` holds metadata only: time, origin, action type, entity counts and the decision. It keeps at most 500 receipts or 30 days, and you can export or clear it from the popup.
-- **Storage exposure check.** Finds sensitive values in the current site's `localStorage` and `sessionStorage`, and removes the found entries when you press remove.
+- **Storage exposure check.** Finds sensitive values in the current site's `localStorage` and `sessionStorage`. Removing them takes a second, explicit step that says how many entries go from which storage and what that can break (sign-out, lost settings).
 - **Honest outcomes.** Done, declined, blocked, stopped and failed are distinct. Failures never claim success. Every message comes from a fixed catalogue with no page values (`src/userMessages.js`).
-- **Accessibility basics.**
-  - Focus management in the side panel.
-  - Screen-reader labels and live status.
-  - WCAG AA text contrast, checked by a test.
-  - Reduced-motion support.
+- **Accessibility** ([docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)).
+  - Keyboard-only approval, focus management and visible focus in the side panel.
+  - Screen-reader labels, live status, and words (not only colour) for every state.
+  - WCAG AA text contrast and 3:1 control borders in light and dark themes, checked by a test.
+  - Reflow at 320 px and 2× zoom without horizontal scrolling, and reduced motion, checked in a real browser.
+- **One restrained interface.** Popup and side panel share one design system (`ui/tokens.css`). The side panel shows what was hidden from planning, as kinds and counts only. Screenshots of every state: [docs/images/states/](docs/images/states/).
 
 ## Status of everything else
 
@@ -102,19 +105,21 @@ npm run build
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and choose the repository root (the folder that contains `manifest.json`), not `dist/`.
-3. Pin Redactron. On a normal `https://` page, click the icon, describe your goal and press **start guiding**.
+3. Pin Redactron. On a normal `https://` page, click the icon, describe your goal and press **Start guiding**.
 4. Approve or decline each step in the side panel. Stop at any time from the popup, the side panel or the bar on the page.
 
-To build the store zip: `npm run package` writes `dist/redactron-chrome-mv3.zip` and fails if a runtime file is missing.
+To build the store zip: `npm run package` writes `dist/redactron-chrome-mv3.zip` and fails if a runtime file is missing, including any file an extension page links.
+
+Step-by-step install, update and removal, with what each permission does: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Run the tests
 
 ```bash
-npm test                 # unit and integration tests, about 340, mocked chrome APIs
-npm run test:e2e         # Playwright Chromium, real extension, synthetic fixture
+npm test                 # unit and integration tests, about 360, mocked chrome APIs
+npm run test:e2e         # Playwright Chromium: real extension, form-submission bypasses, secret fields, accessibility
 npm run test:native      # headed: real toolbar popup + native side panel (add -- --browser=chrome for Chrome Stable)
 npm run test:lifecycle   # headed, about 4 min: real idle service-worker termination, wake, resource use
-npm run test:mutation    # 36 injected defects; every one must be caught
+npm run test:mutation    # 42 injected defects; every one must be caught
 ```
 
 Development setup, every test, troubleshooting: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
@@ -157,6 +162,7 @@ The full lists are in [SECURITY.md](SECURITY.md), [docs/THREAT_MODEL.md](docs/TH
 - **Detection is incomplete.** Names, addresses, obfuscated values and many formats are missed. Treat redaction as best effort.
 - **Approval is not judgement.** A hostile page can label a control misleadingly. Redactron shows what will happen, but you decide.
 - **A compromised browser or renderer is out of scope.** So are event handlers Redactron cannot see, and a page that changes the DOM in the instant between the final check and the click.
+- **Form submissions that page script starts in ways an extension cannot intercept** (`form.submit()`, a capture listener the page registered first, a delayed submission after the 1.5 s guard): see [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
 - **Values outside Redactron's control.** The page keeps whatever is typed into it, and browser and OS memory are outside the extension's control.
 - **Network.** Redactron makes no network requests of its own. The extension's CSP limits `connect-src` to the extension itself, and it has no host permissions.
 
@@ -170,6 +176,8 @@ The full lists are in [SECURITY.md](SECURITY.md), [docs/THREAT_MODEL.md](docs/TH
   - [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md);
   - [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md): invariants INV-1…12 and the mutation suite;
   - [docs/POLICY.md](docs/POLICY.md) and [docs/DATA_LIFECYCLE.md](docs/DATA_LIFECYCLE.md).
+- **Users:** [docs/INSTALL.md](docs/INSTALL.md), [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md), [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
+- **Release:** [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) (what is automated, and the manual checks still pending).
 - **Privacy:** [PRIVACY.md](PRIVACY.md).
 - **Dependencies, licences, models:**
   - [docs/SUPPLY_CHAIN.md](docs/SUPPLY_CHAIN.md);

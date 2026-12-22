@@ -262,7 +262,7 @@ function fakeDocument() {
     };
     return n;
   };
-  for (const id of ["status", "goal", "pending", "last", "stop"]) { const n = node(id === "stop" ? "button" : "p"); n.id = id; if (id === "pending") n.hidden = true; if (id === "stop") n.disabled = true; }
+  for (const id of ["status", "goal", "protection", "pending", "last", "stop"]) { const n = node(id === "stop" ? "button" : "p"); n.id = id; if (id === "pending" || id === "protection") n.hidden = true; if (id === "stop") n.disabled = true; }
   Object.assign(doc, { getElementById: id => byId.get(id) || null, createElement: node, byId });
   return doc;
 }
@@ -285,6 +285,21 @@ describe("side panel", () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
+  it("Phase 15: shows what was hidden from planning as kinds and counts, and a page flag with no matching rule", async () => {
+    const p = await loadPanel();
+    const pending = { ...CONFIRM(), summary: { ...CONFIRM().summary, flags: { sensitiveValue: true, navigation: true } } };
+    p.push({ running: true, stepNumber: 1, goal: "g", protection: { goal: "email address (1)", page: "phone number (2)", pageScanned: true }, pending, last: null });
+    expect(p.$("protection").hidden).toBe(false);
+    expect(p.$("protection").textContent).toBe("Hidden from planning. In your goal: email address (1). On this page: phone number (2).");
+    expect(p.$("pending").textContent).toContain("It opens another page on this site"); // no NAVIGATION rule here, so the flag shows
+    expect(p.$("status").className).toBe("r-chip r-chip-attention");
+    p.push({ running: true, stepNumber: 1, goal: "g", protection: { goal: "", page: "", pageScanned: true }, pending: null, last: null });
+    expect(p.$("protection").textContent).toBe("Hidden from planning. On this page: nothing detected in the controls Redactron reads.");
+    expect(p.$("status").className).toBe("r-chip r-chip-active");
+    p.push({ running: false, protection: null, pending: null, last: null });
+    expect(p.$("protection").hidden).toBe(true);
+  });
+
   it("explains what, the risk, and why approval is required, and moves focus to the request", async () => {
     const p = await loadPanel();
     p.push({ running: true, stepNumber: 2, goal: "type ‹your email address, hidden›", pending: CONFIRM(), last: null });
@@ -293,9 +308,10 @@ describe("side panel", () => {
     expect(text).toContain("Text to enter: ‹your email address, hidden›");
     expect(text).not.toContain("[GOAL_EMAIL_1]");
     expect(text).toContain("Elevated risk");
-    expect(text).toContain("A sensitive value from your goal will be entered");
     expect(text).toContain("Every page action needs your approval");
+    // Phase 15: the policy rule and the page flag say the same thing; it is listed once (the rule's text).
     expect(text).toContain("A sensitive value from your goal will be typed.");
+    expect(text).not.toContain("A sensitive value from your goal will be entered");
     expect(text).not.toContain("page text"); // malformed rule ids are dropped
     expect(text).toMatch(/expires in 1:30/);
     expect(p.$("status").textContent).toBe("Guiding · step 2 · waiting for your approval");
@@ -367,19 +383,20 @@ describe("static UI checks", () => {
   const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const tokens = (css, block) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map(m => [m[1], m[2]]));
 
-  it("side panel text colours meet WCAG AA (4.5:1) in light and dark themes", async () => {
-    const css = await source("sidepanel/sidepanel.css");
+  it("shared design-system text colours meet WCAG AA (4.5:1) and borders 3:1, in light and dark themes", async () => {
+    const css = await source("ui/tokens.css");
     const light = tokens(css, css.split("@media")[0]), dark = { ...light, ...tokens(css, css.match(/@media \(prefers-color-scheme: dark\)[^}]*\}[^}]*\}/)[0]) };
     for (const theme of [light, dark]) {
       for (const [fg, bg] of [["ink", "bg"], ["ink", "card"], ["muted", "bg"], ["muted", "card"], ["on-accent", "accent"], ["high", "high-bg"], ["ok", "ok-bg"], ["warn", "warn-bg"]])
         expect(contrast(theme[fg], theme[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      for (const fg of ["accent"]) for (const bg of ["bg", "card"]) expect(contrast(theme[fg], theme[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      for (const bg of ["bg", "card"]) expect(contrast(theme.border, theme[bg]), `border on ${bg}`).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it("popup text tokens meet WCAG AA on the paper background", async () => {
-    const css = await source("popup/popup.css");
-    const t = tokens(css, css.slice(css.indexOf(":root"), css.indexOf("}", css.indexOf(":root"))));
-    for (const fg of ["ink", "ink-soft", "ink-faint", "red", "gold", "ok", "warn", "err"]) expect(contrast(t[fg], t.paper), fg).toBeGreaterThanOrEqual(4.5);
+  it("popup and side panel use only the shared colour tokens (no stray hex colours)", async () => {
+    for (const file of ["popup/popup.css", "sidepanel/sidepanel.css"]) expect((await source(file)).match(/#[0-9a-f]{3,8}\b/gi) || [], file).toEqual([]);
+    for (const file of ["popup/popup.html", "sidepanel/sidepanel.html"]) expect(await source(file), file).toContain('href="../ui/tokens.css"');
   });
 
   it("page overlay stays informational: no approval wording, labelled, status role, and no goal text", async () => {

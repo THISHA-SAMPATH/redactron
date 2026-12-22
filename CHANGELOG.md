@@ -1,5 +1,47 @@
 # Changelog
 
+## Unreleased — Phase 15: form-submission fix, interface rebuild, release candidate
+
+**Security (high severity, fixed).** A guided click could submit a form without the form-submission block applying. Confirmed in Chromium before the fix:
+- a submit button outside its `<form>` but linked with `form="id"`;
+- a click on a `<span>` inside a submit button;
+- a click on a `<label>` for a submit button;
+- a `<button>` with an invalid `type` (which defaults to submit).
+
+Fix (`src/actionGrounder.js`): consequence inspection now follows HTML's activation rules (the nearest activatable ancestor, label → control) and the real form owner. In addition, for 1.5 s after each approved action, a capture-phase guard cancels any `submit` event the user did not cause. The guide then stops with "Redactron cancelled that submission" (`SUBMISSION_PREVENTED`, receipt `submission_prevented`); it is never reported as done. Inline `oninput`/`onchange`/key handlers on a field now block a fill as an unverified page effect. Regression tests run in real Chromium: `tests/e2e/formSubmission.spec.mjs`. The paths an extension cannot stop are listed in `docs/KNOWN_LIMITATIONS.md`.
+
+**Security and privacy hardening**
+- Secret fields are recognised from whole words in name, id, autocomplete, aria-label, placeholder **and `<label>` text**, with camelCase/snake_case split. One shared term list lives in the grounder and the extractor (a test keeps them identical). "shipping" no longer reads as "pin".
+- The popup's candidate-selection channel (`AGENT_CANDIDATE_SELECTED`) is removed. The side panel is the only place a choice can be made.
+- Dead LLM-era planner code (`SYSTEM_PROMPT`, prompt builder, response parser) is removed; its tests now cover the deterministic planner.
+- The block message names the specific rule (for example form submission) instead of the generic page block.
+
+**Detection (measured, `benchmarks/results/phase15/`)**
+- `BEARER_TOKEN` needs at least 16 characters after `Bearer `, so prose such as "bearer of this letter" is no longer redacted. corpus_v2 test precision 0.963 → 0.969 and FPR 0.164 → 0.150; recall unchanged. Cost: real tokens of 12–15 characters are missed (unit-tested; no corpus has one).
+- `AZURE_ID` is renamed `UUID`, and the duplicate UUID rule is removed (label change only).
+
+**Planner fixes found while capturing the interface**
+- A control in an open dialog wins over a same-named control behind it.
+- A goal placeholder's index digit no longer skews ranking ("[GOAL_EMAIL_1]" matched "Unrelated control 1").
+- "type X into NAME" and "fill NAME with X" split the value from the field name when NAME is a real field.
+- Labelled fields now get their `<label>` text as an accessible name.
+
+**Interface**
+- One restrained design system (`ui/tokens.css`) shared by the popup and side panel, light and dark. Colour and icon identity are kept; the handwritten face is used only for the wordmark.
+- The popup has a status chip (Idle / Guiding / Needs approval), page tools ("Check this page", "Check site storage") and a two-step storage removal that says how many entries go from where, with Cancel focused first.
+- The side panel shows what was hidden from planning as kinds and counts, and one de-duplicated "What to check" list.
+- Removed: framer-motion (bundle 304 KB → 172 KB), the decorative marker strip and arrows, and seeded demo log entries.
+
+**Accessibility:** keyboard-only approval, focus on new requests, live regions, word labels for every state, WCAG AA contrast in both themes, reflow at 320 px and 2× zoom, reduced motion (`docs/ACCESSIBILITY.md`, `tests/e2e/uiAccessibility.spec.mjs`).
+
+**Evidence and documentation**
+- Screenshots of every state from the real extension: `docs/images/states/` (`scripts/docs/capture-states.mjs`).
+- Performance re-measured, including a hostile 250-control page: `docs/performance/README.md`.
+- Added `docs/KNOWN_LIMITATIONS.md`, `docs/ACCESSIBILITY.md`, `docs/INSTALL.md` and `docs/RELEASE_CHECKLIST.md`. The manual checks M1–M4, M6, M11 and M12 have step-by-step instructions and are **pending**.
+- Mutation suite: 42 mutations (M38–M43 cover activation target, label control, form owner, the guard, the worker's handling and the late report's session check).
+
+**Not changed (owner decisions):** the `offscreen` permission and `'wasm-unsafe-eval'` (deferred); the "Web Copilot" name in the manifest (flagged as a trademark concern).
+
 ## Unreleased — Apache-2.0 licence
 
 - **Redactron is now licensed under the Apache License 2.0** (owner decision).

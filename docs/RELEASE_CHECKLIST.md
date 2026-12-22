@@ -1,0 +1,57 @@
+# Release checklist
+
+For a maintainer preparing a release candidate. Every box needs a recorded result; a box that was not run stays unticked and is listed as such in the release notes. Commands are run from the repository root on the exact commit being released.
+
+## 1. Clean state
+
+- [ ] `git status` is clean and `git log -1` is the commit you mean to release (record the hash).
+- [ ] `npm ci` (exact versions from `package-lock.json`).
+- [ ] `npm audit`: record the result; any advisory is assessed in `docs/SUPPLY_CHAIN.md`.
+- [ ] Vitest is still pinned at exactly 4.1.12 and `onnxruntime-web` at 1.31.1 (`package.json`).
+
+## 2. Automated checks
+
+| Command | Expected | Notes |
+|---|---|---|
+| `npm test` | all pass | unit and integration, mocked chrome APIs |
+| `npm run test:e2e` | all pass | Playwright Chromium: real extension, form-submission bypasses, secret fields, accessibility |
+| `npm run test:mutation` | every mutation killed | security mutation suite |
+| `npm run bench:lock` | "33 locked files unchanged" | historical benchmark record |
+| `npm run test:native -- --browser=chrome` | all checks pass | headed; real toolbar popup and native side panel |
+| `npm run test:lifecycle` | all checks pass | headed, about 4 minutes; real idle service-worker termination |
+| `npm run package` | writes `dist/redactron-chrome-mv3.zip` and its SHA-256 | fails if any runtime or linked file is missing |
+
+## 3. Package audit
+
+- [ ] Unzip `dist/redactron-chrome-mv3.zip` into an empty folder and list it. It contains `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.txt`, the manifest, icons, popup, side panel, `ui/tokens.css`, the font with its OFL licence, and `src/`. It contains **no** `dist/nerWorker.bundle.js` or ONNX Runtime WASM in a rules-only build, no `.map` files, no tests, no benchmark data, no `node_modules`.
+- [ ] `manifest.json` in the zip: permissions are exactly `activeTab`, `offscreen`, `scripting`, `sidePanel`, `storage`; no `host_permissions` or `optional_host_permissions`; CSP `connect-src 'self'`.
+- [ ] `THIRD_PARTY_NOTICES.txt` lists exactly the bundled packages (react, react-dom, scheduler, lucide-react) and the font.
+- [ ] Load the unzipped folder with **Load unpacked** in a fresh Chrome profile; the popup and side panel open without console errors.
+
+## 4. Manual checks (need a person)
+
+From `docs/compatibility/MANUAL_CHECKS.md`. Record date, Chrome version, result and notes in its table.
+
+- [ ] M1 toolbar click and approval flow
+- [ ] M2 `activeTab` after a same-site navigation
+- [ ] M3 step to a different site
+- [ ] M4 unsupported pages
+- [ ] M6 no site access at install
+- [ ] M7 approval expiry (or `node scripts/docs/capture-states.mjs --expiry`, which waits the real 10 minutes)
+- [ ] M9 screen reader
+- [ ] M11 form submission on a real installed extension
+- [ ] M12 real browser zoom
+
+As of 2026-12-23 **none of these has been run.** A release candidate built before they are run is a candidate, not a release.
+
+## 5. Documentation
+
+- [ ] `CHANGELOG.md` has an entry for this version with the test counts from section 2.
+- [ ] Screenshots are current: `node scripts/docs/capture-screenshots.mjs` (README) and `node scripts/docs/capture-states.mjs` (every state), both after `npm run build`.
+- [ ] `docs/KNOWN_LIMITATIONS.md` still matches the code.
+
+## 6. Decisions only the owner can make
+
+- [ ] The product name: the manifest `name` is "Redactron — Privacy-First Web Copilot". "Copilot" is a trademark concern (it is a Microsoft product name); decide the store name before publishing. Not renamed here, by the owner's decision.
+- [ ] Whether to remove the `offscreen` permission and `'wasm-unsafe-eval'`, which this rules-only release does not use.
+- [ ] Publishing: Chrome Web Store listing, privacy declarations and any tag or release are done by the owner. Nothing in this repository publishes.

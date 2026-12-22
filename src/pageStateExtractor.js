@@ -2,7 +2,12 @@
   if (window.Redactron?.extractSnapshot) return; // Phase 8: keep the element registry and rid numbering on re-injection
   const INTERACTIVE_SELECTOR = ["a[href]", "button", "input", "select", "textarea", "[role='button']", "[role='link']", "[role='checkbox']", "[role='radio']", "[role='tab']", "[role='menuitem']", "[role='switch']", "[role='combobox']", "[role='searchbox']", "[tabindex]:not([tabindex='-1'])", "[onclick]", "[contenteditable='true']", "summary"].join(",");
   const ACTIVE_LAYER_SELECTOR="[role='dialog'][aria-modal='true'],dialog[open],[role='menu'],[role='listbox']";
-  const SECRET_ATTRS = /(?:otp|totp|one.?time|verification.?code|pin|cvv|cvc|cc-csc|security.?code|card.?code|cc-number|credit.?card|secret|token|password|passwd|auth.?code)/i;
+  // Phase 15: secret-field hints are matched as whole words (camelCase, snake_case and kebab-case are split first), so
+  // "shipping" or "spinner" no longer read as "pin", and the field's visible <label> text and placeholder count too.
+  // The term list is unchanged; keep it identical in src/actionGrounder.js and src/pageStateExtractor.js (tests check).
+  const SECRET_TERMS=/(?:^| )(?:otp|totp|one ?time|verification ?code|pin|cvv|cvc|cc ?csc|security ?code|card ?code|cc ?number|credit ?card|secret|token|password|passwd|auth ?code)(?= |$)/;
+  function hintWords(value){return String(value||"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[^A-Za-z0-9]+/g," ").toLowerCase().trim();}
+  function secretHint(el){const labels=(()=>{try{return Array.from(el.labels||[]).map(label=>label.innerText||label.textContent||"");}catch{return[];}})();return[...["name","id","autocomplete","aria-label","placeholder"].map(key=>el.getAttribute?.(key)||""),...labels].some(value=>SECRET_TERMS.test(hintWords(value)));}
   let idCounter=0;
   const registry=new Map();
   let activeLayer=null;
@@ -12,7 +17,7 @@
   function collectAcrossOpenRoots(selector,roots){const nodes=[],seen=new Set();for(const root of roots){let matches=[];try{matches=Array.from(root.querySelectorAll(selector));}catch{}for(const node of matches)if(!seen.has(node)&&!isRedactronUi(node)){seen.add(node);nodes.push(node);}}return nodes;}
   function isSensitive(el) {
     if(el.tagName.toLowerCase()==="input" && ["password","hidden"].includes((el.type||"").toLowerCase())) return true;
-    return ["name","id","autocomplete","aria-label"].some(a=>SECRET_ATTRS.test(el.getAttribute(a)||""));
+    return secretHint(el);
   }
   function isStretchedOverlay(el){
     if(el.tagName.toLowerCase()!=="a"||typeof el.hasAttribute!=="function"||!el.hasAttribute("href")||window.getComputedStyle(el).position!=="absolute")return false;
@@ -41,7 +46,10 @@
     const normalize=value=>String(value||"").replace(/\s+/g," ").trim();
     const labelled=(el.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean).map(id=>{let node=null;try{node=el.getRootNode?.().getElementById?.(id)||document.getElementById(id);}catch{}return normalize(node?.innerText||node?.textContent);}).filter(Boolean).join(" ");
     const parentText=isStretchedOverlay(el)?normalize(el.parentElement?.innerText):"";
-    return [...new Set([el.getAttribute("aria-label"),labelled,el.getAttribute("title"),el.getAttribute("placeholder"),el.getAttribute("alt"),el.innerText,parentText].map(normalize).filter(Boolean))].join(" ").slice(0,120);
+    // Phase 15: <label for> and a wrapping <label> name a form control (HTML el.labels covers both). Before this a
+    // labelled field had no name, so the planner could not target it and the side panel could only say "control".
+    let labelText="";try{labelText=Array.from(el.labels||[]).map(label=>normalize(label.innerText||label.textContent)).filter(Boolean).join(" ");}catch{}
+    return [...new Set([el.getAttribute("aria-label"),labelled,labelText,el.getAttribute("title"),el.getAttribute("placeholder"),el.getAttribute("alt"),el.innerText,parentText].map(normalize).filter(Boolean))].join(" ").slice(0,120);
   }
   function landmarkContext(el){
     const normalize=value=>String(value||"").replace(/\s+/g," ").trim();
@@ -57,7 +65,7 @@
     const role=el.getAttribute("role")||implicitRole(el),name=accessibleName(el),placeholder=el.getAttribute("placeholder")||"",context=landmarkContext(el);
     const label=[placeholder,safeValue].filter(Boolean).join(" ").slice(0,120);
     const semanticDescriptor=`${role}: ${name||""}${label?` (${label})`:""}${context?` (in ${context})`:""}`.slice(0,320);
-    let destination="";try{const raw=el.tagName.toLowerCase()==="a"?el.getAttribute("href"):el.closest?.("form")?.getAttribute("action");if(raw){const url=new URL(raw,location.href);destination=url.origin+url.pathname;}}catch{}
+    let destination="";try{const owner="form" in el&&el.form!==undefined?el.form:el.closest?.("form");const raw=el.tagName.toLowerCase()==="a"?el.getAttribute("href"):owner?.getAttribute("action");if(raw){const url=new URL(raw,location.href);destination=url.origin+url.pathname;}}catch{}
     return {rid,tag:el.tagName.toLowerCase(),role,accessibleName:name.slice(0,120),label:name.slice(0,120),semanticDescriptor,text:(el.innerText||"").replace(/\s+/g," ").trim().slice(0,200),value:safeValue.slice(0,120),placeholder:placeholder.slice(0,120),destination,type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled,readOnly:!!el.readOnly,inMain:typeof el.closest==="function"&&!!el.closest("main"),inActiveLayer:!!activeLayer&&isDescendantOf(el,activeLayer),position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
   }
   function isDescendantOf(node,ancestor){for(let current=node;current;current=parentOrHost(current))if(current===ancestor)return true;return false;}

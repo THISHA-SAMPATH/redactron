@@ -17,6 +17,9 @@ Nothing is encrypted at rest. Nothing below is written to disk, except the brows
 | Message `PROTECT_LITERALS` → session tab only | `approvedLiterals` | When a new document in the same tab joins the session (same-origin navigation) | When the message is delivered | No |
 | Content script: protected literals (`src/tokenVault.js`) | Values already filled by an approved, executed fill (≤ 20) | After a verified execution, or `PROTECT_LITERALS` | `END_SESSION`, a new session, worker loss (port disconnect), `pagehide` | No |
 | Content script: exposure scan map | Storage **keys**, not values, of findings | Exposure scan | Scrub, a new scan, `pagehide` | No |
+| Service worker: `agentState.pageCounts` (Phase 15) | Counts per detected kind in the latest page snapshot (for example `{EMAIL: 2}`); no values, no keys | Each guided step's snapshot | Stop, session end, a new session. Lost with the worker | No |
+| Side panel state message (Phase 15) | The same counts, and counts per kind of the goal's placeholders, as text ("email address (1)"); no values | Each state update while a guide runs | Not kept by the panel after the guide stops | No |
+| Popup: exposure findings (Phase 15 confirmation step) | Opaque IDs, storage area and counts per kind for each finding; never keys or values | Exposure scan | Scrub, a new scan, closing the popup | No |
 
 ## Never contains originals
 

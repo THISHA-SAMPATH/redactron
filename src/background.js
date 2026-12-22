@@ -1,6 +1,6 @@
 import { validateDisambiguation, collectSensitiveTokens, deterministicPlan, redactText, decomposeGoal, getGuidePhase, hydrateGoalValue, goalLiteralsFor } from "./agentLoop.js";
 import { NER_MODEL_BUNDLED } from "./nerRelease.js";
-import { userMessage, describePlaceholder, RISK_TEXT } from "./userMessages.js";
+import { userMessage, describePlaceholder, describeCounts, RISK_TEXT } from "./userMessages.js";
 import { createCapability, authorizeCapability, cancelCapability, capabilityStatus, recordUserActivity, remainingCapabilityMs } from "./capabilityBroker.js";
 import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary, isBinding, DECISION_TTL_MS } from "./confirmationBroker.js";
 import { evaluateActionPolicy, explainPolicy, verifyExecutionReport } from "./actionPolicy.js";
@@ -68,7 +68,11 @@ function acceptSessionPort(port){
   port.onDisconnect.addListener(()=>sessionPorts.delete(port));
 }
 function closeSessionPorts(){for(const port of sessionPorts){try{port.disconnect();}catch{}}sessionPorts.clear();}
-function panelState(){return{type:"STATE",running:!!agentState.running,sessionId:agentState.sessionId,goal:agentState.goal?describePlaceholder(redactText(String(agentState.goal))).slice(0,240):"",stepNumber:agentState.guidingSession?.stepNumber||0,pending:displayPending(panelView(pendingDecision?.state)),last:lastPanelEvent};}
+// Phase 15: what Redactron hid, as counts per kind (never values): goal placeholders and the latest page snapshot.
+function countTypes(list){const counts={};for(const type of list)if(typeof type==="string"&&/^[A-Z][A-Z0-9_]{0,39}$/.test(type))counts[type]=(counts[type]||0)+1;return counts;}
+function sanitizeCounts(value){const counts={};for(const [type,n] of Object.entries(value&&typeof value==="object"?value:{}))if(/^[A-Z][A-Z0-9_]{0,39}$/.test(type)&&Number.isInteger(n)&&n>0&&n<1e6)counts[type]=n;return counts;}
+function protectionView(){if(!agentState.running)return null;const goal=countTypes(collectSensitiveTokens(String(agentState.goal||"")).map(token=>/^\[GOAL_([A-Z][A-Z0-9_]*?)_\d+\]$/.exec(token.token)?.[1])),page=sanitizeCounts(agentState.pageCounts);return{goal:describeCounts(goal),page:describeCounts(page),pageScanned:!!agentState.pageCounts};}
+function panelState(){return{type:"STATE",running:!!agentState.running,sessionId:agentState.sessionId,goal:agentState.goal?describePlaceholder(redactText(String(agentState.goal))).slice(0,240):"",stepNumber:agentState.guidingSession?.stepNumber||0,protection:protectionView(),pending:displayPending(panelView(pendingDecision?.state)),last:lastPanelEvent};}
 // Phase 9: readable risk and value lines for the panel. Values are goal placeholders, described, never resolved.
 function displayPending(view){if(view?.kind!=="confirm"||!view.summary)return view;return{...view,summary:{...view.summary,riskText:RISK_TEXT[view.summary.risk]||"Risk not rated",...(typeof view.summary.value==="string"?{valueText:describePlaceholder(view.summary.value).slice(0,200)}:{})}};}
 function broadcastPanel(){const state=panelState();for(const port of panelPorts){try{port.postMessage(state);}catch{panelPorts.delete(port);}}}
@@ -107,14 +111,11 @@ chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
       return true;
     }
     case"STOP_AGENT":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}stopAgent();sendResponse({ok:true});return false;
+    // Phase 15: this session's own page script (top frame of the guided tab) reports that the submit guard cancelled a
+    // form submission after an approved action. It can only end the session, never extend or approve anything.
+    case"SUBMISSION_PREVENTED":if(!sender.tab?.id||sender.tab.id!==agentState.tabId||(sender.frameId!==undefined&&sender.frameId!==0)||!agentState.running||msg.sessionId!==agentState.sessionId){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}
+      log("error","SUBMISSION_PREVENTED");chrome.tabs.get(sender.tab.id).then(tab=>record(tab,"submission_prevented","",{},{decision:"refused"}),()=>{}).finally(()=>stopAgent("SUBMISSION_PREVENTED","error"));sendResponse({ok:true});return false;
     case"STOP_GUIDING_FROM_PAGE":if(!sender.tab?.id||sender.tab.id!==agentState.tabId||msg.sessionId!==agentState.sessionId){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}stopAgent();sendResponse({ok:true});return false;
-    case"AGENT_CANDIDATE_SELECTED":{
-      // Extension UI only (popup or side panel). Page/content-script senders are rejected.
-      if(!agentState.running||(!isPopupSender(sender)&&!isSidePanelSender(sender))){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}
-      const state=pendingDecision?.state,verdict=evaluateChoice(state,{sessionId:msg.sessionId,choiceId:state?.choiceId,rid:msg.rid});
-      if(!verdict.ok){sendResponse({ok:false,code:verdict.code});return false;}
-      settlePending({candidate:verdict.candidate});sendResponse({ok:true});return false;
-    }
     case"SCAN_PAGE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}relayScan(msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"SCAN_EXPOSURE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}scanExposure(msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
     case"SCRUB_EXPOSURE":if(!isPopupSender(sender)){sendResponse({ok:false,code:"UNAUTHORIZED_CALLER"});return false;}scrubExposure(msg.ids,msg.tabId).then(sendResponse,()=>sendResponse({ok:false,code:"PAGE_UNAVAILABLE"}));return true;
@@ -185,7 +186,7 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       // Phase 10: with activeTab only, Chrome can revoke page access when the tab navigates. Say so, and stop.
       try{await beginSession();}catch{try{await inject(tab.id);await beginSession();}catch{log("error","PAGE_ACCESS_LOST");panelEvent("error","PAGE_ACCESS_LOST");break;}}
       let response;try{response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}catch{await inject(tab.id);await beginSession();response=await chrome.tabs.sendMessage(tab.id,{type:"GET_SNAPSHOT"});}if(!response?.snapshot){log("error","PAGE_UNAVAILABLE");break;}
-      const planningSnapshot=filterCompletedTargets(response.snapshot,agentState.guidingSession.completedSteps,currentTab.url),phase=getGuidePhase(goal,planningSnapshot,agentState.guidingSession.completedSteps),sequenceContext={completedSteps:agentState.guidingSession.completedSteps,pathname:new URL(currentTab.url).pathname,phase:phase.phase,targetTopic:agentState.guidingSession.targetTopic};log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});
+      const planningSnapshot=filterCompletedTargets(response.snapshot,agentState.guidingSession.completedSteps,currentTab.url),phase=getGuidePhase(goal,planningSnapshot,agentState.guidingSession.completedSteps),sequenceContext={completedSteps:agentState.guidingSession.completedSteps,pathname:new URL(currentTab.url).pathname,phase:phase.phase,targetTopic:agentState.guidingSession.targetTopic};log("redaction","REDACTION_COMPLETE",response.hitCount||0,response.hitsByType||{});agentState.pageCounts=sanitizeCounts(response.hitsByType);broadcastPanel();
       if(phase.phase==="action"&&phase.terminalIntent==="open"&&phase.targetTopic){agentState.guidingSession={...agentState.guidingSession,active:false,status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE",undefined,undefined,"Goal step sequence completed");panelEvent("done","GOAL_SEQUENCE_COMPLETE");break;}
       // Phase 13 close-out: planning is always the built-in deterministic ranker; no model is consulted.
       let action;
@@ -197,7 +198,7 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       if(action.action==="disambiguate"){
         action=validateDisambiguation(action,planningSnapshot,goal);if(action.action!=="disambiguate"){log("info","NO_SAFE_ACTION",undefined,undefined,action.reason);break;}
         const validatedCandidates=action.candidates.filter(candidate=>agentState.capability.allowedActions.includes(candidate.action));if(validatedCandidates.length<2){log("error","CAPABILITY_REJECTED");break;}
-        const candidates=validatedCandidates.slice(0,3);log("step","CANDIDATES_READY",undefined,undefined,action.reason,candidates);
+        const candidates=validatedCandidates.slice(0,3);log("step","CANDIDATES_READY",undefined,undefined,action.reason);
         try{await chrome.tabs.sendMessage(tab.id,{type:"UPDATE_GUIDE",sessionId,context:pageContext(),status:"Choose the matching control in the Redactron side panel."});}catch{}
         const choiceTtl=decisionTtl();if(!choiceTtl){endForCapability();break;}
         const choice=await awaitDecision(createPendingChoice({sessionId,choiceId:crypto.randomUUID(),candidates,ttlMs:choiceTtl}));
@@ -223,7 +224,7 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       // 2) Deterministic policy in the service worker. Page verdicts can only make it stricter.
       const policy=evaluateActionPolicy({planned,proposed:{action:proposed.proposal.action,value:proposed.proposal.value,groundedRid:proposed.proposal.groundedRid},summary,allowedActions:agentState.capability.allowedActions,sessionOrigin:agentState.origin,pageRequiresAcknowledgement:proposed.proposal.requiresAcknowledgement});
       const explained=explainPolicy(policy);
-      if(policy.decision==="block"){const first=explained.rules.find(rule=>rule.effect==="block");panelEvent("blocked","ACTION_BLOCKED",`${first?.text||userMessage("ACTION_BLOCKED")} Nothing was done on the page. (${summary.action} · ${summary.label})`);log("error","ACTION_BLOCKED",undefined,undefined,policy.rules.filter(id=>explained.rules.find(rule=>rule.id===id)?.effect==="block").join(","));await cancelInPage();await record(currentTab,"policy_block",planned.action,{},{decision:"blocked",policyRules:policy.rules});break;}
+      if(policy.decision==="block"){/* Phase 15: name the specific rule (e.g. form submission) before the generic page-side one. */const blocks=explained.rules.filter(rule=>rule.effect==="block"),first=blocks.find(rule=>rule.id!=="PAGE_POLICY_BLOCK")||blocks[0];panelEvent("blocked","ACTION_BLOCKED",`${first?.text||userMessage("ACTION_BLOCKED")} Nothing was done on the page. (${summary.action} · ${summary.label})`);log("error","ACTION_BLOCKED",undefined,undefined,policy.rules.filter(id=>explained.rules.find(rule=>rule.id===id)?.effect==="block").join(","));await cancelInPage();await record(currentTab,"policy_block",planned.action,{},{decision:"blocked",policyRules:policy.rules});break;}
       // 3) Only the side panel can approve. The decision is bound to sessionId + proposalId, single-use, and
       //    the parked proposal can execute only with its binding, which never leaves the extension.
       // Re-clip after the (possibly slow) proposal: a decision window never outlives the capability.
@@ -246,6 +247,8 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
       // Phase 9: say it is running, never that it is done, until the page has confirmed it.
       panelEvent("executing","EXECUTING");
       const result=await chrome.tabs.sendMessage(tab.id,{type:"EXECUTE_PROPOSAL",sessionId,proposalId,binding,...(fillValue!==undefined?{fillValue}:{}),...(protectLiterals.length?{protectLiterals}:{})});
+      // Phase 15: the action ran but made the page try to submit a form, which the page-side guard cancelled.
+      if(result?.executed===true&&result.reason==="submission_prevented"){log("error","SUBMISSION_PREVENTED");panelEvent("error","SUBMISSION_PREVENTED");await record(currentTab,"submission_prevented",planned.action,{},{decision:"refused",policyRules:policy.rules});break;}
       if(!result?.ok||result.executed!==true){log("error","TARGET_REJECTED",undefined,undefined,pageReason(result?.reason));panelEvent("error","TARGET_REJECTED",userMessage("TARGET_REJECTED",pageReason(result?.reason)));await record(currentTab,"execution_refused",planned.action,{},{decision:"refused",policyRules:policy.rules});break;}
       // 5) The page must report exactly the approved action on the approved target. A mismatch ends the session.
       const verified=verifyExecutionReport({action:planned.action,rid:proposed.proposal.groundedRid,...(planned.action==="fill"?{value:planned.value}:{})},result);
@@ -261,7 +264,7 @@ async function startAgent(goal,tabId,onStarted=()=>{}){
   }
   // Phase 9: leaving the loop while the guide is still active means it failed, was declined or hit the step limit.
   // That is never reported as success (each failure path already logged what happened).
-  if(agentState.sessionId===sessionId){const completed=agentState.guidingSession?.status==="completed";if(agentState.running&&agentState.guidingSession?.active){const limit=agentState.stepCount>=MAX_STEPS;agentState.guidingSession={...agentState.guidingSession,active:false,status:"ended"};await persistGuidingSession();if(limit){log("info","STEP_LIMIT_REACHED");panelEvent("error","STEP_LIMIT_REACHED");}}agentState.running=false;agentState.pendingChoices=null;agentState.approvedLiterals=[];cancelCapability(agentState.capability);settlePending({approved:false,candidate:null,code:"SESSION_ENDED"});try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId,reason:completed?"COMPLETED":"ENDED"});}catch{}closeSessionPorts();broadcastPanel();}goalTokens.length=0;
+  if(agentState.sessionId===sessionId){const completed=agentState.guidingSession?.status==="completed";if(agentState.running&&agentState.guidingSession?.active){const limit=agentState.stepCount>=MAX_STEPS;agentState.guidingSession={...agentState.guidingSession,active:false,status:"ended"};await persistGuidingSession();if(limit){log("info","STEP_LIMIT_REACHED");panelEvent("error","STEP_LIMIT_REACHED");}}agentState.running=false;agentState.pendingChoices=null;agentState.approvedLiterals=[];agentState.pageCounts=null;cancelCapability(agentState.capability);settlePending({approved:false,candidate:null,code:"SESSION_ENDED"});try{await chrome.tabs.sendMessage(agentState.tabId,{type:"END_SESSION",sessionId:agentState.sessionId,reason:completed?"COMPLETED":"ENDED"});}catch{}closeSessionPorts();broadcastPanel();}goalTokens.length=0;
 }
 function filterCompletedTargets(snapshot,completedSteps,url){return{...snapshot,elements:(snapshot.elements||[]).filter(element=>!wasStepCompleted(completedSteps,element.accessibleName||element.label||element.text||element.placeholder,url))};}
 // Phase 5 minimization: the persisted record holds only what a restarted worker needs to end an orphaned
@@ -269,8 +272,8 @@ function filterCompletedTargets(snapshot,completedSteps,url){return{...snapshot,
 async function persistGuidingSession(){const g=agentState.guidingSession;if(g)await chrome.storage.session.set({[SESSION_KEY]:{active:g.active===true,status:String(g.status||"").slice(0,20),stepNumber:Number.isSafeInteger(g.stepNumber)?g.stepNumber:0,tabId:Number.isInteger(g.tabId)?g.tabId:null,sessionId:agentState.sessionId}});}
 // Reasons reported by the page enter logs only as a closed-form code, never as free text.
 function pageReason(value){return typeof value==="string"&&/^[a-z_]{1,40}$/.test(value)?value:"TARGET_REJECTED";}
-function stopAgent(){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;agentState.approvedLiterals=[];settlePending({approved:false,candidate:null,code:"STOPPED_BY_USER"});agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId,reason:"STOPPED"}).catch(()=>{}).finally(closeSessionPorts);else closeSessionPorts();log("info","STOPPED_BY_USER");if(stopped.sessionId)panelEvent("stopped","STOPPED_BY_USER");}
+function stopAgent(code="STOPPED_BY_USER",kind="stopped"){const stopped=agentState;agentState.running=false;agentState.pendingChoices=null;agentState.approvedLiterals=[];agentState.pageCounts=null;settlePending({approved:false,candidate:null,code:"STOPPED_BY_USER"});agentState.guidingSession=stopped.guidingSession?{...stopped.guidingSession,active:false,status:"stopped"}:null;cancelCapability(stopped.capability);chrome.storage.session.remove(SESSION_KEY).catch(()=>{});if(stopped.tabId)chrome.tabs.sendMessage(stopped.tabId,{type:"END_SESSION",sessionId:stopped.sessionId,reason:"STOPPED"}).catch(()=>{}).finally(closeSessionPorts);else closeSessionPorts();log("info",code);if(stopped.sessionId)panelEvent(kind,code);}
 async function scanExposure(tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCAN_EXPOSURE"});}
 async function scrubExposure(ids,tabId){const tab=await activeTab(tabId);if(!tab?.id)return{ok:false,code:"PAGE_UNAVAILABLE"};await inject(tab.id);return chrome.tabs.sendMessage(tab.id,{type:"SCRUB_EXPOSURE",ids});}
 async function record(tab,eventType,actionType,entityCounts,provenance={}){try{await appendReceipt(chrome.storage.local,{origin:new URL(tab.url).origin,eventType,actionType,entityCounts,...provenance});}catch{log("warn","AUDIT_WRITE_FAILED");}}
-function log(type,code,count,detail,reason,candidates){const entry={type,code,ts:Date.now()};if(Number.isFinite(count))entry.count=count;if(detail&&typeof detail==="object")entry.detail=Object.fromEntries(Object.entries(detail).filter(([k,v])=>/^[A-Z_]+$/.test(k)&&Number.isFinite(v)));if(typeof reason==="string")entry.reason=redactText(reason).slice(0,180);entry.message=code==="GUIDING_STEP_COMPLETE"&&entry.reason?`Done: ${entry.reason.replace(/^Completed step \d+: /,"")}. The page confirmed it.`:userMessage(code,reason);if(Array.isArray(candidates))entry.candidates=candidates.slice(0,3).map(({rid,label,action})=>({rid,label:redactText(String(label||"control")).slice(0,100),action}));if(agentState.sessionId)entry.sessionId=agentState.sessionId;chrome.runtime.sendMessage({type:"LOG",entry}).catch(()=>{});}
+function log(type,code,count,detail,reason){const entry={type,code,ts:Date.now()};if(Number.isFinite(count))entry.count=count;if(detail&&typeof detail==="object")entry.detail=Object.fromEntries(Object.entries(detail).filter(([k,v])=>/^[A-Z_]+$/.test(k)&&Number.isFinite(v)));if(typeof reason==="string")entry.reason=redactText(reason).slice(0,180);entry.message=code==="GUIDING_STEP_COMPLETE"&&entry.reason?`Done: ${entry.reason.replace(/^Completed step \d+: /,"")}. The page confirmed it.`:userMessage(code,reason);if(agentState.sessionId)entry.sessionId=agentState.sessionId;chrome.runtime.sendMessage({type:"LOG",entry}).catch(()=>{});}

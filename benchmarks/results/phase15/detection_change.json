@@ -1,0 +1,896 @@
+{
+  "generated_by": "benchmarks/js/phase15_detection.mjs",
+  "evidence_class": "synthetic benchmark + manual adversarial (no real-world data)",
+  "detectors": {
+    "before": {
+      "file": "git HEAD:src/redaction.js",
+      "sha256": "71b315696a7b0b2ab218ae2b33a3e800eec55d30af9e539292eaa524261f298a"
+    },
+    "after": {
+      "file": "src/redaction.js",
+      "sha256": "9728dd60cedcb51bf522261cda522b5055840ba05e477a68fc1b8eeaf42b44d2"
+    }
+  },
+  "sets": {
+    "corpus_v2_test": {
+      "rows": 500,
+      "input_sha256": "5cefe4fd07e0779f75c6196d170aae46f465886a6d893c9fc8d3b30cfb9d2c9d",
+      "profiles": {
+        "page": {
+          "before": {
+            "test": {
+              "records": 500,
+              "exact_p": 0.9631728045325779,
+              "exact_r": 0.8333333333333334,
+              "exact_f1": 0.8935611038107754,
+              "record_fpr": 0.16428571428571428,
+              "hard_negative_flagged": 23,
+              "unmapped": {
+                "AZURE_ID": 10
+              }
+            },
+            "all": {
+              "records": 500,
+              "exact_p": 0.9631728045325779,
+              "exact_r": 0.8333333333333334,
+              "exact_f1": 0.8935611038107754,
+              "record_fpr": 0.16428571428571428,
+              "hard_negative_flagged": 23,
+              "unmapped": {
+                "AZURE_ID": 10
+              }
+            }
+          },
+          "after": {
+            "test": {
+              "records": 500,
+              "exact_p": 0.9686609686609686,
+              "exact_r": 0.8333333333333334,
+              "exact_f1": 0.8959156785243741,
+              "record_fpr": 0.15,
+              "hard_negative_flagged": 21,
+              "unmapped": {
+                "UUID": 10
+              }
+            },
+            "all": {
+              "records": 500,
+              "exact_p": 0.9686609686609686,
+              "exact_r": 0.8333333333333334,
+              "exact_f1": 0.8959156785243741,
+              "record_fpr": 0.15,
+              "hard_negative_flagged": 21,
+              "unmapped": {
+                "UUID": 10
+              }
+            }
+          },
+          "changed_cases": [
+            {
+              "case_id": "v2-00034",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "f46c3fb8-49a4-f217-6932-b33f8cfcdf34"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "f46c3fb8-49a4-f217-6932-b33f8cfcdf34"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-00186",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "Bearer bonds"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "v2-00257",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "65c92dc7-e74a-f104-9d6e-8b28c1213ba0"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "65c92dc7-e74a-f104-9d6e-8b28c1213ba0"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-00670",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "ac61cc7d-3ce1-d90f-a6fd-6faed54bd87a"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "ac61cc7d-3ce1-d90f-a6fd-6faed54bd87a"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-00711",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "b7449fcc-1f39-5b2a-fa0f-757a35a770fe"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "b7449fcc-1f39-5b2a-fa0f-757a35a770fe"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-00797",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "5a94f532-9089-d769-00ef-1d8257d76ac8"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "5a94f532-9089-d769-00ef-1d8257d76ac8"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-01019",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "Bearer bonds"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "v2-01082",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "81f393ee-cad1-0145-8419-592d46fdafe3"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "81f393ee-cad1-0145-8419-592d46fdafe3"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-01152",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "5e91eaa7-1cdd-cf44-117f-2cb87cd9364c"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "5e91eaa7-1cdd-cf44-117f-2cb87cd9364c"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-02172",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "c9a165c4-9b4c-a071-2026-6bce7874a99b"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "c9a165c4-9b4c-a071-2026-6bce7874a99b"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-02216",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "cb0901a5-d35f-fec3-eab9-e2c36e8dbf0a"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "cb0901a5-d35f-fec3-eab9-e2c36e8dbf0a"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-02406",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "f44992e9-84e4-c575-1945-daf86f30d7b8"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "f44992e9-84e4-c575-1945-daf86f30d7b8"
+                }
+              ]
+            }
+          ]
+        },
+        "goal": {
+          "before": {
+            "test": {
+              "records": 500,
+              "exact_p": 0.96045197740113,
+              "exact_r": 0.8333333333333334,
+              "exact_f1": 0.8923884514435696,
+              "record_fpr": 0.17142857142857143,
+              "hard_negative_flagged": 24,
+              "unmapped": {
+                "AZURE_ID": 10
+              }
+            },
+            "all": {
+              "records": 500,
+              "exact_p": 0.96045197740113,
+              "exact_r": 0.8333333333333334,
+              "exact_f1": 0.8923884514435696,
+              "record_fpr": 0.17142857142857143,
+              "hard_negative_flagged": 24,
+              "unmapped": {
+                "AZURE_ID": 10
+              }
+            }
+          },
+          "after": {
+            "test": {
+              "records": 500,
+              "exact_p": 0.9659090909090909,
+              "exact_r": 0.8333333333333334,
+              "exact_f1": 0.8947368421052632,
+              "record_fpr": 0.15714285714285714,
+              "hard_negative_flagged": 22,
+              "unmapped": {
+                "UUID": 10
+              }
+            },
+            "all": {
+              "records": 500,
+              "exact_p": 0.9659090909090909,
+              "exact_r": 0.8333333333333334,
+              "exact_f1": 0.8947368421052632,
+              "record_fpr": 0.15714285714285714,
+              "hard_negative_flagged": 22,
+              "unmapped": {
+                "UUID": 10
+              }
+            }
+          },
+          "changed_cases": [
+            {
+              "case_id": "v2-00034",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "f46c3fb8-49a4-f217-6932-b33f8cfcdf34"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "f46c3fb8-49a4-f217-6932-b33f8cfcdf34"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-00186",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "Bearer bonds"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "v2-00257",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "65c92dc7-e74a-f104-9d6e-8b28c1213ba0"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "65c92dc7-e74a-f104-9d6e-8b28c1213ba0"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-00670",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "ac61cc7d-3ce1-d90f-a6fd-6faed54bd87a"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "ac61cc7d-3ce1-d90f-a6fd-6faed54bd87a"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-00711",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "b7449fcc-1f39-5b2a-fa0f-757a35a770fe"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "b7449fcc-1f39-5b2a-fa0f-757a35a770fe"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-00797",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "5a94f532-9089-d769-00ef-1d8257d76ac8"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "5a94f532-9089-d769-00ef-1d8257d76ac8"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-01019",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "Bearer bonds"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "v2-01082",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "81f393ee-cad1-0145-8419-592d46fdafe3"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "81f393ee-cad1-0145-8419-592d46fdafe3"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-01152",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "5e91eaa7-1cdd-cf44-117f-2cb87cd9364c"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "5e91eaa7-1cdd-cf44-117f-2cb87cd9364c"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-02172",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "c9a165c4-9b4c-a071-2026-6bce7874a99b"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "c9a165c4-9b4c-a071-2026-6bce7874a99b"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-02216",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "cb0901a5-d35f-fec3-eab9-e2c36e8dbf0a"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "cb0901a5-d35f-fec3-eab9-e2c36e8dbf0a"
+                }
+              ]
+            },
+            {
+              "case_id": "v2-02406",
+              "split": "test",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "AZURE_ID",
+                  "text": "f44992e9-84e4-c575-1945-daf86f30d7b8"
+                }
+              ],
+              "added": [
+                {
+                  "label": "UUID",
+                  "text": "f44992e9-84e4-c575-1945-daf86f30d7b8"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "challenge_v1": {
+      "rows": 720,
+      "input_sha256": "eac6a92eb2cb632221857fc0acfe7fc6c1839ecb40edfa16a79bc024e5a57042",
+      "profiles": {
+        "page": {
+          "before": {
+            "dev": {
+              "records": 360,
+              "exact_p": 0.9014084507042254,
+              "exact_r": 0.534446764091858,
+              "exact_f1": 0.6710353866317169,
+              "record_fpr": 0.45,
+              "hard_negative_flagged": 27,
+              "unmapped": {}
+            },
+            "test": {
+              "records": 360,
+              "exact_p": 0.936,
+              "exact_r": 0.5211581291759465,
+              "exact_f1": 0.6695278969957081,
+              "record_fpr": 0.23333333333333334,
+              "hard_negative_flagged": 14,
+              "unmapped": {
+                "NUMERIC_ID": 4
+              }
+            },
+            "all": {
+              "records": 720,
+              "exact_p": 0.9176029962546817,
+              "exact_r": 0.5280172413793104,
+              "exact_f1": 0.6703146374829002,
+              "record_fpr": 0.3416666666666667,
+              "hard_negative_flagged": 41,
+              "unmapped": {
+                "NUMERIC_ID": 4
+              }
+            }
+          },
+          "after": {
+            "dev": {
+              "records": 360,
+              "exact_p": 0.920863309352518,
+              "exact_r": 0.534446764091858,
+              "exact_f1": 0.6763540290620872,
+              "record_fpr": 0.35,
+              "hard_negative_flagged": 21,
+              "unmapped": {}
+            },
+            "test": {
+              "records": 360,
+              "exact_p": 0.936,
+              "exact_r": 0.5211581291759465,
+              "exact_f1": 0.6695278969957081,
+              "record_fpr": 0.23333333333333334,
+              "hard_negative_flagged": 14,
+              "unmapped": {
+                "NUMERIC_ID": 4
+              }
+            },
+            "all": {
+              "records": 720,
+              "exact_p": 0.928030303030303,
+              "exact_r": 0.5280172413793104,
+              "exact_f1": 0.6730769230769231,
+              "record_fpr": 0.2916666666666667,
+              "hard_negative_flagged": 35,
+              "unmapped": {
+                "NUMERIC_ID": 4
+              }
+            }
+          },
+          "changed_cases": [
+            {
+              "case_id": "c1-0564",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0570",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0576",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0582",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0588",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0594",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            }
+          ]
+        },
+        "goal": {
+          "before": {
+            "dev": {
+              "records": 360,
+              "exact_p": 0.9014084507042254,
+              "exact_r": 0.534446764091858,
+              "exact_f1": 0.6710353866317169,
+              "record_fpr": 0.45,
+              "hard_negative_flagged": 27,
+              "unmapped": {}
+            },
+            "test": {
+              "records": 360,
+              "exact_p": 0.936,
+              "exact_r": 0.5211581291759465,
+              "exact_f1": 0.6695278969957081,
+              "record_fpr": 0.23333333333333334,
+              "hard_negative_flagged": 14,
+              "unmapped": {
+                "NUMERIC_ID": 4
+              }
+            },
+            "all": {
+              "records": 720,
+              "exact_p": 0.9176029962546817,
+              "exact_r": 0.5280172413793104,
+              "exact_f1": 0.6703146374829002,
+              "record_fpr": 0.3416666666666667,
+              "hard_negative_flagged": 41,
+              "unmapped": {
+                "NUMERIC_ID": 4
+              }
+            }
+          },
+          "after": {
+            "dev": {
+              "records": 360,
+              "exact_p": 0.920863309352518,
+              "exact_r": 0.534446764091858,
+              "exact_f1": 0.6763540290620872,
+              "record_fpr": 0.35,
+              "hard_negative_flagged": 21,
+              "unmapped": {}
+            },
+            "test": {
+              "records": 360,
+              "exact_p": 0.936,
+              "exact_r": 0.5211581291759465,
+              "exact_f1": 0.6695278969957081,
+              "record_fpr": 0.23333333333333334,
+              "hard_negative_flagged": 14,
+              "unmapped": {
+                "NUMERIC_ID": 4
+              }
+            },
+            "all": {
+              "records": 720,
+              "exact_p": 0.928030303030303,
+              "exact_r": 0.5280172413793104,
+              "exact_f1": 0.6730769230769231,
+              "record_fpr": 0.2916666666666667,
+              "hard_negative_flagged": 35,
+              "unmapped": {
+                "NUMERIC_ID": 4
+              }
+            }
+          },
+          "changed_cases": [
+            {
+              "case_id": "c1-0564",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0570",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0576",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0582",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0588",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            },
+            {
+              "case_id": "c1-0594",
+              "split": "dev",
+              "kind": "negative",
+              "removed": [
+                {
+                  "label": "BEARER_TOKEN",
+                  "text": "bearer of"
+                }
+              ],
+              "added": []
+            }
+          ]
+        }
+      }
+    },
+    "manual_adversarial_v1": {
+      "rows": 38,
+      "input_sha256": "82bbfb416bd7adac407f777da0e2d1fd2cb3ab4803b596f39b7a201bb72ecba4",
+      "profiles": {
+        "page": {
+          "before": {
+            "manual": {
+              "records": 38,
+              "exact_p": 0.8095238095238095,
+              "exact_r": 0.5862068965517241,
+              "exact_f1": 0.68,
+              "record_fpr": 0.1111111111111111,
+              "hard_negative_flagged": 1,
+              "unmapped": {}
+            },
+            "all": {
+              "records": 38,
+              "exact_p": 0.8095238095238095,
+              "exact_r": 0.5862068965517241,
+              "exact_f1": 0.68,
+              "record_fpr": 0.1111111111111111,
+              "hard_negative_flagged": 1,
+              "unmapped": {}
+            }
+          },
+          "after": {
+            "manual": {
+              "records": 38,
+              "exact_p": 0.8095238095238095,
+              "exact_r": 0.5862068965517241,
+              "exact_f1": 0.68,
+              "record_fpr": 0.1111111111111111,
+              "hard_negative_flagged": 1,
+              "unmapped": {}
+            },
+            "all": {
+              "records": 38,
+              "exact_p": 0.8095238095238095,
+              "exact_r": 0.5862068965517241,
+              "exact_f1": 0.68,
+              "record_fpr": 0.1111111111111111,
+              "hard_negative_flagged": 1,
+              "unmapped": {}
+            }
+          },
+          "changed_cases": []
+        },
+        "goal": {
+          "before": {
+            "manual": {
+              "records": 38,
+              "exact_p": 0.8095238095238095,
+              "exact_r": 0.5862068965517241,
+              "exact_f1": 0.68,
+              "record_fpr": 0.1111111111111111,
+              "hard_negative_flagged": 1,
+              "unmapped": {}
+            },
+            "all": {
+              "records": 38,
+              "exact_p": 0.8095238095238095,
+              "exact_r": 0.5862068965517241,
+              "exact_f1": 0.68,
+              "record_fpr": 0.1111111111111111,
+              "hard_negative_flagged": 1,
+              "unmapped": {}
+            }
+          },
+          "after": {
+            "manual": {
+              "records": 38,
+              "exact_p": 0.8095238095238095,
+              "exact_r": 0.5862068965517241,
+              "exact_f1": 0.68,
+              "record_fpr": 0.1111111111111111,
+              "hard_negative_flagged": 1,
+              "unmapped": {}
+            },
+            "all": {
+              "records": 38,
+              "exact_p": 0.8095238095238095,
+              "exact_r": 0.5862068965517241,
+              "exact_f1": 0.68,
+              "record_fpr": 0.1111111111111111,
+              "hard_negative_flagged": 1,
+              "unmapped": {}
+            }
+          },
+          "changed_cases": []
+        }
+      }
+    }
+  }
+}

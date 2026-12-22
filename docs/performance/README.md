@@ -1,6 +1,6 @@
 # Performance and resource use
 
-Phase 14, measured 2026-12-22. Raw results:
+Phase 14, measured 2026-12-22; re-measured in Phase 15 on 2026-12-23 (next section). Raw results:
 - `evidence/browser-chrome-159.0.8154.110.json` (`npm run perf:browser`, about 20 min, headed);
 - `evidence/node-v24.12.0.json` (`npm run perf:node`).
 
@@ -27,6 +27,31 @@ Phase 14, measured 2026-12-22. Raw results:
 | Model | Offscreen document closed: includes document creation, worker start, WASM compile, model read from IndexedDB with hash check, session creation | Same worker, model already loaded |
 
 Extension pages were loaded as tabs (`popup.html`, `sidepanel.html`). The native toolbar popup and side panel are exercised by `npm run test:native`, but not timed here.
+
+## Phase 15 re-measurement (2026-12-23, the shipped build)
+
+Raw results: `evidence/browser-chrome-159.0.8154.110-rules-only.json` and `evidence/node-v24.12.0-rules-only.json`. Same machine, Chrome and method as below; one run. The harness gained a **hostile** page: 250 buttons whose long names are built to stress the redaction rules (`scripts/perf/measure-browser.mjs`).
+
+| What | n | p50 | p95 | Notes |
+|---|---|---|---|---|
+| Popup page ready, worker warm | 19 | 48 ms | 86 ms | framer-motion removed; bundle 304 KB → 172 KB |
+| Popup page ready, worker cold (real idle termination) | 3 | 140 ms | 152 ms | |
+| Side-panel page ready, worker warm | 19 | 43 ms | 53 ms | |
+| Popup → worker round trip, warm | 100 | 1.1 ms | 2.7 ms | |
+| Scan, small page, cold / warm | 6 / 20 | 43 / 9 ms | 102 / 20 ms | |
+| Scan, medium page, cold / warm | 6 / 20 | 51 / 18 ms | 65 / 20 ms | 49 controls, 89 hits |
+| Scan, large page, cold / warm | 6 / 20 | 67 / 35 ms | 89 / 45 ms | 250 controls (cap), 501 hits |
+| Scan, **hostile** page, cold / warm | 6 / 20 | 98 / 54 ms | 107 / 59 ms | 250 controls, 3,369 hits |
+| In page, hostile: total / redaction | 20 | 30.3 / 25.2 ms | 31.8 / 26.4 ms | worst case measured; no regex blow-up |
+| In page, large: total / redaction | 20 | 11.8 / 6.9 ms | 13.2 / 7.8 ms | |
+| Guide: start → first approval pending | 5 | 137 ms | 167 ms | small page; 100 ms polling granularity |
+| 8 tabs scanned concurrently, per scan | 40 | 77 ms | 123 ms | all succeeded |
+| Detector alone (Node), corpus records, warm | 3,220 | 0.016 ms | 0.026 ms | |
+| Detector alone, 2,000-char fields, warm | 200 | 0.28 ms | 0.34 ms | |
+
+Idle: extension installed and unused, 0.6% of one core over 60 s, worker stopped by Chrome, no offscreen document ever created. JS heap: popup and side panel 2.7 MB each (5.5 MB in Phase 14), service worker 1.1 MB, page with Redactron's scripts 1.45 MB.
+
+**Reading these against Phase 14.** Most numbers are lower. Part of that is real (the popup bundle is 44% smaller and loads no animation library), but this is one run per phase on a laptop whose CPU frequency and background load were not controlled, so the size of the improvement is not established; do not quote the ratio. What the run does show: the hostile page costs about 2.5× the large page in the page itself and stays near 30 ms, and nothing new runs while the extension is idle.
 
 ## Results: rules-only (the shipped default)
 

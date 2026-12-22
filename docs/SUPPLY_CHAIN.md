@@ -1,27 +1,32 @@
 # Software, model and supply-chain inventory
 
-Last reviewed: 2026-12-22 (Phase 13 close-out: optional model, transformers.js and the nightly ONNX Runtime removed). This document is an engineering record, not legal advice.
+Last reviewed: 2026-12-23 (Phase 15: framer-motion and its two helper packages removed from the popup; Phase 13 close-out: optional model, transformers.js and the nightly ONNX Runtime removed). This document is an engineering record, not legal advice.
 
 It is regenerated or rechecked with:
 - `npm run build`, which writes `THIRD_PARTY_NOTICES.txt` and fails on a bundled package that has no licence text or has a licence outside the allowlist;
 - `npm audit`;
 - `tests/supplyChain.test.js`.
 
+## Phase 15 dependency changes
+
+- **Removed: `framer-motion` (and `motion-dom`, `motion-utils`).** The restrained UI has no spring animations; the busy spinner is CSS. The popup bundle went from 304,297 to 172,440 bytes. Bundled third-party packages: 7 → 4.
+- **Kept, unchanged: Vitest 4.1.12 (exact pin), `onnxruntime-web` 1.31.1 (exact pin).** ONNX Runtime is still needed only to build the dormant NER worker (`dist/nerWorker.bundle.js`), which the rules-only package leaves out. Removing it would remove the NER path itself, together with the offscreen permission whose removal the owner deferred; that decision is left to the owner.
+- **Not added: an accessibility engine (axe-core).** The real-browser accessibility checks are written out in `tests/e2e/uiAccessibility.spec.mjs` instead, so no new dependency enters the tree.
+
 ## 1. What ships in the extension package
 
-`npm run package` produces `dist/redactron-chrome-mv3.zip`: **33 files, 0.54 MB uncompressed, 0.20 MB zipped** (Phase 13: 38 files, 24.6 MB). Third-party code reaches the package only through the popup's esbuild bundle and one font. **No ONNX Runtime, WASM, worker bundle or model file ships** in the rules-only release.
+`npm run package` produces `dist/redactron-chrome-mv3.zip`: **36 files, 0.44 MB uncompressed, 0.16 MB zipped** (Phase 15, measured 2026-12-23; Phase 13 close-out: 33 files, 0.54 MB; Phase 13: 38 files, 24.6 MB). The three extra files are `LICENSE` and `NOTICE` (Apache-2.0 adoption) and `ui/tokens.css` (Phase 15 shared design system). Third-party code reaches the package only through the popup's esbuild bundle and one font. **No ONNX Runtime, WASM, worker bundle or model file ships** in the rules-only release.
 
 | Component | Version | Licence | Where | Notes |
 |---|---|---|---|---|
 | react, react-dom, scheduler | 18.3.1 / 18.3.1 / 0.23.2 | MIT | `popup/popup.bundle.js` | React 19.3 is current. 18 is still maintained, but this is a major version behind. |
-| framer-motion, motion-dom, motion-utils | 13.5.1 / 13.5.1 / 13.5.0 | MIT | popup bundle | Latest is 15.x. |
 | lucide-react | 1.90.0 | ISC | popup bundle | Icons only. |
 | Shadows Into Light font | — | OFL-1.1 | `popup/fonts/` | The licence file ships next to the font. |
 
 The bundled set is taken from esbuild metafiles of the **shipped** bundles, not from a hand-written list:
 
 ```
-popup:      react react-dom scheduler framer-motion motion-dom motion-utils lucide-react
+popup:      react react-dom scheduler lucide-react
 nerWorker:  onnxruntime-web 1.31.1 (built, but packaged and listed only when src/nerRelease.js bundles a NER model)
 ```
 

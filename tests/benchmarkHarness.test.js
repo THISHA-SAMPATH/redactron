@@ -112,7 +112,16 @@ describe("rules v2 regressions (phone / IBAN / PAN)", async () => {
   it("keeps the documented, still-unfixed ambiguities visible", () => {
     expect(types("PO 4500123456").some(t => t.startsWith("PHONE"))).toBe(true);    // bare 10 digits: indistinguishable without context
     expect(types("version 4.18.2.1")).toEqual(["IPV4:4.18.2.1"]);                // IPv4-shaped versions
-    expect(types("Bearer bonds rallied")).toEqual(["BEARER_TOKEN:Bearer bonds"]); // keyword collision
+  });
+  it("Phase 15: the Bearer keyword collision is fixed by a 16-character minimum, at a stated recall cost", () => {
+    expect(types("Bearer bonds rallied")).toEqual([]);                           // was BEARER_TOKEN:Bearer bonds
+    expect(types("the bearer of this letter")).toEqual([]);
+    expect(types("Authorization: Bearer eyJhbGciOi.payload_sig-1")).toEqual(["BEARER_TOKEN:Bearer eyJhbGciOi.payload_sig-1"]);
+    expect(types("Bearer abcdef0123456789")).toEqual(["BEARER_TOKEN:Bearer abcdef0123456789"]);   // exactly 16
+    expect(types("Bearer abcdef012345678")).toEqual([]);                                        // 15: now missed (documented)
+  });
+  it("Phase 15: a UUID is labelled UUID, not AZURE_ID", () => {
+    expect(types("id 123e4567-e89b-12d3-a456-426614174000")).toEqual(["UUID:123e4567-e89b-12d3-a456-426614174000"]);
   });
 });
 

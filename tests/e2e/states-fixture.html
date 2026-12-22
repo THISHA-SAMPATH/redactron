@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Redactron UI states fixture</title>
+<style>body{font:15px system-ui;margin:24px;max-width:640px}label{display:block;margin:10px 0}input{font:inherit;padding:6px;width:280px}</style></head>
+<body>
+  <!-- Synthetic fixture for scripts/docs/capture-states.mjs. Every value here is fake. -->
+  <h1>Contact settings</h1>
+  <form id="contact" action="/local-submit" method="post">
+    <label>Email <input id="email" name="email" value="demo.user@example.test"></label>
+    <label>Phone <input id="phone" name="phone" value="+1 415 555 0134"></label>
+    <label>Note <input id="note" name="note" placeholder="Anything else?"></label>
+    <button id="send" type="submit">Send message</button>
+  </form>
+  <p><a id="continue" href="#confirmed">Continue</a></p>
+</body>
+</html>

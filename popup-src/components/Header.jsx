@@ -1,50 +1,32 @@
 import React from "react";
-import { motion } from "framer-motion";
 import { Settings } from "lucide-react";
 
-export default function Header({ settingsOpen, onToggleSettings, running, detectionStatus }) {
-  const engineStatus = detectionStatus === "ready" ? "Detection: on-device rules + local model" : "Detection: on-device rules";
+// Phase 15: restrained header. The status chip's word carries the state; colour only repeats it.
+export default function Header({ settingsOpen, onToggleSettings, running, awaitingDecision, detectionStatus }) {
+  const engine = detectionStatus === "ready" ? "rules + local model" : "rules only";
+  const status = running ? (awaitingDecision ? "Needs approval" : "Guiding") : "Idle";
+  const tone = running ? (awaitingDecision ? " r-chip-attention" : " r-chip-active") : "";
   return (
     <header className="app-header">
-      <div className="brand">
-        <div className="brand-mark">
-          <div className="redact-bar">
-            <motion.span
-              className="redact-bar-wipe"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: [0, 1, 1, 0] }}
-              transition={{ duration: 2.8, repeat: Infinity, times: [0, 0.35, 0.7, 1], ease: "easeInOut" }}
-            />
-          </div>
-        </div>
-        <div className="brand-text">
-          <div className="brand-name-row">
-            <span className="brand-name">Redactron</span>
-            <span className="brand-cursor" />
-          </div>
-          <span className="brand-sub">on-device redaction · Chrome extension</span>
-          <span className="brand-sub">{engineStatus}</span>
-          <span className="brand-sub">Planner: built-in, on-device</span>
+      <div className="r-brand">
+        <img src="../icons/icon48.png" alt="" />
+        <div>
+          <h1 className="r-wordmark">Redactron</h1>
+          <p className="r-hint">On this device · detection: {engine}</p>
         </div>
       </div>
-
-      <div className="header-right">
-        <span className={`status-pill ${running ? "status-active" : "status-ready"}`} role="status" aria-label={running ? "Guide running" : "No guide running"}>
-          <span className="status-dot" aria-hidden="true" />
-          {running ? "guiding" : "idle"}
-        </span>
-        <motion.button
-          className={`icon-btn ${settingsOpen ? "icon-btn-active" : ""}`}
+      <div className="r-row header-right">
+        <span className={`r-chip${tone}`} role="status">{status}</span>
+        <button
+          type="button"
+          className="r-button icon-button"
           onClick={onToggleSettings}
-          whileTap={{ scale: 0.9 }}
-          whileHover={{ rotate: 35 }}
-          transition={{ type: "spring", stiffness: 300, damping: 15 }}
           aria-label={settingsOpen ? "Close settings and privacy" : "Open settings and privacy"}
           aria-expanded={settingsOpen}
           aria-controls="settingsPanel"
         >
-          <Settings size={14} strokeWidth={2.25} aria-hidden="true" />
-        </motion.button>
+          <Settings size={16} aria-hidden="true" />
+        </button>
       </div>
     </header>
   );

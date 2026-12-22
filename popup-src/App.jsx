@@ -1,11 +1,11 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { motion } from "framer-motion";
 import Header from "./components/Header.jsx";
 import SettingsPanel from "./components/SettingsPanel.jsx";
 import GoalPanel from "./components/GoalPanel.jsx";
 import ActivityLog from "./components/ActivityLog.jsx";
+import PageTools from "./components/PageTools.jsx";
 import { createGuideStarter } from "./lib/startGuide.js";
-import { userMessage } from "../src/userMessages.js";
+import { userMessage, describeCounts } from "../src/userMessages.js";
 
 let idSeq = 0;
 const nextId = () => `e${idSeq++}`;
@@ -26,6 +26,7 @@ export default function App() {
   const [detectionStatus, setDetectionStatus] = useState("fallback_rules_only");
   const [governance, setGovernance] = useState({audit:{valid:true,count:0}});
   const [exposureFindings, setExposureFindings] = useState([]);
+  const [storageChecked, setStorageChecked] = useState(false);
   const [awaitingDecision, setAwaitingDecision] = useState(false);
   // Phase 9: the popup shows the worker's real state instead of guessing it from log entries.
   const syncAgentState = useCallback(() => chrome.runtime.sendMessage({ type: "GET_AGENT_STATE" })
@@ -57,8 +58,8 @@ export default function App() {
       }
       // The worker attaches fixed catalogue text (src/userMessages.js); the popup never shows raw codes as the message.
       const text = entry.code === "REDACTION_COMPLETE" ? `Redacted ${Number(entry.count) || 0} sensitive value(s) before planning.` : (typeof entry.message === "string" && entry.message) || userMessage(entry.code);
-      const safeEntry = { type: entry.type, code: entry.code, detail: entry.detail, candidates:entry.candidates,sessionId:entry.sessionId,text, id: nextId() };
-      setEntries((prev) => [safeEntry, ...prev]);
+      const safeEntry = { type: entry.type, code: entry.code, detail: entry.detail, text, id: nextId() };
+      setEntries((prev) => [safeEntry, ...prev].slice(0, 40));
       // A warning (e.g. an audit write) does not end a guide, so ask the worker instead of assuming.
       syncAgentState();
     };
@@ -67,7 +68,7 @@ export default function App() {
   }, [syncAgentState]);
 
   const addLocalEntry = useCallback((entry) => {
-    setEntries((prev) => [{ ...entry, id: nextId() }, ...prev]);
+    setEntries((prev) => [{ ...entry, id: nextId() }, ...prev].slice(0, 40));
   }, []);
 
   // Approvals happen only in the side panel. Target tab and window are resolved on mount so
@@ -117,7 +118,6 @@ export default function App() {
     catch { addLocalEntry({ type: "error", text: "Couldn't reach Redactron to stop the guide. Close the tab to end it." }); }
     syncAgentState();
   };
-  const chooseCandidate = useCallback(async(sessionId,rid)=>{try{const result=await chrome.runtime.sendMessage({type:"AGENT_CANDIDATE_SELECTED",sessionId,rid});if(!result?.ok){setRunning(false);addLocalEntry({type:"error",text:"That candidate is no longer available; no action was taken."});chrome.runtime.sendMessage({type:"STOP_AGENT"}).catch(()=>{});}}catch{setRunning(false);addLocalEntry({type:"error",text:"Could not confirm that candidate; no action was taken."});chrome.runtime.sendMessage({type:"STOP_AGENT"}).catch(()=>{});}},[addLocalEntry]);
 
   const scanPage = async () => {
     setScanning(true);
@@ -133,9 +133,7 @@ export default function App() {
     setDetectionStatus(result.nerStatus === "ready" ? "ready" : "fallback_rules_only");
     if (result.hitCount) {
       setRedactedCount((c) => c + result.hitCount);
-      const summary = Object.entries(result.hitsByType || {})
-        .map(([k, v]) => `${v}× ${k}`)
-        .join(", ");
+      const summary = describeCounts(result.hitsByType);
       addLocalEntry({ type: "redaction", text: `Hidden from planning (in the controls Redactron reads): ${summary}. The page itself is not changed.` });
     } else {
       addLocalEntry({ type: "success", text: userMessage("SCAN_CLEAN") });
@@ -143,18 +141,18 @@ export default function App() {
   };
   const scanExposure = async () => {
     let result; try { result = await chrome.runtime.sendMessage({type:"SCAN_EXPOSURE",tabId:await targetTabId()}); } catch { result = null; }
-    if (result?.ok) { setExposureFindings(result.findings || []); addLocalEntry({type:"info",text:`Found ${result.count} storage entries containing sensitive data.`}); }
+    if (result?.ok) { setExposureFindings(result.findings || []); setStorageChecked(true); addLocalEntry({type:"info",text:result.count===1?"Found 1 storage entry containing sensitive data.":`Found ${result.count} storage entries containing sensitive data.`}); }
     else addLocalEntry({type:"error",text:result?.code==="UNSUPPORTED_PAGE"?userMessage("UNSUPPORTED_PAGE"):userMessage("STORAGE_SCAN_FAILED")});
   };
   const scrubExposure = async () => {
     let result; try { result = await chrome.runtime.sendMessage({type:"SCRUB_EXPOSURE",ids:exposureFindings.map(x=>x.id),tabId:await targetTabId()}); } catch { result = null; }
-    if (result?.ok) { setExposureFindings([]); addLocalEntry({type:"success",text:`Removed ${result.removed} exposed storage entries.`}); }
+    if (result?.ok) { setExposureFindings([]); addLocalEntry({type:"success",text:result.removed===1?"Removed 1 exposed storage entry.":`Removed ${result.removed} exposed storage entries.`}); }
     else addLocalEntry({type:"error",text:userMessage("STORAGE_SCRUB_FAILED")});
   };
 
   return (
-    <motion.div className="app" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
-      <Header settingsOpen={settingsOpen} onToggleSettings={toggleSettings} running={running} detectionStatus={detectionStatus} />
+    <div className="app r-stack">
+      <Header settingsOpen={settingsOpen} onToggleSettings={toggleSettings} running={running} awaitingDecision={awaitingDecision} detectionStatus={detectionStatus} />
       <SettingsPanel open={settingsOpen} detectionStatus={detectionStatus} governance={governance} onRefreshGovernance={refreshGovernance} />
       <GoalPanel
         goal={goal}
@@ -164,13 +162,16 @@ export default function App() {
         onOpenPanel={reopenApprovalPanel}
         awaitingDecision={awaitingDecision}
         onStop={stopAgent}
+      />
+      <PageTools
         onScan={scanPage}
         scanning={scanning}
         onScanExposure={scanExposure}
         onScrubExposure={scrubExposure}
         exposureFindings={exposureFindings}
+        storageChecked={storageChecked}
       />
-      <ActivityLog entries={entries} redactedCount={redactedCount} audit={governance.audit} onChooseCandidate={chooseCandidate} />
-    </motion.div>
+      <ActivityLog entries={entries} redactedCount={redactedCount} audit={governance.audit} />
+    </div>
   );
 }

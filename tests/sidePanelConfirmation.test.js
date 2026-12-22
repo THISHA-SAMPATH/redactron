@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
-import { collectSensitiveTokens, buildUserPrompt, decomposeGoal, hydrateGoalValue, redactText as goalRedact } from "../src/agentLoop.js";
+import { collectSensitiveTokens, deterministicPlan, decomposeGoal, hydrateGoalValue, redactText as goalRedact } from "../src/agentLoop.js";
 import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary } from "../src/confirmationBroker.js";
 
 const root = new URL("../", import.meta.url);
@@ -38,7 +38,7 @@ describe("goal redaction uses the shared rule set", () => {
   });
 
   it("keeps every derived planning string free of originals", () => {
-    expectNoOriginals("prompt", buildUserPrompt({ goal: SECRET_GOAL, snapshot: { elements: [{ rid: "r1", tag: "input", role: "textbox", accessibleName: "Message", disabled: false }] } }));
+    expectNoOriginals("plan", JSON.stringify(deterministicPlan(SECRET_GOAL, { elements: [{ rid: "r1", tag: "input", type: "text", role: "textbox", accessibleName: "Message", disabled: false, readOnly: false }] })));
     expectNoOriginals("decomposition", decomposeGoal(SECRET_GOAL));
   });
 
@@ -241,8 +241,19 @@ describe("service worker confirmation flow", () => {
     const evil = env.connectPanel("https://evil.example/sidepanel/sidepanel.html", { id: 7 });
     expect(evil.port.disconnect).toHaveBeenCalled();
     expect(evil.posted).toHaveLength(0);
-    const fromPage = await env.message({ type: "AGENT_CANDIDATE_SELECTED", sessionId: "x", rid: "r1" }, { id: "ext", tab: { id: 7 }, url: "https://example.test/compose" });
-    expect(fromPage).toMatchObject({ ok: false, code: "UNAUTHORIZED_CALLER" });
+  });
+
+  // Phase 15: the side panel is the only chooser. The popup's runtime channel (AGENT_CANDIDATE_SELECTED) is gone, so
+  // no sender, the popup included, can settle a choice that way, and candidate labels are not broadcast to the popup.
+  it("a candidate choice can be made only in the side panel, never by runtime message (popup or page)", async () => {
+    const env = await boot();
+    const noAnswer = (msg, sender) => Promise.race([env.message(msg, sender), new Promise(resolve => setTimeout(() => resolve("no handler"), 50))]);
+    for (const sender of [POPUP, { id: "ext", tab: { id: 7 }, url: "https://example.test/compose" }, { id: "ext", url: "chrome-extension://ext/sidepanel/sidepanel.html" }])
+      await expect(noAnswer({ type: "AGENT_CANDIDATE_SELECTED", sessionId: "x", rid: "r1" }, sender)).resolves.toBe("no handler");
+    const background = await source("src/background.js"), app = await source("popup-src/App.jsx"), log = await source("popup-src/components/ActivityLog.jsx");
+    expect(background).not.toContain("AGENT_CANDIDATE_SELECTED");
+    expect(background).not.toMatch(/entry\.candidates=/);
+    expect(app + log).not.toMatch(/AGENT_CANDIDATE_SELECTED|onChooseCandidate|chooseCandidate/);
   });
 
   it("executes only after a side-panel approval with acknowledgement and keeps goal secrets out of every sink", async () => {
@@ -324,6 +335,60 @@ describe("service worker confirmation flow", () => {
     env.chrome.tabs.get = async () => ({ id: 7, url: "https://evil.example/phish" });
     panel.send({ type: "DECIDE", sessionId: pending.sessionId, proposalId: pending.proposalId, approve: true, acknowledged: true });
     await waitFor(() => env.runtimeMessages.some(m => m.entry?.code === "ORIGIN_CHANGED"), "origin check");
+    expect(env.tabMessages.some(m => m.type === "EXECUTE_PROPOSAL")).toBe(false);
+  });
+
+  it("Phase 15: a block names the specific rule (form submission), not only the generic page-side check", async () => {
+    const env = await boot();
+    const realSend = env.chrome.tabs.sendMessage;
+    env.chrome.tabs.sendMessage = async (tabId, message) => {
+      const reply = await realSend(tabId, message);
+      return message.type === "PROPOSE_ACTION" ? { ...reply, proposal: { ...reply.proposal, display: { ...reply.proposal.display, formSubmission: true }, blockedReason: "form_submission_blocked" } } : reply;
+    };
+    const panel = env.connectPanel();
+    await env.message({ type: "START_AGENT", goal: "type hello", tabId: 7 }, POPUP);
+    const last = await waitFor(() => panel.posted.map(state => state.last).find(event => event?.kind === "blocked"), "blocked event");
+    expect(last.reason).toMatch(/^Submitting forms is not allowed\. Nothing was done on the page\./);
+    expect(env.tabMessages.some(m => m.type === "EXECUTE_PROPOSAL")).toBe(false);
+  });
+
+  // Phase 15: an approved action that made the page try to submit a form (cancelled by the page-side guard).
+  it("an approved step that triggered a cancelled form submission is reported as such, never as done", async () => {
+    const env = await boot();
+    const realSend = env.chrome.tabs.sendMessage;
+    env.chrome.tabs.sendMessage = async (tabId, message) => message.type === "EXECUTE_PROPOSAL"
+      ? (env.tabMessages.push(JSON.parse(JSON.stringify(message))), { ok: false, executed: true, reason: "submission_prevented", action: { action: "fill", rid: "r0" } })
+      : realSend(tabId, message);
+    const panel = env.connectPanel();
+    await env.message({ type: "START_AGENT", goal: "type hello", tabId: 7 }, POPUP);
+    const { pending } = await waitFor(() => [...panel.posted].reverse().find(state => state.pending?.kind === "confirm"), "confirmation request");
+    panel.send({ type: "DECIDE", sessionId: pending.sessionId, proposalId: pending.proposalId, approve: true, acknowledged: true });
+    const last = await waitFor(() => panel.posted.map(state => state.last).find(event => event?.code === "SUBMISSION_PREVENTED"), "submission event");
+    expect(last.kind).toBe("error");
+    expect(last.reason).toMatch(/ran, but the page then tried to submit a form/);
+    expect(panel.posted.some(state => state.last?.code === "STEP_DONE")).toBe(false);
+    await waitFor(() => env.localStore.redactronAuditLedger?.some(r => r.eventType === "submission_prevented"), "receipt");
+    expect(env.localStore.redactronAuditLedger.find(r => r.eventType === "submission_prevented").decision).toBe("refused");
+  });
+
+  it("a late submission report ends the session only from the guided tab's top frame and current session", async () => {
+    const env = await boot();
+    const panel = env.connectPanel();
+    await env.message({ type: "START_AGENT", goal: "type hello", tabId: 7 }, POPUP);
+    const { pending } = await waitFor(() => [...panel.posted].reverse().find(state => state.pending?.kind === "confirm"), "confirmation request");
+    const page = { id: "ext", tab: { id: 7 }, frameId: 0, url: "https://example.test/compose" };
+    for (const [msg, sender] of [
+      [{ type: "SUBMISSION_PREVENTED", sessionId: pending.sessionId }, { ...page, tab: { id: 8 } }],
+      [{ type: "SUBMISSION_PREVENTED", sessionId: pending.sessionId }, { ...page, frameId: 3 }],
+      [{ type: "SUBMISSION_PREVENTED", sessionId: "someone-else" }, page],
+      [{ type: "SUBMISSION_PREVENTED", sessionId: pending.sessionId }, { id: "ext", url: "chrome-extension://ext/popup/popup.html" }],
+    ]) await expect(env.message(msg, sender)).resolves.toMatchObject({ ok: false, code: "UNAUTHORIZED_CALLER" });
+    expect(panel.posted.at(-1).running).toBe(true);
+    await expect(env.message({ type: "SUBMISSION_PREVENTED", sessionId: pending.sessionId }, page)).resolves.toMatchObject({ ok: true });
+    const state = await waitFor(() => [...panel.posted].reverse().find(s => s.last?.code === "SUBMISSION_PREVENTED"), "stop with reason");
+    expect(state.running).toBe(false);
+    expect(state.last.kind).toBe("error");
+    expect(panel.posted.some(s => s.last?.code === "STOPPED_BY_USER")).toBe(false);
     expect(env.tabMessages.some(m => m.type === "EXECUTE_PROPOSAL")).toBe(false);
   });
 

@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
 import { MESSAGES } from "../../src/userMessages.js";
 
@@ -12,24 +11,25 @@ export default function SettingsPanel({ open, detectionStatus, governance={audit
   const [auditNote,setAuditNote]=useState("");
   const runAudit=async task=>{const note=await task();if(note)setAuditNote(note);onRefreshGovernance?.();};
   const engineStatus=detectionStatus==="ready"?"On-device rules plus a local detection model.":"On-device rules (emails, phone numbers, card numbers, IDs, keys and tokens). Names and street addresses are often missed.";
-  return <AnimatePresence initial={false}>{open&&<motion.section id="settingsPanel" aria-label="Settings and privacy" className="settings-panel" initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}} transition={{type:"spring",stiffness:380,damping:38}}>
-    <div className="settings-inner">
-      <span className="field-label">privacy</span>
-      <p className="hint"><ShieldCheck size={14} aria-hidden="true"/> Page text, your goal and detected values stay on this device. Redactron has no servers, accounts or cloud AI providers.</p>
-      <span className="field-label">permissions</span>
-      <ul className="hint permission-list">
-        <li><strong>Current tab only, when you click:</strong> Redactron reads a page only after you press scan or start guiding on it (activeTab, scripting).</li>
-        <li><strong>Side panel:</strong> where you approve or decline each action.</li>
-        <li><strong>Local storage:</strong> settings, the current guide's step number and audit receipts on this device.</li>
-        <li><strong>Offscreen document:</strong> reserved for an on-device detection model. This release ships none, so it is never opened.</li>
-      </ul>
-      <span className="field-label">detection</span>
-      <p className="hint">{engineStatus}</p>
-      <span className="field-label">planner</span>
-      <p className="hint">Built-in on-device planner (keyword and spelling matching). No model is downloaded or run.</p>
-      <div className="settings-audit-row"><p className="hint" role="status">Audit receipts: {governance.audit?.count||0} · {governance.audit?.valid?"chain intact (not tampered with)":"chain check failed: receipts may have been changed"}</p><button className="btn btn-ghost" onClick={onRefreshGovernance}>verify audit</button><button className="btn btn-ghost" onClick={()=>runAudit(exportAudit)}>export</button><button className="btn btn-ghost" onClick={()=>runAudit(clearAudit)}>clear</button></div>
-      {auditNote&&<p className="hint" role="status">{auditNote}</p>}
-      <p className="hint">Receipts keep time, site origin, action type, entity counts and the decision, never page text or values. Kept for at most 30 days / 500 receipts.</p>
-    </div>
-  </motion.section>}</AnimatePresence>;
+  if(!open)return null;
+  return <section id="settingsPanel" aria-label="Settings and privacy" className="r-card r-stack settings">
+    <h2>Privacy</h2>
+    <p className="r-hint"><ShieldCheck size={14} aria-hidden="true" className="inline-icon"/> Page text, your goal and detected values stay on this device. Redactron has no servers, accounts or cloud AI providers.</p>
+    <h2>Permissions</h2>
+    <ul className="r-hint permission-list">
+      <li><strong>Current tab only, when you click:</strong> Redactron reads a page only after you press scan or start guiding on it (activeTab, scripting).</li>
+      <li><strong>Side panel:</strong> where you approve or decline each action.</li>
+      <li><strong>Local storage:</strong> settings, the current guide's step number and audit receipts on this device.</li>
+      <li><strong>Offscreen document:</strong> reserved for an on-device detection model. This release ships none, so it is never opened.</li>
+    </ul>
+    <h2>Detection</h2>
+    <p className="r-hint">{engineStatus}</p>
+    <h2>Planner</h2>
+    <p className="r-hint">Built-in on-device planner (keyword and spelling matching). No model is downloaded or run.</p>
+    <h2>Audit receipts</h2>
+    <p className="r-hint" role="status">{governance.audit?.count||0} on this device · {governance.audit?.valid?"chain intact (not tampered with)":"chain check failed: receipts may have been changed"}</p>
+    <div className="r-row"><button type="button" className="r-button" onClick={onRefreshGovernance}>Verify</button><button type="button" className="r-button" onClick={()=>runAudit(exportAudit)}>Export</button><button type="button" className="r-button" onClick={()=>runAudit(clearAudit)}>Clear…</button></div>
+    {auditNote&&<p className="r-hint" role="status">{auditNote}</p>}
+    <p className="r-hint">Receipts keep time, site origin, action type, entity counts and the decision, never page text or values. Kept for at most 30 days / 500 receipts.</p>
+  </section>;
 }

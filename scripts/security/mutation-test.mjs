@@ -98,6 +98,19 @@ const MUTATIONS = [
     find: `...staleErrorKeys,...RETIRED_MODEL_KEYS]`, replace: `...staleErrorKeys]` },
   { id: "M37", inv: "P13", what: "extension CSP allows a remote model host again", file: "manifest.json",
     find: `connect-src 'self';`, replace: `connect-src 'self' https://huggingface.co;` },
+  // Phase 15: form-submission governance (tests/actionPolicy.test.js section 6, tests/sidePanelConfirmation.test.js).
+  { id: "M38", inv: "P15", what: "a click inside a submit button is judged by the child, not the activated button", file: "src/actionGrounder.js",
+    find: `let target=node.closest?.(ACTIVATION)||node;`, replace: `let target=node;` },
+  { id: "M39", inv: "P15", what: "a label for a submit button is not followed to its control", file: "src/actionGrounder.js",
+    find: `const control=target.control;`, replace: `const control=null;` },
+  { id: "M40", inv: "P15", what: "the form= attribute is ignored when finding a control's form", file: "src/actionGrounder.js",
+    find: `const owner=node&&"form" in node?node.form:undefined;`, replace: `const owner=undefined;` },
+  { id: "M41", inv: "P15", what: "the submit guard lets a page-script submission through", file: "src/actionGrounder.js",
+    find: `guard.onSubmit=event=>{event.preventDefault();`, replace: `guard.onSubmit=event=>{` },
+  { id: "M42", inv: "P15", what: "a cancelled submission after an approved step is reported as a generic refusal", file: "src/background.js",
+    find: `if(result?.executed===true&&result.reason==="submission_prevented"){`, replace: `if(false){` },
+  { id: "M43", inv: "P15", what: "a late submission report from another session ends the guide", file: "src/background.js",
+    find: `||!agentState.running||msg.sessionId!==agentState.sessionId)`, replace: `||!agentState.running)` },
   // Phase 9 honesty of the interface (tests/userExperience.test.js).
   { id: "M29", inv: "P9", what: "panel says done before the page confirmed execution", file: "src/background.js",
     find: `panelEvent("executing","EXECUTING");`, replace: `panelEvent("done","STEP_DONE");` },
@@ -122,9 +135,9 @@ function run() {
 
 let exitCode = 0;
 try {
-  for (const dir of ["src", "tests", "sidepanel", "popup-src"]) cpSync(join(repo, dir), join(work, dir), { recursive: true, filter: path => !path.includes(`${join("tests", "e2e")}`) });
+  for (const dir of ["src", "tests", "sidepanel", "popup-src", "ui"]) cpSync(join(repo, dir), join(work, dir), { recursive: true, filter: path => !path.includes(`${join("tests", "e2e")}`) });
   for (const file of ["package.json", "manifest.json"]) cpSync(join(repo, file), join(work, file));
-  cpSync(join(repo, "popup", "popup.css"), join(work, "popup", "popup.css")); // Phase 9 contrast check
+  for (const file of ["popup.css", "popup.html"]) cpSync(join(repo, "popup", file), join(work, "popup", file)); // contrast and shared-token checks (Phase 9, Phase 15)
   cpSync(join(repo, "models"), join(work, "models"), { recursive: true });
   symlinkSync(join(repo, "node_modules"), join(work, "node_modules"), "junction");
 

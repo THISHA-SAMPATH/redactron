@@ -34,10 +34,11 @@ Load the **repository root** as the unpacked extension (`chrome://extensions` â†
 | `src/userMessages.js` | Every user-facing message. Add the text here when you add a code; a test enforces it. |
 | `src/nerHost.*`, `src/workers/` | Offscreen host and the NER worker. Neither runs in the rules-only release (`src/nerRelease.js`); there is no other worker. |
 | `sidepanel/` | The approval UI: plain JS, `textContent` only. |
-| `popup-src/` | Popup (React), bundled by esbuild. |
+| `popup-src/` | Popup (React), bundled by esbuild. No animation library. |
+| `ui/tokens.css` | The shared design system for both pages: colour tokens (light and dark), type, buttons, chips, notes. Page stylesheets use only these colours (a test checks). |
 | `scripts/native/` | Headed real-browser harnesses. |
 | `scripts/security/` | Mutation testing. |
-| `scripts/docs/` | Screenshot capture. |
+| `scripts/docs/` | Screenshot capture: `capture-screenshots.mjs` (README images) and `capture-states.mjs` (every UI state, light/dark, 320 px, 2Ã— zoom, keyboard; `--expiry` waits the real 10-minute TTL). |
 | `benchmarks/` | Detection benchmarks, the locked historical record, external evaluation. |
 
 Module boundaries and the full message catalogue are in `docs/ARCHITECTURE.md`.
@@ -46,11 +47,11 @@ Module boundaries and the full message catalogue are in `docs/ARCHITECTURE.md`.
 
 | Command | What it runs | Needs |
 |---|---|---|
-| `npm test` | Vitest, about 340 tests. Unit and integration tests with mocked `chrome`, the 12 security invariants, UX and compatibility contracts. | nothing |
-| `npm run test:e2e` | Playwright Chromium with the real extension and a synthetic local fixture. Extension pages are opened as tabs. | `npx playwright install chromium` |
+| `npm test` | Vitest, about 360 tests. Unit and integration tests with mocked `chrome`, the 12 security invariants, UX and compatibility contracts. | nothing |
+| `npm run test:e2e` | Playwright Chromium: the real extension on a synthetic local fixture (extension pages opened as tabs); form-submission bypasses and the runtime submit guard (`formSubmission.spec.mjs`); secret-field and label naming (`sensitiveFields.spec.mjs`); accessibility of the real popup and side panel (`uiAccessibility.spec.mjs`). | `npx playwright install chromium` |
 | `npm run test:native` | Headed. Real toolbar popup and **native side panel**: start, approve, decline, close and reopen, service-worker restart. Pass `-- --browser=chrome` (Google Chrome Stable) or `-- --browser=msedge`, and `-- --evidence` to write `docs/compatibility/evidence/`. | a desktop session |
 | `npm run test:lifecycle` | Headed, about 4 min. Real idle service-worker termination with no debugger on the worker, wake time, a pending approval across idle, scan latency, heap use. | a desktop session, Chrome installed |
-| `npm run test:mutation` | Injects 36 defects into a temp copy and runs the security suites. Every defect must be caught. | about 10 min |
+| `npm run test:mutation` | Injects 42 defects into a temp copy and runs the security suites. Every defect must be caught. | about 10 min |
 | `npm run bench:lock` | Checks that the 33 locked historical benchmark files are unchanged. | nothing |
 
 Rules for changes:

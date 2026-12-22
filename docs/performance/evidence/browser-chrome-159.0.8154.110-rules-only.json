@@ -1,0 +1,404 @@
+{
+  "script": "scripts/perf/measure-browser.mjs",
+  "conditions": {
+    "browser": "chrome",
+    "product": "Chrome/159.0.8154.110",
+    "platform": "win32 x64",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "logicalCores": 12,
+    "ramGB": 8,
+    "headless": false,
+    "profile": "fresh temporary",
+    "samples": 20,
+    "wakeSamples": 3,
+    "idleSeconds": 60,
+    "date": "2026-12-22",
+    "percentiles": "nearest-rank"
+  },
+  "startup": {
+    "install": {
+      "loadUnpackedMs": 14,
+      "serviceWorkerRunningAfterMs": 19,
+      "n": 1,
+      "note": "loadUnpacked includes reading and validating the unpacked directory"
+    },
+    "popupPage": {
+      "firstLoadReadyMs": 122.40000009536743,
+      "warm": {
+        "readyMs": {
+          "n": 19,
+          "p50": 47.6,
+          "p95": 86.4,
+          "min": 39.9,
+          "max": 86.4
+        },
+        "domContentLoadedMs": {
+          "n": 19,
+          "p50": 50.8,
+          "p95": 92.5,
+          "min": 43.1,
+          "max": 92.5
+        }
+      },
+      "failures": 0,
+      "ready": "goal input and start button rendered",
+      "worker": "running"
+    },
+    "sidePanelPage": {
+      "firstLoadReadyMs": 48.200000047683716,
+      "warm": {
+        "readyMs": {
+          "n": 19,
+          "p50": 42.9,
+          "p95": 52.9,
+          "min": 39,
+          "max": 52.9
+        },
+        "domContentLoadedMs": {
+          "n": 19,
+          "p50": 40.2,
+          "p95": 51.6,
+          "min": 35.5,
+          "max": 51.6
+        }
+      },
+      "failures": 0,
+      "ready": "first state received from the service worker over the port",
+      "worker": "running"
+    }
+  },
+  "messaging": {
+    "popupToWorkerRoundTripMs": {
+      "warm": {
+        "n": 100,
+        "p50": 1.1,
+        "p95": 2.7,
+        "min": 0.4,
+        "max": 3.6
+      },
+      "message": "GET_DETECTION_STATUS"
+    }
+  },
+  "extraction": {
+    "small": {
+      "page": "tests/e2e/fixture.html",
+      "scanRoundTripMs": {
+        "cold": {
+          "n": 6,
+          "p50": 43.3,
+          "p95": 102.4,
+          "min": 39.6,
+          "max": 102.4
+        },
+        "coldIncludes": "first scan of a fresh document: script injection + extraction + redaction + messaging",
+        "warm": {
+          "n": 20,
+          "p50": 9.3,
+          "p95": 20,
+          "min": 7.4,
+          "max": 30.4
+        }
+      },
+      "elementsInSnapshot": 3,
+      "hits": 8,
+      "inPage": {
+        "extractionMs": {
+          "n": 20,
+          "p50": 0.5,
+          "p95": 1.1,
+          "min": 0.2,
+          "max": 2.1
+        },
+        "redactionMs": {
+          "n": 20,
+          "p50": 0.6,
+          "p95": 1.8,
+          "min": 0.3,
+          "max": 2.5
+        },
+        "totalMs": {
+          "n": 20,
+          "p50": 1,
+          "p95": 2.6,
+          "min": 0.6,
+          "max": 3.3
+        }
+      },
+      "allOk": true
+    },
+    "medium": {
+      "page": "100 text rows + 40 inputs + 8 links",
+      "scanRoundTripMs": {
+        "cold": {
+          "n": 6,
+          "p50": 50.5,
+          "p95": 65.2,
+          "min": 49.4,
+          "max": 65.2
+        },
+        "coldIncludes": "first scan of a fresh document: script injection + extraction + redaction + messaging",
+        "warm": {
+          "n": 20,
+          "p50": 17.9,
+          "p95": 19.7,
+          "min": 15,
+          "max": 21.3
+        }
+      },
+      "elementsInSnapshot": 49,
+      "hits": 89,
+      "inPage": {
+        "extractionMs": {
+          "n": 20,
+          "p50": 1.1,
+          "p95": 2.2,
+          "min": 0.8,
+          "max": 3
+        },
+        "redactionMs": {
+          "n": 20,
+          "p50": 1.8,
+          "p95": 2.3,
+          "min": 1.3,
+          "max": 3.2
+        },
+        "totalMs": {
+          "n": 20,
+          "p50": 2.8,
+          "p95": 4.9,
+          "min": 2.1,
+          "max": 5.4
+        }
+      },
+      "allOk": true
+    },
+    "large": {
+      "page": "1000 text rows + 300 inputs + 60 links",
+      "scanRoundTripMs": {
+        "cold": {
+          "n": 6,
+          "p50": 67.1,
+          "p95": 89.1,
+          "min": 59.8,
+          "max": 89.1
+        },
+        "coldIncludes": "first scan of a fresh document: script injection + extraction + redaction + messaging",
+        "warm": {
+          "n": 20,
+          "p50": 34.8,
+          "p95": 44.6,
+          "min": 28.7,
+          "max": 46.1
+        }
+      },
+      "elementsInSnapshot": 250,
+      "hits": 501,
+      "inPage": {
+        "extractionMs": {
+          "n": 20,
+          "p50": 4.7,
+          "p95": 5.7,
+          "min": 4.1,
+          "max": 6.1
+        },
+        "redactionMs": {
+          "n": 20,
+          "p50": 6.9,
+          "p95": 7.8,
+          "min": 6.1,
+          "max": 8.7
+        },
+        "totalMs": {
+          "n": 20,
+          "p50": 11.8,
+          "p95": 13.2,
+          "min": 10.4,
+          "max": 13.8
+        }
+      },
+      "allOk": true
+    },
+    "hostile": {
+      "page": "hostile: 250 buttons, each name/title/text a long regex-stressing run",
+      "scanRoundTripMs": {
+        "cold": {
+          "n": 6,
+          "p50": 98.3,
+          "p95": 106.8,
+          "min": 90.5,
+          "max": 106.8
+        },
+        "coldIncludes": "first scan of a fresh document: script injection + extraction + redaction + messaging",
+        "warm": {
+          "n": 20,
+          "p50": 53.7,
+          "p95": 59.1,
+          "min": 47.1,
+          "max": 61.5
+        }
+      },
+      "elementsInSnapshot": 250,
+      "hits": 3369,
+      "inPage": {
+        "extractionMs": {
+          "n": 20,
+          "p50": 5.3,
+          "p95": 6,
+          "min": 4.7,
+          "max": 6
+        },
+        "redactionMs": {
+          "n": 20,
+          "p50": 25.2,
+          "p95": 26.4,
+          "min": 23.5,
+          "max": 26.6
+        },
+        "totalMs": {
+          "n": 20,
+          "p50": 30.3,
+          "p95": 31.8,
+          "min": 28.5,
+          "max": 32.1
+        }
+      },
+      "allOk": true
+    }
+  },
+  "guide": {
+    "firstProposalRulesOnlyMs": {
+      "n": 5,
+      "p50": 137,
+      "p95": 167,
+      "min": 133,
+      "max": 167,
+      "page": "tests/e2e/fixture.html",
+      "includes": "START_AGENT to approval pending: injection, snapshot, redaction, planning, policy; timed from the popup with 100 ms polling"
+    }
+  },
+  "concurrency": {
+    "tabs": 8,
+    "rounds": 5,
+    "firstScanPerTabSequentialMs": {
+      "n": 8,
+      "p50": 74.8,
+      "p95": 80.5,
+      "min": 43.2,
+      "max": 80.5
+    },
+    "concurrentScanPerTabMs": {
+      "n": 40,
+      "p50": 77.1,
+      "p95": 123.1,
+      "min": 35,
+      "max": 129.2
+    },
+    "roundWallMs": {
+      "n": 5,
+      "p50": 123.6,
+      "p95": 129.7,
+      "min": 114,
+      "max": 129.7
+    },
+    "allOk": true,
+    "comparedWith": "extraction.small.scanRoundTripMs.warm (one tab, sequential, same session)"
+  },
+  "worker": {
+    "popupReadyWithColdWorkerMs": {
+      "n": 3,
+      "p50": 139.8,
+      "p95": 151.9,
+      "min": 124.1,
+      "max": 151.9,
+      "samples": [
+        {
+          "readyMs": 151.89999997615814,
+          "workerRestarted": true
+        },
+        {
+          "readyMs": 124.09999990463257,
+          "workerRestarted": true
+        },
+        {
+          "readyMs": 139.80000007152557,
+          "workerRestarted": true
+        }
+      ],
+      "comparedWith": "startup.popupPage.warm.readyMs (worker already running)"
+    },
+    "serviceWorkerStartsStops": {
+      "start": 4,
+      "stop": 3
+    },
+    "offscreenDocumentsCreated": 0,
+    "offscreenOpenPerChrome": 0
+  },
+  "memory": {
+    "baselineNoExtension": {
+      "processes": 11,
+      "byType": {
+        "browser": 1,
+        "renderer": 7,
+        "GPU": 1,
+        "network.mojom.NetworkService": 1,
+        "storage.mojom.StorageService": 1
+      },
+      "privateMB": 265.4,
+      "workingSetMB": 526
+    },
+    "extensionPagesOpen": {
+      "processes": 10,
+      "byType": {
+        "browser": 1,
+        "renderer": 6,
+        "GPU": 1,
+        "network.mojom.NetworkService": 1,
+        "storage.mojom.StorageService": 1
+      },
+      "privateMB": 423.5,
+      "workingSetMB": 773.7
+    },
+    "heapMB": {
+      "popupPage": 2.72,
+      "sidePanelPage": 2.72,
+      "fixtureWithPageScripts": 1.45,
+      "fixtureWithoutPageScripts": 0.44,
+      "serviceWorker": 1.06
+    },
+    "afterIdleNoModel": {
+      "processes": 7,
+      "byType": {
+        "browser": 1,
+        "renderer": 3,
+        "GPU": 1,
+        "network.mojom.NetworkService": 1,
+        "storage.mojom.StorageService": 1
+      },
+      "privateMB": 292.3,
+      "workingSetMB": 470.7
+    }
+  },
+  "idle": {
+    "baselineNoExtension": {
+      "seconds": 60,
+      "cpuSecondsUsed": 1.51,
+      "cpuPercentOfOneCore": 2.52,
+      "processesExitedDuringWindow": 1,
+      "privateMBStart": 264.5,
+      "privateMBEnd": 231.1,
+      "swAliveAtEnd": false,
+      "offscreenOpenAtEnd": false
+    },
+    "extensionInstalledIdleNoModel": {
+      "seconds": 60,
+      "cpuSecondsUsed": 0.37,
+      "cpuPercentOfOneCore": 0.61,
+      "processesExitedDuringWindow": 0,
+      "privateMBStart": 292.3,
+      "privateMBEnd": 289,
+      "swAliveAtEnd": false,
+      "offscreenOpenAtEnd": false
+    }
+  },
+  "notes": []
+}

@@ -1,5 +1,4 @@
 import { inferModality, scoreDescriptors } from "./semanticFallback.js";
-const SYSTEM_PROMPT = "Semantic ranking receives only redacted candidate descriptors and returns scores; actions remain capability-checked and user-confirmed.";
 
 import "./redaction.js";
 
@@ -50,11 +49,6 @@ export function getGuidePhase(goal,snapshot,completedSteps=[]){
   return{targetTopic,terminalIntent,phase,planningGoal};
 }
 
-function buildUserPrompt({goal,snapshot,history=[]}) {
-  const safeGoal=redactText(String(goal||"").slice(0,120));
-  const candidates=getAgentCandidates(safeGoal,snapshot).map(({rid,role,descriptor})=>({rid,role,descriptor}));
-  return JSON.stringify({goal:safeGoal,candidates});
-}
 function getAgentCandidates(goal,snapshot){
   const action=inferModality(redactText(String(goal||""))).action;
   return(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)).slice(0,250).map(el=>({rid:el.rid,role:String(el.role||"generic").slice(0,24),tag:String(el.tag||"").slice(0,16),descriptor:redactText(String(el.semanticDescriptor||`${el.role||el.tag||"control"}: ${el.accessibleName||el.label||el.text||el.placeholder||""}`).slice(0,500))}));
@@ -64,15 +58,40 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=inferModality(safeGoal),action=modality.action;
   const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action));
   const candidates=getAgentCandidates(goal,{elements:controls});
-  const scores=scoreDescriptors(safeGoal.slice(0,1200),candidates.map(item=>item.descriptor));
+  if(action==="fill"){const named=namedFillTarget(modality.value,controls);if(named)return named;}
+  // Phase 15: a goal placeholder's type ("email") is useful signal for ranking; its index digit is not, and used to
+  // match unrelated labels that contain the same number ("Unrelated control 1").
+  const scoringGoal=safeGoal.replace(GOAL_TOKEN,token=>` ${token.slice(6,-1).replace(/_\d+$/,"").replace(/_/g," ").toLowerCase()} `);
+  const scores=scoreDescriptors(scoringGoal.slice(0,1200),candidates.map(item=>item.descriptor));
   const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):scores[index])+milestoneBoost(safeGoal,snapshot,controls[index],sequence)+(controls[index].inActiveLayer?0.25:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   const top=ranked[0],same=ranked.filter(row=>row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase());
   if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"disambiguate",candidates:ranked.filter(row=>top.score-row.score<0.025).slice(0,3).map(row=>candidateChoice(row.element,action,modality.value)),reason:"Choose the control that best matches your goal."};
   let winner=top;
-  if(same.length>1){winner=[...same].sort((a,b)=>Number(b.element.inMain)-Number(a.element.inMain)||b.area-a.area||a.element.rid.localeCompare(b.element.rid))[0];}
+  // Phase 15: among same-named controls, one in the active layer (an open dialog) wins first; a control behind the
+  // dialog must never be preferred, because a scripted click reaches it even though the user cannot.
+  if(same.length>1){winner=[...same].sort((a,b)=>Number(!!b.element.inActiveLayer)-Number(!!a.element.inActiveLayer)||Number(b.element.inMain)-Number(a.element.inMain)||b.area-a.area||a.element.rid.localeCompare(b.element.rid))[0];}
   return{action,rid:winner.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),targetName:redactText(String(winner.element.accessibleName||"")).slice(0,120),targetRole:String(winner.element.role||"").slice(0,40),reason:`Matched '${redactText(winner.name||"control").slice(0,80)}'`};
+}
+// Phase 15: "type VALUE into NAME" / "fill NAME with VALUE". The text after the verb used to be typed whole (so the
+// field's name ended up in the field). A field phrase is split off only when it names exactly one or more real
+// fields on this page, so "type meet me in Paris" still types all of it. Same-named fields: the active layer
+// (an open dialog) first, then main content. Returns null when no field is named.
+function normalizeName(value){return String(value||"").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();}
+function namedFillTarget(value,controls){
+  const text=String(value||"");if(!text)return null;
+  const byName=new Map();for(const el of controls)for(const name of new Set([el.accessibleName,el.label,el.placeholder].map(normalizeName).filter(Boolean))){if(!byName.has(name))byName.set(name,[]);byName.get(name).push(el);}
+  // Exact name first; else the phrase may be the start of a longer name ("Note" for "Note Anything else?", from a
+  // label plus placeholder), on a word boundary.
+  const field=phrase=>{const key=normalizeName(String(phrase).replace(/^(?:the|my)\s+/i,"").replace(/\s+(?:field|box|input)$/i,""));if(key.length<2)return null;
+    if(byName.has(key))return byName.get(key);const els=[...new Set([...byName].filter(([name])=>name.startsWith(key+" ")).flatMap(([,list])=>list))];return els.length?els:null;};
+  const choices=[];
+  for(const match of text.matchAll(/\s(?:into|in|to)\s/gi)){const head=text.slice(0,match.index).trim(),tail=text.slice(match.index+match[0].length).trim(),els=head&&field(tail);if(els)choices.push({value:head,els});}
+  const lead=/^(.+?)\s+with\s+(.+)$/i.exec(text);if(lead){const els=field(lead[1]);if(els&&lead[2].trim())choices.push({value:lead[2].trim(),els});}
+  if(!choices.length)return null;
+  const pick=choices.sort((a,b)=>b.value.length-a.value.length)[0],winner=[...pick.els].sort((a,b)=>Number(!!b.inActiveLayer)-Number(!!a.inActiveLayer)||Number(b.inMain)-Number(a.inMain)||String(a.rid).localeCompare(String(b.rid)))[0];
+  return{action:"fill",rid:winner.rid,value:pick.value.slice(0,500),targetName:redactText(String(winner.accessibleName||"")).slice(0,120),targetRole:String(winner.role||"").slice(0,40),reason:`Matched field '${redactText(String(winner.accessibleName||winner.label||winner.placeholder||"field")).slice(0,80)}'`};
 }
 function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),type=String(element.type||"").toLowerCase(),role=String(element.role||"").toLowerCase();if(action==="fill")return((tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type))&&!element.disabled&&!element.readOnly)||element.contentEditable===true;if(action==="focus")return true;if((tag==="input"&&!/^(button|submit|reset|checkbox|radio|image)$/.test(type)||tag==="textarea"||element.contentEditable===true)&&!["button","link","menuitem","tab"].includes(role))return false;return["a","button","summary","select"].includes(tag)||["button","link","menuitem","tab"].includes(role)||Number(element.tabIndex)>=0;}
 function candidateChoice(element,action,value){return{rid:element.rid,action,...(value!==undefined?{value}:{}),label:redactText(String(element.accessibleName||element.label||element.text||element.placeholder||"control")).slice(0,100),targetName:redactText(String(element.accessibleName||"")).slice(0,120),targetRole:String(element.role||"").slice(0,40)};}
@@ -84,33 +103,6 @@ function milestoneBoost(goal,snapshot,element,sequence){
   if(!(sequence.completedSteps||[]).length&&dashboard&&(role==="link"||tag==="a"))return 0.22;
   if((sequence.completedSteps||[]).length&&["button","menuitem"].includes(role)&&/\b(create|launch|submit|continue|next)\b/i.test(label))return 0.12;
   return 0;
-}
-function escapeRegex(value){return value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}
-
-function parseAgentResponse(text) {
-  let parsed;
-  try { parsed=JSON.parse(text); } catch { throw new Error("INVALID_AGENT_RESPONSE"); }
-  if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)) throw new Error("INVALID_AGENT_RESPONSE");
-  if(Object.keys(parsed).some(k=>!new Set(["action","reason"]).has(k))||typeof parsed.reason!=="string"||parsed.reason.length>160) throw new Error("INVALID_AGENT_RESPONSE");
-  if(parsed.action===null)return{action:"unclear",reason:parsed.reason||"No safe action is available."};
-  const proposal=parsed.action;
-  if(!proposal||typeof proposal!=="object"||Array.isArray(proposal)||Object.keys(proposal).some(k=>!new Set(["type","rid","value"]).has(k))) throw new Error("INVALID_AGENT_RESPONSE");
-  if(!["click","fill","focus"].includes(proposal.type)||typeof proposal.rid!=="string"||!/^r\d{1,8}$/.test(proposal.rid)) throw new Error("INVALID_AGENT_RESPONSE");
-  if(proposal.type==="fill"&&(typeof proposal.value!=="string"||proposal.value.length>500)) throw new Error("INVALID_AGENT_RESPONSE");
-  if(proposal.type!=="fill"&&proposal.value!==undefined) throw new Error("INVALID_AGENT_RESPONSE");
-  return{action:proposal.type,rid:proposal.rid,...(proposal.value!==undefined?{value:proposal.value}:{}),reason:parsed.reason};
-}
-
-function validateAgentProposal(text,snapshot,goal="") {
-  let proposal;
-  try{proposal=parseAgentResponse(text);}catch{return{action:"unclear",reason:"Invalid model proposal."};}
-  if(proposal.action==="unclear")return proposal;
-  const candidateIds=new Set(getAgentCandidates(goal,snapshot).map(element=>element.rid));
-  const matches=(snapshot?.elements||[]).filter(element=>candidateIds.has(element.rid)&&element.rid===proposal.rid&&!element.disabled&&isCandidateType(element,proposal.action));
-  if(matches.length!==1)return{action:"unclear",reason:"Model target is not a unique active candidate."};
-  const label=String(matches[0].accessibleName||matches[0].label||"").trim();
-  if(!label)return{action:"unclear",reason:"Model target has no accessible name."};
-  return proposal;
 }
 
 function validateDisambiguation(proposal,snapshot,goal=""){
@@ -127,29 +119,6 @@ function validateDisambiguation(proposal,snapshot,goal=""){
   return{...proposal,candidates};
 }
 
-function proposalFromScores(goal,snapshot,scores,sequence={}){
-  if(!Array.isArray(scores))return{action:"unclear",reason:"Invalid local ranking response."};
-  const safeGoal=redactText(String(goal||"")),modality=inferModality(safeGoal),eligible=getAgentCandidates(safeGoal,snapshot),byRid=new Map(eligible.map(candidate=>[candidate.rid,candidate]));
-  if(modality.action==="fill"&&modality.intent==="search"){
-    const searchControls=(snapshot?.elements||[]).filter(element=>byRid.has(element.rid)&&!element.disabled&&!element.readOnly&&isCandidateType(element,"fill")&&(String(element.role||"").toLowerCase()==="searchbox"||(String(element.tag||"").toLowerCase()==="input"&&String(element.type||"").toLowerCase()==="search")));
-    if(searchControls.length===1)return{action:"fill",rid:searchControls[0].rid,value:modality.value,targetName:redactText(String(searchControls[0].accessibleName||"")).slice(0,120),targetRole:String(searchControls[0].role||"").slice(0,40),reason:"Selected the unique visible search control"};
-  }
-  const rows=scores.filter(row=>byRid.has(row?.rid)&&Number.isFinite(row.score)).map(row=>({row,element:(snapshot.elements||[]).find(el=>el.rid===row.rid)})).filter(item=>item.element&&!item.element.disabled&&isCandidateType(item.element,modality.action)).map(item=>({...item,adjustedScore:item.row.score+milestoneBoost(safeGoal,snapshot,item.element,sequence)+(item.element.inActiveLayer?0.25:0)})).sort((a,b)=>b.adjustedScore-a.adjustedScore);
-  if(!rows.length||rows[0].adjustedScore<0.2)return searchFirstFallback(goal,snapshot,sequence)||{action:"unclear",reason:"No semantically relevant control was found."};
-  const same=rows.filter(item=>String(item.element.accessibleName||item.element.label||"").toLocaleLowerCase()===String(rows[0].element.accessibleName||rows[0].element.label||"").toLocaleLowerCase());
-  let selected=rows[0];
-  const closeRows=rows.filter(item=>rows[0].adjustedScore-item.adjustedScore<0.05);
-  if(closeRows.length>1){
-    if(closeRows.every(item=>sameDestination(item.element,closeRows[0].element))){
-      const sameTarget=closeRows.filter(item=>String(item.element.accessibleName||item.element.label||"").toLocaleLowerCase()===String(closeRows[0].element.accessibleName||closeRows[0].element.label||"").toLocaleLowerCase());
-      if(sameTarget.length!==closeRows.length)return{action:"disambiguate",candidates:closeRows.slice(0,3).map(item=>candidateChoice(item.element,modality.action,modality.value)),reason:"Choose the control that best matches your goal."};
-      selected=[...sameTarget].sort((a,b)=>Number(b.element.inMain)-Number(a.element.inMain)||(Number(b.element.position?.w)||0)*(Number(b.element.position?.h)||0)-(Number(a.element.position?.w)||0)*(Number(a.element.position?.h)||0))[0];
-    }else return{action:"disambiguate",candidates:closeRows.slice(0,3).map(item=>candidateChoice(item.element,modality.action,modality.value)),reason:"Choose the control that best matches your goal."};
-  }else if(same.length>1&&same.every(item=>sameDestination(item.element,same[0].element))){
-    selected=[...same].sort((a,b)=>Number(b.element.inMain)-Number(a.element.inMain)||(Number(b.element.position?.w)||0)*(Number(b.element.position?.h)||0)-(Number(a.element.position?.w)||0)*(Number(a.element.position?.h)||0))[0];
-  }
-  return{action:modality.action,rid:selected.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),targetName:redactText(String(selected.element.accessibleName||"")).slice(0,120),targetRole:String(selected.element.role||"").slice(0,40),reason:"Local semantic match"};
-}
 function sameDestination(a,b){return typeof a?.destination==="string"&&a.destination.length>0&&a.destination===b?.destination;}
 
 function searchFirstFallback(goal,snapshot,sequence={}){
@@ -162,4 +131,6 @@ function searchFirstFallback(goal,snapshot,sequence={}){
 }
 function alreadyCompleted(element,steps,pathname){const label=String(element.accessibleName||element.label||element.text||element.placeholder||"").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");return(steps||[]).some(step=>step.pathname===pathname&&step.normalizedLabel===label);}
 
-export {SYSTEM_PROMPT,hydrateGoalValue,goalLiteralsFor,buildUserPrompt,parseAgentResponse,validateAgentProposal,validateDisambiguation,proposalFromScores,redactText,collectSensitiveTokens,deterministicPlan};
+// Phase 15: the LLM-era prompt builder, response parser, model-proposal validator and score-to-proposal mapper were
+// removed; nothing in the shipped extension called them. The deterministic planner is the only planner.
+export {hydrateGoalValue,goalLiteralsFor,validateDisambiguation,redactText,collectSensitiveTokens,deterministicPlan};

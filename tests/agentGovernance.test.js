@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import { createCapability, authorizeCapability, cancelCapability } from "../src/capabilityBroker.js";
 import { appendReceipt, verifyLedger } from "../src/auditLedger.js";
 import { readdir, access } from "node:fs/promises";
-import { buildUserPrompt, collectSensitiveTokens, decomposeGoal, getGuidePhase, deterministicPlan, parseAgentResponse, validateAgentProposal, validateDisambiguation, proposalFromScores } from "../src/agentLoop.js";
+import { collectSensitiveTokens, decomposeGoal, getGuidePhase, deterministicPlan, validateDisambiguation } from "../src/agentLoop.js";
 import { scoreDescriptors } from "../src/semanticFallback.js";
 import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "../src/guidingSession.js";
 
@@ -37,30 +37,22 @@ describe("Phase 4 governance boundary", () => {
     expect(vault.size).toBe(0);
   });
 
-  it("redacts goal PII in the model payload and supplies its placeholder mapping only to the session vault", () => {
-    const goal="Fill email with person@example.test";
-    const payload=buildUserPrompt({goal,snapshot:{elements:[]}});
-    const tokens=collectSensitiveTokens(goal);
-    expect(payload).not.toContain("person@example.test");
-    expect(payload).toContain("[GOAL_EMAIL_1]");
-    expect(tokens).toEqual([{token:"[GOAL_EMAIL_1]",original:"person@example.test"}]);
+  // Phase 15: the planner is deterministic and local; these pin what it derives from a goal that holds PII.
+  it("plans with goal placeholders only and supplies the placeholder mapping only to the session vault", () => {
+    const goal="Fill Email with person@example.test";
+    const plan=deterministicPlan(goal,{elements:[{rid:"r1",tag:"input",type:"text",role:"textbox",accessibleName:"Email",disabled:false,readOnly:false}]});
+    expect(plan).toMatchObject({action:"fill",rid:"r1"});
+    expect(JSON.stringify(plan)).not.toContain("person@example.test");
+    expect(plan.value).toContain("[GOAL_EMAIL_1]");
+    expect(collectSensitiveTokens(goal)).toEqual([{token:"[GOAL_EMAIL_1]",original:"person@example.test"}]);
   });
 
-  it("sends only a redacted goal and compact rid/role/name candidates",()=>{
-    const payload=JSON.parse(buildUserPrompt({goal:"play the song for alice@example.test",snapshot:{elements:[{rid:"r1",role:"button",tag:"button",accessibleName:"Play",label:"Play",disabled:false,value:"private"}]}}));
-    expect(payload.goal).toContain("[GOAL_EMAIL_1]");
-    expect(payload.candidates).toEqual([{rid:"r1",role:"button",descriptor:"button: Play"}]);
-    expect(JSON.stringify(payload)).not.toContain("alice@example.test");
-    expect(JSON.stringify(payload)).not.toContain("private");
-  });
-
-  it("sends bounded semantic descriptors without a site-specific shortlist",()=>{
+  it("finds the one relevant control among many unrelated ones without a site-specific shortlist",()=>{
     const elements=Array.from({length:80},(_,i)=>({rid:`r${i}`,tag:"button",role:"button",accessibleName:`Unrelated control ${i}`,label:`Unrelated control ${i}`,disabled:false}));
-    elements.push({rid:"r80",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false});
-    elements.push({rid:"r81",tag:"input",role:"searchbox",accessibleName:"Search",label:"Search",disabled:false});
-    const payload=JSON.parse(buildUserPrompt({goal:"play the song",snapshot:{elements}}));
-    expect(payload.candidates).toHaveLength(81);
-    expect(payload.candidates.find(candidate=>candidate.rid==="r80")).toMatchObject({rid:"r80",role:"button",descriptor:"button: Play"});
+    elements.push({rid:"r80",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false,value:"private"});
+    const plan=deterministicPlan("play the song for alice@example.test",{elements});
+    expect(plan).toMatchObject({action:"click",rid:"r80"});
+    expect(JSON.stringify(plan)).not.toMatch(/alice@example\.test|private/);
   });
 
   it("reports only entity counts and removes selected exposed local/session storage keys", async () => {
@@ -126,12 +118,12 @@ describe("Phase 4 governance boundary", () => {
     expect(grounder).not.toContain("fuzzyResolve");
   });
 
-  it("resets popup guiding state on start errors and stale candidate errors",async()=>{
+  it("resets popup guiding state on start errors; the popup has no candidate chooser (Phase 15)",async()=>{
     const app=await source("popup-src/App.jsx"),grounder=await source("src/actionGrounder.js");
     expect(app).toContain("createGuideStarter");expect(app).toContain('userMessage("START_FAILED")');expect(await source("src/userMessages.js")).toMatch(/START_FAILED: "The guide couldn't start\. " \+ NOTHING/);
     // Behaviour of the start sequence itself is covered in tests/sessionLifecycle.test.js.
-    expect(app).toContain("setRunning(false);addLocalEntry({type:\"error\",text:\"That candidate is no longer available");
-    expect(app).toContain("chrome.runtime.sendMessage({type:\"STOP_AGENT\"})");
+    expect(app).not.toMatch(/AGENT_CANDIDATE_SELECTED|chooseCandidate/);   // the side panel is the only chooser
+    expect(app).toContain('chrome.runtime.sendMessage({ type: "STOP_AGENT" })');
     // Candidate choice moved out of the page: the grounder has no chooser; stale choices are rejected by the broker.
     expect(grounder).not.toContain("chooseCandidates");expect(grounder).not.toContain("selectCandidate");
     expect(await source("src/confirmationBroker.js")).toContain('"INVALID_CHOICE"');
@@ -165,25 +157,21 @@ describe("Phase 4 governance boundary", () => {
     expect(deterministicPlan("ec2",snapshot,{phase:"discovery",targetTopic:"ec2",pathname:"/",completedSteps:[]})).toMatchObject({action:"fill",rid:"r69",value:"ec2"});
   });
 
-  it("prioritizes controls inside the active modal layer",()=>{
-    const snapshot={elements:[
-      {rid:"r65",tag:"a",role:"link",accessibleName:"EC2",semanticDescriptor:"link: EC2",disabled:false,inActiveLayer:false},
-      {rid:"r66",tag:"button",role:"button",accessibleName:"Continue",semanticDescriptor:"button: Continue",disabled:false,inActiveLayer:true},
-    ]};
-    expect(proposalFromScores("ec2",snapshot,[{rid:"r65",score:.85},{rid:"r66",score:.7}],{phase:"discovery",targetTopic:"ec2"})).toMatchObject({action:"click",rid:"r66"});
+  // Phase 15: among same-named controls the one in the open dialog wins; the one behind it is never chosen.
+  it("prefers the same-named control inside the active modal layer over the one behind it",()=>{
+    const behind={rid:"r65",tag:"button",role:"button",accessibleName:"Save changes",disabled:false,inMain:true,inActiveLayer:false};
+    const dialog={rid:"r66",tag:"button",role:"button",accessibleName:"Save changes",disabled:false,inMain:false,inActiveLayer:true};
+    expect(deterministicPlan("save changes",{elements:[behind,dialog]})).toMatchObject({action:"click",rid:"r66"});
+    expect(deterministicPlan("save changes",{elements:[dialog,behind]})).toMatchObject({action:"click",rid:"r66"});
   });
 
-  it("returns only strict grounded top-three choices for close local scores",()=>{
-    const snapshot={elements:[
-      {rid:"r61",tag:"a",role:"link",accessibleName:"EC2",semanticDescriptor:"navigation: destination",disabled:false},
-      {rid:"r62",tag:"a",role:"link",accessibleName:"Instances",semanticDescriptor:"navigation: destination",disabled:false},
-      {rid:"r63",tag:"button",role:"button",accessibleName:"Launch instance",semanticDescriptor:"navigation: destination",disabled:false},
-      {rid:"r64",tag:"button",role:"button",accessibleName:"Other",semanticDescriptor:"navigation: destination",disabled:false},
-    ]};
-    const proposal=proposalFromScores("how to create an ec2 instance",snapshot,[{rid:"r61",score:.9},{rid:"r62",score:.89},{rid:"r63",score:.88},{rid:"r64",score:.87}]);
-    expect(proposal.action).toBe("disambiguate");expect(proposal.candidates).toHaveLength(3);
-    expect(validateDisambiguation(proposal,snapshot,"how to create an ec2 instance").candidates.map(item=>item.rid)).toEqual(["r61","r62","r63"]);
-    expect(validateDisambiguation({...proposal,candidates:[...proposal.candidates,{rid:"r999",action:"click",label:"fake"}]},snapshot,"how to create an ec2 instance").action).toBe("unclear");
+  it("offers at most three grounded choices for a tie between different destinations, and rejects invented ones",()=>{
+    const snapshot={elements:["1","2","3","4"].map(n=>({rid:`r6${n}`,tag:"button",role:"button",accessibleName:"Settings",disabled:false,destination:`https://a.test/${n}`}))};
+    const proposal=deterministicPlan("open settings",snapshot);
+    expect(proposal.action).toBe("disambiguate");
+    expect(proposal.candidates.length).toBeGreaterThanOrEqual(2);expect(proposal.candidates.length).toBeLessThanOrEqual(3);
+    expect(validateDisambiguation(proposal,snapshot).candidates.map(item=>item.rid)).toEqual(proposal.candidates.map(item=>item.rid));
+    expect(validateDisambiguation({...proposal,candidates:[...proposal.candidates.slice(0,2),{rid:"r999",action:"click",label:"fake"}]},snapshot).action).toBe("unclear");
   });
 
   it("uses navigation on a console dashboard first and creation controls after entering the service",()=>{
@@ -226,18 +214,14 @@ describe("Phase 4 governance boundary", () => {
   it("proposes a strict rid-only deterministic click for an exact accessible-name token match", () => {
     const proposal=deterministicPlan("click Liked Songs",{elements:[{rid:"r7",tag:"div",role:"button",tabIndex:0,accessibleName:"Liked Songs",label:"Liked Songs",text:"",disabled:false}]});
     expect(proposal).toMatchObject({action:"click",rid:"r7"});
-    const modelProposal=JSON.stringify({action:{type:"click",rid:"r7"},reason:"Primary player button"});
-    expect(parseAgentResponse(modelProposal)).toMatchObject({action:"click",rid:"r7"});
-    expect(validateAgentProposal(modelProposal,{elements:[{rid:"r7",tag:"div",role:"button",tabIndex:0,accessibleName:"Liked Songs",label:"Liked Songs",disabled:false}]})).toMatchObject({action:"click",rid:"r7"});
   });
 
-  it("rejects model action null and hallucinated/stale rids against the current snapshot",()=>{
-    const snapshot={elements:[{rid:"r1",tag:"button",role:"button",accessibleName:"Play",label:"Play",disabled:false}]};
-    expect(validateAgentProposal(JSON.stringify({action:{type:"click",rid:"r99"},reason:"Hallucinated"}),snapshot).action).toBe("unclear");
-    expect(validateAgentProposal(JSON.stringify({action:{type:"click",rid:"r1"},reason:"Stale candidate"}),{elements:[]}).action).toBe("unclear");
-    expect(validateAgentProposal(JSON.stringify({action:null,reason:"Ambiguous"}),snapshot).action).toBe("unclear");
+  it("never targets a control that is not in the current snapshot, is disabled, or is a secret field",()=>{
+    expect(deterministicPlan("click Play",{elements:[]}).action).toBe("unclear");
+    expect(deterministicPlan("click Play",{elements:[{rid:"r1",tag:"button",role:"button",accessibleName:"Play",disabled:true}]}).action).toBe("unclear");
+    expect(deterministicPlan("type hello in Password",{elements:[{rid:"r2",tag:"input",type:"password",role:"textbox",accessibleName:"Password",disabled:false,readOnly:false}]}).action).toBe("unclear");
+    expect(deterministicPlan("click Play",{elements:[{rid:"__proto__",tag:"button",role:"button",accessibleName:"Play",disabled:false}]}).action).toBe("unclear");
   });
-
   it("fails closed when no target meets deterministic planner confidence", () => {
     const proposal=deterministicPlan("click payroll admin",{elements:[{rid:"r2",tag:"button",role:"button",accessibleName:"Play",label:"Play",text:"",disabled:false}]});
     expect(proposal.action).toBe("unclear");
@@ -319,10 +303,30 @@ describe("Phase 4 governance boundary", () => {
     expect(scores[0]).toBeGreaterThan(scores[1]);
     expect(deterministicPlan("open repository settings",{elements:[{rid:"r40",tag:"a",role:"link",accessibleName:"Repository settings",semanticDescriptor:"link: Repository settings (in Project settings)",disabled:false}]})).toMatchObject({action:"click",rid:"r40"});
     expect(deterministicPlan("search quarterly report",{elements:[{rid:"r41",tag:"input",role:"searchbox",accessibleName:"Search records",semanticDescriptor:"searchbox: Search records",disabled:false}]})).toMatchObject({action:"fill",rid:"r41",value:"quarterly report"});
-    expect(proposalFromScores("open settings",{elements:[{rid:"r42",tag:"button",role:"button",accessibleName:"Settings",disabled:false}]},[{rid:"r42",score:0.91}])).toMatchObject({action:"click",rid:"r42"});
-    expect(proposalFromScores("how to search a song",{elements:[{rid:"r50",tag:"input",type:"search",role:"searchbox",accessibleName:"Search",disabled:false,readOnly:false}]},[{rid:"r50",score:0.01}])).toMatchObject({action:"fill",rid:"r50",value:"a song"});
-    expect(proposalFromScores("how to search a song",{elements:[{rid:"r50",tag:"input",type:"search",role:"searchbox",accessibleName:"Search",disabled:false},{rid:"r51",tag:"input",role:"searchbox",accessibleName:"Search within library",disabled:false}]},[{rid:"r50",score:0.01},{rid:"r51",score:0.01}]).action).toBe("unclear");
-    expect(proposalFromScores("open settings",{elements:[{rid:"r42",tag:"button",role:"button",accessibleName:"Settings",disabled:false},{rid:"r43",tag:"button",role:"button",accessibleName:"Settings",disabled:false}]},[{rid:"r42",score:0.91},{rid:"r43",score:0.90}]).action).toBe("disambiguate");
+    expect(deterministicPlan("open settings",{elements:[{rid:"r42",tag:"button",role:"button",accessibleName:"Settings",disabled:false}]})).toMatchObject({action:"click",rid:"r42"});
     expect(background).not.toContain('if(action.action==="unclear")action=deterministicPlan');
+  });
+});
+
+// Phase 15: the text after "type"/"fill" used to be typed whole, field name included.
+describe("Phase 15: fill goals that name a field", () => {
+  const fields=[{rid:"r0",tag:"input",type:"text",role:"textbox",accessibleName:"Email",label:"Email",disabled:false,readOnly:false},
+    {rid:"r1",tag:"input",type:"text",role:"textbox",accessibleName:"Phone",label:"Phone",disabled:false,readOnly:false},
+    {rid:"r2",tag:"input",type:"text",role:"textbox",accessibleName:"Note Anything else?",label:"Note Anything else?",placeholder:"Anything else?",disabled:false,readOnly:false}];
+  it("types only the value into the named field", () => {
+    expect(deterministicPlan("type demo.user@example.test into Note",{elements:fields})).toMatchObject({action:"fill",rid:"r2",value:"[GOAL_EMAIL_1]"});
+    expect(deterministicPlan("fill Email with person@example.test",{elements:fields})).toMatchObject({action:"fill",rid:"r0",value:"[GOAL_EMAIL_1]"});
+    expect(deterministicPlan("enter hello world in the phone field",{elements:fields})).toMatchObject({action:"fill",rid:"r1",value:"hello world"});
+    expect(deterministicPlan("type meet me in Paris into the Note field",{elements:fields})).toMatchObject({rid:"r2",value:"meet me in Paris"});
+  });
+  it("keeps the whole value when the trailing phrase names no field on the page", () => {
+    const plan=deterministicPlan("type meet me in Paris",{elements:fields});
+    expect(plan.action).toBe("disambiguate");
+    for(const candidate of plan.candidates)expect(candidate.value).toBe("meet me in Paris");
+  });
+  it("never targets a field the planner may not fill, even by name", () => {
+    const withSecret=[...fields,{rid:"r3",tag:"input",type:"password",role:"textbox",accessibleName:"Password",disabled:false,readOnly:false},{rid:"r4",tag:"input",type:"text",role:"textbox",accessibleName:"Code",disabled:false,readOnly:true}];
+    expect(deterministicPlan("type hunter2 into Password",{elements:withSecret}).rid).not.toBe("r3");
+    expect(deterministicPlan("type 1234 into Code",{elements:withSecret}).rid).not.toBe("r4");
   });
 });
