@@ -348,6 +348,22 @@ describe("page side: stale overlay and stale proposals", () => {
     expect(page2.hudText()).toBe("");
   });
 
+  it("Phase 9: shows a control-free terminal notice for named ends and ignores unknown reasons", async () => {
+    for (const [reason, text] of [["COMPLETED", /Guide finished/], ["STOPPED", /Guide stopped/], ["ENDED", /ended without finishing/]]) {
+      const page = await loadPage();
+      await page.call({ type: "BEGIN_SESSION", sessionId: "s1" });
+      await page.call({ type: "END_SESSION", sessionId: "s1", reason });
+      expect(page.hudText()).toMatch(text);
+      expect(page.hudText()).toMatch(/no longer acting on this page/);
+      expect(page.hudText()).not.toMatch(/Stop guide|Approve/);
+      await expect(page.call({ type: "EXECUTE_PROPOSAL", sessionId: "s1", proposalId: PID })).resolves.toMatchObject({ ok: false, executed: false });
+    }
+    const page = await loadPage();
+    await page.call({ type: "BEGIN_SESSION", sessionId: "s1" });
+    await page.call({ type: "END_SESSION", sessionId: "s1", reason: "<img src=x onerror=alert(1)>" });
+    expect(page.hudText()).toBe("");
+  });
+
   it("fails closed when the liveness port cannot be opened", async () => {
     const page = await loadPage({ connectThrows: true });
     await page.call({ type: "BEGIN_SESSION", sessionId: "s1" });

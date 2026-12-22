@@ -98,7 +98,9 @@ try{
   if(hasReopen)await clickText(pop2,"button",/open approval side panel/i);
   const panel4=hasReopen?await panelSession():null;
   if(panel4){st=await waitPanel(panel4.s,x=>/\nApprove\b/.test(x.pending),"restored pending");}
-  check("8. reopen from popup restores the same pending approval",!!panel4&&st.pending===pendingText,hasReopen?`reopened; same=${st?.pending===pendingText}`:`popup offered no reopen button; buttons=${JSON.stringify(popupButtons)}`);
+  // Phase 9: the panel shows a live countdown, so compare the request with the ticking seconds removed.
+  const sameRequest=a=>String(a||"").replace(/expires in \d+:\d\d/g,"expires in");
+  check("8. reopen from popup restores the same pending approval",!!panel4&&sameRequest(st.pending)===sameRequest(pendingText),hasReopen?`reopened; same=${sameRequest(st?.pending)===sameRequest(pendingText)}`:`popup offered no reopen button; buttons=${JSON.stringify(popupButtons)}`);
 
   // ---------- 9: service worker restart while approval pending ----------
   const panelForRestart=panel4||await panelSession();

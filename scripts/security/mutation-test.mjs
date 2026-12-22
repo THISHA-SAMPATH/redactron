@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js"];
+const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -85,6 +85,15 @@ const MUTATIONS = [
     find: `for (const id of pendingNer) postResult(`, replace: `for (const id of [...pendingNer, ...pendingLlm]) postResult(` },
   { id: "M28", inv: "P8", what: "offscreen NER host started although no model is bundled", file: "src/background.js",
     find: `(NER_MODEL_BUNDLED?requestNer(`, replace: `(true?requestNer(` },
+  // Phase 9 honesty of the interface (tests/userExperience.test.js).
+  { id: "M29", inv: "P9", what: "panel says done before the page confirmed execution", file: "src/background.js",
+    find: `panelEvent("executing","EXECUTING");`, replace: `panelEvent("done","STEP_DONE");` },
+  { id: "M30", inv: "P9", what: "a failed or declined guide is reported as completed", file: "src/background.js",
+    find: `status:"ended"};await persistGuidingSession();if(limit)`, replace: `status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE");if(limit)` },
+  { id: "M31", inv: "P9", what: "browser pages are scripted instead of reported as unsupported", file: "src/background.js",
+    find: `return !/^https?:$/.test(parsed.protocol)||`, replace: `return false&&` },
+  { id: "M32", inv: "P9", what: "page refusal reason echoed raw instead of from the fixed vocabulary", file: "src/userMessages.js",
+    find: `Object.hasOwn(PAGE_REASONS, detail)) return`, replace: `detail) return \`\${base} (Reason: \${detail}.)\`; if (false) return` },
 ];
 
 const filters = process.argv.slice(2);
@@ -102,6 +111,7 @@ let exitCode = 0;
 try {
   for (const dir of ["src", "tests", "sidepanel", "popup-src"]) cpSync(join(repo, dir), join(work, dir), { recursive: true, filter: path => !path.includes(`${join("tests", "e2e")}`) });
   for (const file of ["package.json", "manifest.json"]) cpSync(join(repo, file), join(work, file));
+  cpSync(join(repo, "popup", "popup.css"), join(work, "popup", "popup.css")); // Phase 9 contrast check
   cpSync(join(repo, "models"), join(work, "models"), { recursive: true });
   symlinkSync(join(repo, "node_modules"), join(work, "node_modules"), "junction");
 

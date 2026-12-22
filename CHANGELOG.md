@@ -1,6 +1,51 @@
 # Changelog
 
-## Unreleased — Phase 8 architecture and code quality
+## Unreleased — Phase 9 user experience and product completeness
+
+No security control was relaxed. Approvals still happen only in the side panel; the page overlay has no authorization controls.
+
+**Honesty bugs fixed**
+- **Failures were reported as success.** When a guide left its loop after a page refusal, decline, origin or path change, unresolved placeholder or planner error, it was marked `completed` and logged "Goal step sequence completed".
+  - "No safe action" was also logged as success.
+  - These now end as `ended` with only the failure message. `STEP_LIMIT_REACHED` is reported separately.
+- **A planner exception was logged as `LOCAL_LLM_UNAVAILABLE`** (the optional model) instead of a guide failure. It is now `GUIDE_FAILED`; a start exception is now `START_FAILED`.
+- **Popup state guessed from log types.** A warning (for example an audit write) flipped the popup to "not running" while the guide continued. The popup now asks the worker (`GET_AGENT_STATE`, which also reports `awaitingDecision`).
+- **"Stopped. Nothing was done"** was shown even when earlier steps had run. The stop message no longer says that.
+
+**Side panel**
+- Says what will happen in words ("Type into “Email”"), with a readable risk, the value described by kind only, and "Why Redactron is asking" (always present; open when acknowledgement is required).
+- Live expiry countdown. Buttons lock at expiry.
+- Distinct outcomes: Running / Done / Declined / Blocked / Stopped / Not done. "Done" appears only after the page confirmed the action.
+- Focus moves to each new request, and to the outcome when a request closes. Contrast meets AA in light and dark themes. Choosing a candidate says that it does not run anything.
+
+**Popup**
+- "How guiding works" steps.
+- Permission and privacy explanations that match the manifest.
+- Plain-language detection and planner status.
+- "Waiting for your approval" notice with the reopen button.
+- Every failure (start, scan, storage check and removal, audit export and clear, side panel not opening) now says what happened. Several used to fail silently.
+- Accessibility:
+  - contrast tokens raised to AA;
+  - focus rings;
+  - `role="log"` activity;
+  - icon `aria-hidden`;
+  - reduced motion.
+
+**Page overlay**
+- Labelled as information only, with status role.
+- Shows a control-free end notice for completed, stopped and ended guides.
+
+**Errors**
+- New `UNSUPPORTED_PAGE` for browser pages, the Web Store and non-web schemes, checked before injection.
+- All codes come from `src/userMessages.js`, with no values.
+
+**Tests**
+- `tests/userExperience.test.js`: 22 tests covering catalogue coverage, ordering of running/done against execution, refusal, mismatch, decline, stop, unsupported pages, side-panel DOM behaviour (focus, countdown, synthetic clicks, outcome labels) and contrast.
+- One new page-overlay test.
+- Mutations M29–M32 (32 in total).
+- Three tests that pinned the old popup copy were updated to the new copy. The native reopen check ignores the ticking countdown when comparing requests.
+
+## Phase 8 architecture and code quality
 
 Measured changes only; no stylistic rewrite.
 

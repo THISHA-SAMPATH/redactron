@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Play, Square, ScanEye, Loader2 } from "lucide-react";
 import DoodleArrow from "./DoodleArrow.jsx";
 
-export default function GoalPanel({ goal, setGoal, running, onStart, onOpenPanel, onStop, onScan, scanning, onScanExposure, onScrubExposure, exposureFindings=[] }) {
+export default function GoalPanel({ goal, setGoal, running, awaitingDecision=false, onStart, onOpenPanel, onStop, onScan, scanning, onScanExposure, onScrubExposure, exposureFindings=[] }) {
   const showDoodle = !goal.trim() && !running;
 
   return (
@@ -29,37 +29,51 @@ export default function GoalPanel({ goal, setGoal, running, onStart, onOpenPanel
           value={goal}
           onChange={(e) => setGoal(e.target.value)}
           disabled={running}
+          aria-describedby="goalHelp"
         />
       </div>
+      <p id="goalHelp" className="hint">Sensitive values you type here (emails, card numbers, keys) are hidden before planning and only entered on the page after you approve.</p>
+      <details className="how-it-works">
+        <summary>how guiding works</summary>
+        <ol>
+          <li>Describe what you want to do, then press <strong>start guiding</strong>.</li>
+          <li>Redactron finds one control at a time on this page and asks you in the side panel.</li>
+          <li>Nothing happens on the page until you press <strong>Approve</strong>. Each approval covers one action.</li>
+          <li>Stop at any time: <strong>stop</strong> here, <strong>Stop guide</strong> in the side panel or on the page.</li>
+        </ol>
+      </details>
 
       <div className="btn-row">
         <motion.button
           className="btn btn-primary"
           disabled={running || !goal.trim()}
+          aria-busy={running}
           onClick={onStart}
           whileTap={{ scale: 0.96 }}
           whileHover={!running && goal.trim() ? { y: -1 } : {}}
           transition={{ type: "spring", stiffness: 400, damping: 20 }}
         >
           <span className="btn-inline">
-            {running ? <Loader2 size={13} className="spin" /> : <Play size={13} />}
+            {running ? <Loader2 size={13} className="spin" aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
             {running ? "guiding…" : "start guiding"}
           </span>
         </motion.button>
         <motion.button
           className="btn btn-secondary"
           disabled={!running}
+          aria-label="stop guiding"
           onClick={onStop}
           whileTap={{ scale: 0.96 }}
           transition={{ type: "spring", stiffness: 400, damping: 20 }}
         >
           <span className="btn-inline">
-            <Square size={12} />
+            <Square size={12} aria-hidden="true" />
             stop
           </span>
         </motion.button>
       </div>
 
+      {running && awaitingDecision && <p className="hint hint-attention" role="status">An action is waiting for your approval in the side panel.</p>}
       {running && <button className="btn btn-ghost" onClick={() => onOpenPanel?.()}>open approval side panel</button>}
       <motion.button
         className="btn btn-ghost"
@@ -68,13 +82,13 @@ export default function GoalPanel({ goal, setGoal, running, onStart, onOpenPanel
         transition={{ type: "spring", stiffness: 400, damping: 20 }}
       >
         <span className="btn-inline">
-          {scanning ? <Loader2 size={13} className="spin" /> : <ScanEye size={13} />}
-          scan page for sensitive data (no llm call)
+          {scanning ? <Loader2 size={13} className="spin" aria-hidden="true" /> : <ScanEye size={13} aria-hidden="true" />}
+          {scanning ? "scanning page…" : "scan page for sensitive data"}
         </span>
       </motion.button>
       <div className="btn-row">
-        <button className="btn btn-ghost" onClick={onScanExposure}>scan local/session storage ({exposureFindings.length})</button>
-        {exposureFindings.length>0 && <button className="btn btn-secondary" onClick={onScrubExposure}>scrub exposed keys</button>}
+        <button className="btn btn-ghost" onClick={onScanExposure}>check this site's stored data{exposureFindings.length ? ` (${exposureFindings.length} found)` : ""}</button>
+        {exposureFindings.length>0 && <button className="btn btn-secondary" onClick={onScrubExposure}>remove {exposureFindings.length} exposed {exposureFindings.length === 1 ? "entry" : "entries"}</button>}
       </div>
     </section>
   );

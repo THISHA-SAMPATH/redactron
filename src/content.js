@@ -19,6 +19,10 @@
   const END_NOTICES = {
     SESSION_LOST: "Guide stopped: the Redactron session ended. No action was taken. Start again from the Redactron popup.",
     SESSION_INTERRUPTED: "Guide stopped because Redactron restarted. No action was taken. Start again from the Redactron popup.",
+    // Phase 9: terminal states the worker names (closed vocabulary). Informational only; no controls.
+    COMPLETED: "Guide finished. Redactron is no longer acting on this page.",
+    STOPPED: "Guide stopped. Redactron is no longer acting on this page.",
+    ENDED: "Guide ended without finishing. Redactron is no longer acting on this page. The Redactron side panel says why.",
   };
 
   /* Liveness port to the service worker for the active session. If it disconnects while the
@@ -105,7 +109,7 @@
       }
       case "END_SESSION": {
         if (!msg.sessionId || activeSession === msg.sessionId) {
-          if (msg.reason === "SESSION_INTERRUPTED") endWithNotice("SESSION_INTERRUPTED");
+          if (Object.hasOwn(END_NOTICES, msg.reason) && msg.reason !== "SESSION_LOST") endWithNotice(msg.reason);
           else { activeSession = null; vault.wipe(); closeSessionPort(); window.Redactron.cancelProposal(); window.Redactron.hideGuide(); }
         }
         sendResponse({ok:true}); return false;

@@ -83,6 +83,25 @@ Messages (every handler checks its sender):
 
 Page scripts are injected once per document: the worker probes for `__redactronContentLoaded` first, and the stateful scripts refuse to load twice (`tests/architecture.test.js`).
 
+## User-facing messages and outcomes (Phase 9)
+
+- **One catalogue.** `src/userMessages.js` holds fixed text for every code the extension shows.
+  - The worker attaches it to log entries (`entry.message`) and side-panel events. The popup imports it for its own failures.
+  - No message interpolates page text, goal text or values. A page refusal reason is shown only from the closed `PAGE_REASONS` vocabulary.
+  - `tests/userExperience.test.js` fails if any emitted code has no text.
+- **No success before confirmation.** After an approval the panel shows `Running`. It shows `Done` only from `STEP_DONE`, which is emitted after `verifyExecutionReport` accepts the page's report.
+  - Refusals, mismatches, declines, blocks, stops and the step limit each have their own outcome kind (`error`, `declined`, `blocked`, `stopped`). None of them is logged as success.
+  - A guide that leaves its loop while still active is recorded as `ended`, not `completed`.
+- **Goal values in the panel** appear as `‹your email address, hidden›` (`describePlaceholder`), never as the original or the raw token.
+- **Page overlay** stays display-only.
+  - At the end of a guide the worker names the reason (`COMPLETED`, `STOPPED`, `ENDED`, `SESSION_INTERRUPTED`), and the overlay shows a control-free notice that removes itself.
+  - Unknown reasons are ignored.
+- **Unsupported pages.** `chrome://`, the Web Store and non-http(s) schemes are reported as `UNSUPPORTED_PAGE` before any script injection.
+- **Accessibility.**
+  - Side panel: the new request takes focus; focus moves to the outcome line when a request closes under it; outcomes are announced in a polite status region with a word label, not only colour; the countdown is visible but not live.
+  - Popup: the log is a `role="log"` region; the settings toggle has `aria-expanded`; animations respect reduced motion.
+  - Text colours meet WCAG AA 4.5:1 and are checked by a test.
+
 ## Runtime and hardware compatibility
 
 | Mode | Requirements | Behavior when unavailable |
@@ -106,6 +125,6 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 28 defects (24 security, 4 Phase 8) into a temp copy; all must be caught
+npm run test:mutation # injects 32 defects (24 security, 4 Phase 8, 4 Phase 9) into a temp copy; all must be caught
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```

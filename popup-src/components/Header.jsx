@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { Settings } from "lucide-react";
 
 export default function Header({ settingsOpen, onToggleSettings, running, detectionStatus, llmReady }) {
-  const engineStatus = detectionStatus === "ready" ? "Hybrid: Rules + Local ONNX NER" : "Rules Only — ONNX Model Pending";
+  const engineStatus = detectionStatus === "ready" ? "Detection: on-device rules + local model" : "Detection: on-device rules";
   return (
     <header className="app-header">
       <div className="brand">
@@ -23,15 +23,15 @@ export default function Header({ settingsOpen, onToggleSettings, running, detect
             <span className="brand-cursor" />
           </div>
           <span className="brand-sub">on-device redaction · any website</span>
-          <span className="brand-sub" aria-live="polite">{engineStatus}</span>
-          <span className="brand-sub" aria-live="polite">{llmReady ? "Local CPU WASM semantic model ready" : "Fast Local Semantic Planner ready"}</span>
+          <span className="brand-sub">{engineStatus}</span>
+          <span className="brand-sub">{llmReady ? "Planner: local semantic model" : "Planner: built-in, on-device"}</span>
         </div>
       </div>
 
       <div className="header-right">
-        <span className={`status-pill ${running ? "status-active" : "status-ready"}`}>
-          <span className="status-dot" />
-          {running ? "active" : "ready"}
+        <span className={`status-pill ${running ? "status-active" : "status-ready"}`} role="status" aria-label={running ? "Guide running" : "No guide running"}>
+          <span className="status-dot" aria-hidden="true" />
+          {running ? "guiding" : "idle"}
         </span>
         <motion.button
           className={`icon-btn ${settingsOpen ? "icon-btn-active" : ""}`}
@@ -39,9 +39,11 @@ export default function Header({ settingsOpen, onToggleSettings, running, detect
           whileTap={{ scale: 0.9 }}
           whileHover={{ rotate: 35 }}
           transition={{ type: "spring", stiffness: 300, damping: 15 }}
-          aria-label="Settings"
+          aria-label={settingsOpen ? "Close settings and privacy" : "Open settings and privacy"}
+          aria-expanded={settingsOpen}
+          aria-controls="settingsPanel"
         >
-          <Settings size={14} strokeWidth={2.25} />
+          <Settings size={14} strokeWidth={2.25} aria-hidden="true" />
         </motion.button>
       </div>
     </header>

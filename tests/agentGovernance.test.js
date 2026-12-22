@@ -150,7 +150,7 @@ describe("Phase 4 governance boundary", () => {
 
   it("resets popup guiding state on start errors and stale candidate errors",async()=>{
     const app=await source("popup-src/App.jsx"),grounder=await source("src/actionGrounder.js");
-    expect(app).toContain("createGuideStarter");expect(app).toContain("Could not start the guide; no action was taken.");
+    expect(app).toContain("createGuideStarter");expect(app).toContain('userMessage("START_FAILED")');expect(await source("src/userMessages.js")).toMatch(/START_FAILED: "The guide couldn't start\. " \+ NOTHING/);
     // Behaviour of the start sequence itself is covered in tests/sessionLifecycle.test.js.
     expect(app).toContain("setRunning(false);addLocalEntry({type:\"error\",text:\"That candidate is no longer available");
     expect(app).toContain("chrome.runtime.sendMessage({type:\"STOP_AGENT\"})");
@@ -339,8 +339,8 @@ describe("Phase 4 governance boundary", () => {
     expect(worker).not.toContain("cdn.jsdelivr.net");
     expect(host).toContain("...event.data");
     expect(background).toContain("llmCode:llm.code||\"LOCAL_SEMANTIC_MODEL_ERROR\"");
-    expect(settings).toContain("Local Semantic Model Ready (CPU WASM)");
-    expect(settings).toContain("Download & Initialize Local Semantic Model");
+    expect(settings).toContain("Local semantic model is installed and runs on this device's CPU.");
+    expect(settings).toContain("Download optional local model (~23 MB)");
     expect(background).not.toMatch(/\bfetch\s*\(/);
     expect(worker).toContain("MODEL_INTEGRITY_FAILED");
     expect(worker).toContain("createAllowlistedArtifactFetch");

@@ -40,9 +40,9 @@ export default function ActivityLog({ entries, redactedCount, audit, onChooseCan
         <span className="log-header-label">activity</span>
         <RedactCounter count={redactedCount} />
       </div>
-      <p className="hint">Local receipt chain: {audit?.valid ? "intact" : "check required"} ({audit?.count || 0})</p>
+      <p className="hint">Audit receipts on this device: {audit?.count || 0} · {audit?.valid ? "intact" : "check failed, see settings"}</p>
 
-      <div className="log">
+      <div className="log" role="log" aria-live="polite" aria-label="Activity">
         <AnimatePresence initial={false}>
           {entries.length === 0 && (
             <motion.div
@@ -72,9 +72,10 @@ export default function ActivityLog({ entries, redactedCount, audit, onChooseCan
                 {entry.type === "redaction" ? (
                   <MarkerStrip seed={entry.id} />
                 ) : (
-                  <span className="log-prefix">&gt;</span>
+                  <span className="log-prefix" aria-hidden="true">&gt;</span>
                 )}
-                <Icon size={12.5} className="log-icon" />
+                <Icon size={12.5} className="log-icon" aria-hidden="true" />
+                <span className="sr-only">{({info:"Info",step:"Step",redaction:"Redacted",success:"Done",warn:"Warning",error:"Problem"})[entry.type] || "Info"}: </span>
                 <span className="log-text">{entry.text}</span>
                 {entry.candidates?.map(candidate=><button key={`${entry.id}-${candidate.rid}`} className="activity-candidate" onClick={()=>onChooseCandidate?.(entry.sessionId,candidate.rid)}>{candidate.label}</button>)}
               </motion.div>

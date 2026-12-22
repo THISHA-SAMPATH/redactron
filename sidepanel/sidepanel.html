@@ -11,14 +11,16 @@
     <h1>Redactron</h1>
     <span id="status" class="sp-status" role="status" aria-live="polite">Connecting…</span>
   </header>
-  <p class="sp-note">Actions on the page run only after you approve them here. Detection and planning run locally in this browser; this does not guarantee every sensitive value is detected.</p>
-  <section class="sp-goal" aria-label="Current goal">
-    <h2>Goal (redacted)</h2>
-    <p id="goal" class="sp-goal-text">No active guide.</p>
-  </section>
-  <section id="pending" class="sp-pending" aria-live="polite" hidden></section>
-  <p id="last" class="sp-last" role="status" aria-live="polite"></p>
-  <button id="stop" class="sp-button sp-secondary" type="button" disabled>Stop guide</button>
+  <main>
+    <p class="sp-note">Redactron never acts on a page without your approval here. Each approval covers one action on this page, and expires. Detection runs on this device and can miss sensitive values.</p>
+    <section class="sp-goal" aria-labelledby="goal-heading">
+      <h2 id="goal-heading">Your goal (sensitive values hidden)</h2>
+      <p id="goal" class="sp-goal-text">No guide is running. Start one from the Redactron popup.</p>
+    </section>
+    <section id="pending" class="sp-pending" aria-labelledby="pending-heading" hidden></section>
+    <p id="last" class="sp-last" role="status" aria-live="polite" tabindex="-1"></p>
+    <button id="stop" class="sp-button sp-secondary" type="button" disabled>Stop guide</button>
+  </main>
   <script src="sidepanel.js"></script>
 </body>
 </html>

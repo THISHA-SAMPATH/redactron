@@ -5,6 +5,7 @@ import SettingsPanel from "./components/SettingsPanel.jsx";
 import GoalPanel from "./components/GoalPanel.jsx";
 import ActivityLog from "./components/ActivityLog.jsx";
 import { createGuideStarter } from "./lib/startGuide.js";
+import { userMessage } from "../src/userMessages.js";
 
 let idSeq = 0;
 const nextId = () => `e${idSeq++}`;
@@ -27,6 +28,11 @@ export default function App() {
   const [modelProgress, setModelProgress] = useState(null);
   const [modelSetupBusy, setModelSetupBusy] = useState(false);
   const [exposureFindings, setExposureFindings] = useState([]);
+  const [awaitingDecision, setAwaitingDecision] = useState(false);
+  // Phase 9: the popup shows the worker's real state instead of guessing it from log entries.
+  const syncAgentState = useCallback(() => chrome.runtime.sendMessage({ type: "GET_AGENT_STATE" })
+    .then(state => { setRunning(state?.running === true); setAwaitingDecision(state?.awaitingDecision === true); })
+    .catch(() => {}), []);
 
   const toggleSettings = () => {
     if (!settingsOpen) {
@@ -86,23 +92,16 @@ export default function App() {
         const count = Object.values(entry.detail).reduce((a, b) => a + b, 0);
         setRedactedCount((c) => c + count);
       }
-      const messages = {
-        LOCAL_MODEL_NOT_READY: "Local model is not ready. No data was sent.",
-        LOCAL_INFERENCE_FAILED: "Local inference failed safely.",
-        PAGE_UNAVAILABLE: "This tab is unavailable for scanning.",
-        TARGET_REJECTED: "The proposed target was rejected.",
-        STOPPED_BY_USER: "Stopped by user.",
-        TASK_COMPLETE: "Task complete.",
-        NO_SAFE_ACTION: "No safe action is available.",
-        REDACTION_COMPLETE: `Redacted ${Number(entry.count) || 0} sensitive value(s).`,
-      };
-      const safeEntry = { type: entry.type, code: entry.code, detail: entry.detail, candidates:entry.candidates,sessionId:entry.sessionId,text: entry.reason || messages[entry.code] || "Local event.", id: nextId() };
+      // The worker attaches fixed catalogue text (src/userMessages.js); the popup never shows raw codes as the message.
+      const text = entry.code === "REDACTION_COMPLETE" ? `Redacted ${Number(entry.count) || 0} sensitive value(s) before planning.` : (typeof entry.message === "string" && entry.message) || userMessage(entry.code);
+      const safeEntry = { type: entry.type, code: entry.code, detail: entry.detail, candidates:entry.candidates,sessionId:entry.sessionId,text, id: nextId() };
       setEntries((prev) => [safeEntry, ...prev]);
-      if (["success", "warn", "error", "info"].includes(entry.type)) setRunning(false);
+      // A warning (e.g. an audit write) does not end a guide, so ask the worker instead of assuming.
+      syncAgentState();
     };
     chrome.runtime.onMessage.addListener(listener);
     return () => chrome.runtime.onMessage.removeListener(listener);
-  }, []);
+  }, [syncAgentState]);
 
   const addLocalEntry = useCallback((entry) => {
     setEntries((prev) => [{ ...entry, id: nextId() }, ...prev]);
@@ -122,13 +121,16 @@ export default function App() {
     return chrome.sidePanel.open({ windowId }).then(() => true, () => false);
   }, []);
   // A reopened popup reflects the worker's real state (e.g. to reopen a closed approval panel).
-  useEffect(() => { chrome.runtime.sendMessage({ type: "GET_AGENT_STATE" }).then(state => { if (state?.running === true) setRunning(true); }).catch(() => {}); }, []);
+  useEffect(() => { syncAgentState(); }, [syncAgentState]);
   const starterRef = useRef(null);
   if (!starterRef.current) starterRef.current = createGuideStarter({
     sendStart: async goalText => chrome.runtime.sendMessage({ type: "START_AGENT", goal: goalText, tabId: targetRef.current.tabId ?? await targetTabId() }),
     openPanel: () => openApprovalPanel(),
   });
   const [starting, setStarting] = useState(false);
+  const reopenApprovalPanel = useCallback(async () => {
+    if (!(await openApprovalPanel())) addLocalEntry({ type: "warn", text: "Couldn't open the side panel. Click the Redactron icon again, or open it from Chrome's side panel menu." });
+  }, [openApprovalPanel, addLocalEntry]);
 
   const startAgent = async () => {
     if (!goal.trim() || starting || running) return;
@@ -139,26 +141,30 @@ export default function App() {
     setStarting(false);
     if (!result.started) {
       if (result.code === "START_IN_PROGRESS") return;
-      addLocalEntry({ type: "error", text: "Could not start the guide; no action was taken." });
+      addLocalEntry({ type: "error", code: result.code, text: result.code === "START_FAILED" ? userMessage("START_FAILED") : `${userMessage(result.code)}` });
       return;
     }
     setRunning(true);
-    if (!result.panelOpened) addLocalEntry({ type: "warn", text: "The guide started, but the approval side panel did not open. Click \"open approval side panel\" to review actions." });
+    addLocalEntry({ type: "info", text: "Guide started. Approve or decline each action in the side panel." });
+    if (!result.panelOpened) addLocalEntry({ type: "warn", text: "The guide started, but the approval side panel didn't open. Use \"open approval side panel\" below to review actions." });
   };
 
   const stopAgent = async () => {
-    await chrome.runtime.sendMessage({ type: "STOP_AGENT" });
-    setRunning(false);
+    try { await chrome.runtime.sendMessage({ type: "STOP_AGENT" }); }
+    catch { addLocalEntry({ type: "error", text: "Couldn't reach Redactron to stop the guide. Close the tab to end it." }); }
+    syncAgentState();
   };
   const chooseCandidate = useCallback(async(sessionId,rid)=>{try{const result=await chrome.runtime.sendMessage({type:"AGENT_CANDIDATE_SELECTED",sessionId,rid});if(!result?.ok){setRunning(false);addLocalEntry({type:"error",text:"That candidate is no longer available; no action was taken."});chrome.runtime.sendMessage({type:"STOP_AGENT"}).catch(()=>{});}}catch{setRunning(false);addLocalEntry({type:"error",text:"Could not confirm that candidate; no action was taken."});chrome.runtime.sendMessage({type:"STOP_AGENT"}).catch(()=>{});}},[addLocalEntry]);
 
   const scanPage = async () => {
     setScanning(true);
     addLocalEntry({ type: "info", text: "Scanning current page…" });
-    const result = await chrome.runtime.sendMessage({ type: "SCAN_PAGE", tabId: await targetTabId() });
+    let result;
+    try { result = await chrome.runtime.sendMessage({ type: "SCAN_PAGE", tabId: await targetTabId() }); } catch { result = null; }
     setScanning(false);
     if (!result?.ok) {
-      addLocalEntry({ type: "error", code: result?.code || "PAGE_UNAVAILABLE", text: "Could not scan this page." });
+      const code = result?.code || "PAGE_UNAVAILABLE";
+      addLocalEntry({ type: "error", code, text: `Couldn't scan this page. ${userMessage(code)}` });
       return;
     }
     setDetectionStatus(result.nerStatus === "ready" ? "ready" : "fallback_rules_only");
@@ -169,17 +175,18 @@ export default function App() {
         .join(", ");
       addLocalEntry({ type: "redaction", text: `Found & redacted: ${summary}` });
     } else {
-      addLocalEntry({ type: "success", text: "No sensitive data detected on this page." });
+      addLocalEntry({ type: "success", text: userMessage("SCAN_CLEAN") });
     }
   };
   const scanExposure = async () => {
-    const result = await chrome.runtime.sendMessage({type:"SCAN_EXPOSURE",tabId:await targetTabId()});
+    let result; try { result = await chrome.runtime.sendMessage({type:"SCAN_EXPOSURE",tabId:await targetTabId()}); } catch { result = null; }
     if (result?.ok) { setExposureFindings(result.findings || []); addLocalEntry({type:"info",text:`Found ${result.count} storage entries containing sensitive data.`}); }
-    else addLocalEntry({type:"error",text:"Could not scan page storage."});
+    else addLocalEntry({type:"error",text:result?.code==="UNSUPPORTED_PAGE"?userMessage("UNSUPPORTED_PAGE"):userMessage("STORAGE_SCAN_FAILED")});
   };
   const scrubExposure = async () => {
-    const result = await chrome.runtime.sendMessage({type:"SCRUB_EXPOSURE",ids:exposureFindings.map(x=>x.id),tabId:await targetTabId()});
+    let result; try { result = await chrome.runtime.sendMessage({type:"SCRUB_EXPOSURE",ids:exposureFindings.map(x=>x.id),tabId:await targetTabId()}); } catch { result = null; }
     if (result?.ok) { setExposureFindings([]); addLocalEntry({type:"success",text:`Removed ${result.removed} exposed storage entries.`}); }
+    else addLocalEntry({type:"error",text:userMessage("STORAGE_SCRUB_FAILED")});
   };
 
   return (
@@ -191,7 +198,8 @@ export default function App() {
         setGoal={setGoal}
         running={running || starting}
         onStart={startAgent}
-        onOpenPanel={openApprovalPanel}
+        onOpenPanel={reopenApprovalPanel}
+        awaitingDecision={awaitingDecision}
         onStop={stopAgent}
         onScan={scanPage}
         scanning={scanning}
