@@ -50,7 +50,11 @@ Evidence: `tests/e2e/formSubmission.spec.mjs` (what is blocked and cancelled, in
 
 ## Guidance and planning
 
-- **The planner is keyword and spelling matching**, not language understanding. Goals that do not name a visible control usually end in "no matching control" or a choice between up to three candidates.
+- **The planner is keyword, spelling and concept matching**, not language understanding. Phase 19 added a hand-written English vocabulary of about 30 concepts (create ≈ launch/new/add, settings ≈ preferences, members ≈ people/collaborators …, `src/semanticConcepts.js`). Words outside it still have to match a visible control; other languages are not covered. Goals that match nothing end in a pause with what was tried, or a choice between up to three candidates.
+- **One-line create and change requests** are split only for the shapes "create X named/called N" and "change/set F to V". Other phrasings stay one step. The final submit is always yours.
+- **Explain mode** describes the next step on the page in front of you only; it cannot describe pages it has not seen.
+- **Concept groups must stay near-synonyms.** A loose group (tutorial ≈ documentation) made steps count as reached when they were not; it was caught live and fixed. Adding a word to `src/semanticConcepts.js` can change which step counts as done, so run `tests/crossSiteTasks.test.js` and a live check after any change.
+- **Tested on synthetic sites.** The cross-site suite uses mocked pages with different layouts and words. Signed-in consoles (cloud providers, code hosting, shops) were not tested live.
 - **A fill goal must name the field exactly** (or the start of its name) for the value to be split from it: "type X into Note" works; "type X into the comment box" does not when the field is labelled "Note". Without a match the whole text after the verb is the value, and the side panel shows it before you approve.
 - **At most 12 steps per guide**, one origin, 30 minutes in total, 15 minutes without a decision.
 

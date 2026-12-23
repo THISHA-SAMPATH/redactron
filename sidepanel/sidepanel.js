@@ -184,6 +184,15 @@
     const bar = $("task-bar");
     bar.setAttribute("aria-valuemax", String(task.total)); bar.setAttribute("aria-valuenow", String(task.done));
     bar.setAttribute("aria-valuetext", `${task.done} of ${task.total} steps done`);
+    // Phase 19: what Redactron read the current page as, and whether it is only explaining (never acting).
+    const pageLine = $("task-page");
+    if (pageLine) {
+      const parts = [];
+      if (task.mode === "explain") parts.push("Explaining only: nothing will be done on the page.");
+      if (task.page && task.page.title) parts.push(`On this page: ${task.page.title}${task.page.kind && task.page.kind !== "page" ? ` (${task.page.kind})` : ""}`);
+      pageLine.textContent = parts.join(" ");
+      pageLine.hidden = !pageLine.textContent;
+    }
     $("task-bar-fill").style.width = `${task.total ? Math.round((task.done / task.total) * 100) : 0}%`;
     // Rebuild the list only when something in it changed (keep-alive refreshes resend the same state).
     const key = JSON.stringify([task.id, task.state, steps.map(step => [step.status, step.outcome])]);

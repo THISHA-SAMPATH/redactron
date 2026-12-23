@@ -1,4 +1,5 @@
 import { inferModality, scoreDescriptors } from "./semanticFallback.js";
+import { conceptOverlap } from "./semanticConcepts.js";
 
 import "./redaction.js";
 
@@ -70,6 +71,10 @@ function getAgentCandidates(goal,snapshot){
   return(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)).slice(0,250).map(el=>({rid:el.rid,role:String(el.role||"generic").slice(0,24),tag:String(el.tag||"").slice(0,16),descriptor:redactText(String(el.semanticDescriptor||`${el.role||el.tag||"control"}: ${el.accessibleName||el.label||el.text||el.placeholder||""}`).slice(0,500))}));
 }
 
+// Phase 19: the same meaning under different words ("create" and "Launch", "invitation" and "Add people") scores up
+// to this much (src/semanticConcepts.js). A control keeps the higher of its word score and its meaning score, so a
+// meaning match rescues a control whose words differ but never outranks one that names the goal.
+const CONCEPT_WEIGHT=0.35;
 function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=inferModality(safeGoal),action=modality.action;
   const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action));
@@ -79,7 +84,7 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   // match unrelated labels that contain the same number ("Unrelated control 1").
   const scoringGoal=safeGoal.replace(GOAL_TOKEN,token=>` ${token.slice(6,-1).replace(/_\d+$/,"").replace(/_/g," ").toLowerCase()} `);
   const scores=scoreDescriptors(scoringGoal.slice(0,1200),candidates.map(item=>item.descriptor));
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):scores[index])+milestoneBoost(safeGoal,snapshot,controls[index],sequence)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],CONCEPT_WEIGHT*conceptOverlap(scoringGoal,candidates[index].descriptor)))+milestoneBoost(safeGoal,snapshot,controls[index],sequence)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   const top=ranked[0],same=ranked.filter(row=>row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase());

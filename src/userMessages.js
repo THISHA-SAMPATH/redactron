@@ -66,6 +66,7 @@ export const MESSAGES = Object.freeze({
   TASK_CANCELLED: "The task was stopped. Nothing more will run.",
   TASK_HANDED_OVER: "Redactron got the page ready. The last step is yours: review it and finish it yourself.",
   TASK_COMPLETE: "All steps of the task are finished.",
+  TASK_EXPLAINED: "Redactron showed the next step on this page. It did not do anything on the page.",
   TASK_STALE: "This paused task is more than 30 minutes old, so it was cleared. Start it again from the popup.",
   TASK_NOT_PAUSED: "There is no paused task to resume.",
   TASK_TAB_CHANGED: "The paused task belongs to another tab. Go back to that tab, or start a new guide. " + NOTHING,

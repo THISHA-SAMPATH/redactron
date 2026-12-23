@@ -53,8 +53,14 @@ import {
   persistable,
   restore,
   openStepReached,
-  pageFingerprint
+  pageFingerprint,
+  stepReached,
+  pickField,
+  hasForm,
+  skipTo,
+  markStep
 } from "./taskEngine.js";
+import { isMenuControl, fullMeaning } from "./semanticConcepts.js";
 import { unsupportedPage, classifyAccessError } from "./pageAccess.js";
 import { migration } from "./background/migration.js";
 import { inject, toPage, withPage } from "./background/pageScripts.js";
@@ -959,6 +965,21 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       log("redaction", "REDACTION_COMPLETE", response.hitCount || 0, response.hitsByType || {});
       agentState.pageCounts = sanitizeCounts(response.hitsByType);
       broadcastPanel();
+      // Phase 19: what the page is, for the side panel (redacted title and its kind; not stored).
+      currentTask = {
+        ...currentTask,
+        page: {
+          title: redactText(String(response.snapshot.title || "")).slice(0, 120),
+          kind: response.snapshot.elements?.some(el => el.inActiveLayer)
+            ? "dialog open"
+            : hasForm(response.snapshot)
+              ? "form"
+              : "page"
+        }
+      };
+      // Phase 19: steps that open or commit a form are checked by stepReached below, not by the one-step settle.
+      if (multi && ["start", "commit"].includes(step.intent) && agentState.guidingSession.terminalPending)
+        agentState.guidingSession = { ...agentState.guidingSession, terminalPending: null };
       if (agentState.guidingSession.terminalPending) {
         const settled = settleTerminalStep(agentState.guidingSession, response.snapshot, currentTab.url);
         agentState.guidingSession = settled.session;
@@ -972,7 +993,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       // Phase 18: per step. Only this step's actions that changed the page count as evidence, never earlier steps'.
       const evidence = agentState.guidingSession.completedSteps;
       // A task of several steps uses the stricter per-step check (title, main heading, address, open dialog).
-      if (multi ? openStepReached(step, response.snapshot) : openGoalReached(stepGoal, response.snapshot, evidence)) {
+      if (multi ? stepReached(step, response.snapshot) : openGoalReached(stepGoal, response.snapshot, evidence)) {
         if (!multi) {
           await completeGuide();
           break;
@@ -982,17 +1003,70 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         continue;
       }
       // Phase 13 close-out: planning is always the built-in deterministic ranker; no model is consulted.
-      const plan = snapshot =>
+      // Phase 19: one planner call; the look-ahead below asks it about the next step with that step's own phase.
+      const planOnce = (snapshot, planningGoal, forStep) =>
         deterministicPlan(
-          phase.planningGoal,
+          planningGoal,
           filterCompletedTargets(
-            withoutExcluded(snapshot, step, stepPath),
+            withoutExcluded(snapshot, forStep, stepPath),
             agentState.guidingSession.completedSteps,
             currentTab.url
           ),
           { ...sequenceContext, targetTopic: agentState.guidingSession.targetTopic }
         );
+      // Phase 19: while the page does not mention the goal's topic ("discovery"), the planner looks only for the topic
+      // ("ec2"), so a control for the whole step already on the page ("Launch instance") was never considered. When the
+      // topic search is weak, the step's own objective is tried too, and used only if it is a strong match itself.
+      const planWith = (snapshot, goalPhase = phase, forStep = step) => {
+        const first = planOnce(snapshot, goalPhase.planningGoal, forStep);
+        // An optional "reach the area" step only navigates; the next step's control is that step's (look-ahead below).
+        if (
+          goalPhase.phase !== "discovery" ||
+          planStrength(first) >= STRONG_MATCH ||
+          !forStep.objective ||
+          forStep.optional
+        )
+          return first;
+        const direct = planOnce(snapshot, forStep.objective, forStep);
+        return strongFor(direct, forStep) ? direct : first;
+      };
+      // Strong: a clear word match, or a click on a control that means all of what the step means.
+      const strongFor = (candidate, forStep) =>
+        planStrength(candidate) >= STRONG_MATCH ||
+        (candidate?.action === "click" && fullMeaning(forStep.objective, candidate.targetName));
+      const plan = snapshot => planWith(snapshot);
+      // Phase 19: the page may already be past this step: a later "open" step's page is showing. Jump there.
+      if (multi) {
+        const ahead = currentTask.steps.findIndex(
+          (later, index) =>
+            index > currentTask.current &&
+            index <= currentTask.current + 2 &&
+            later.intent === "open" &&
+            openStepReached(later, response.snapshot)
+        );
+        if (ahead > 0) {
+          setTask(skipTo(currentTask, ahead, "Not needed: the page was already past this step."));
+          syncStep();
+          joined = true;
+          continue;
+        }
+      }
       let action = plan(response.snapshot);
+      // Phase 19: a step that types a value the user gave goes into the field that is for it ("name" → "Instance
+      // name"), not into whatever the planner would type the whole phrase into.
+      if (step.value !== undefined) {
+        const field = pickField(withoutExcluded(response.snapshot, step, stepPath), step.field);
+        if (field)
+          action = {
+            action: "fill",
+            score: 1,
+            rid: field.rid,
+            value: step.value,
+            targetName: redactText(String(field.accessibleName || "")).slice(0, 120),
+            targetRole: String(field.role || "").slice(0, 40),
+            reason: `Field for ${redactText(step.field || "the value").slice(0, 40)}`
+          };
+      }
       // Phase 17: only what is on screen is read, and the control the next step needs is often below the fold of the
       // page that step 1 opened. Without a strong match here, look one screen further down at a time (up to 6), keep
       // the best match, and go back to it, or to where the page was if none is better. Nothing but scrolling happens.
@@ -1006,6 +1080,73 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         );
       }
       if (!agentState.running) break;
+      // Phase 19: nothing strong for an optional "reach the area" step, but the next step's control is right here (the
+      // console already shows "Launch instance"): this step is not needed on this site.
+      if (multi && step.intent === "open" && planStrength(action) < STRONG_MATCH) {
+        const next = currentTask.steps[currentTask.current + 1];
+        if (next && next.intent !== "handoff") {
+          const nextPlan =
+            next.value !== undefined
+              ? pickField(response.snapshot, next.field)
+                ? { action: "fill", score: 1 }
+                : null
+              : planWith(
+                  response.snapshot,
+                  getGuidePhase(next.objective, response.snapshot, agentState.guidingSession.completedSteps),
+                  next
+                );
+          if (nextPlan && strongFor(nextPlan, next)) {
+            setTask(
+              skipTo(
+                currentTask,
+                currentTask.current + 1,
+                "Not needed: the next step's control is already on this page."
+              )
+            );
+            syncStep();
+            joined = true;
+            continue;
+          }
+        }
+      }
+      // Phase 19: asked how, not asked to do it. Say what to do next on this page, then stop. Nothing is proposed.
+      if (currentTask.mode === "explain" && (action.action !== "unclear" || lookAgain >= 2)) {
+        const verb = { click: "click", fill: "type into", focus: "go to" }[action.action];
+        const where =
+          verb && action.targetName
+            ? `On this page: ${verb} “${redactText(String(action.targetName)).slice(0, 80)}”. Do it yourself, then press Resume for the next step.`
+            : action.action === "disambiguate"
+              ? `On this page, one of: ${action.candidates.map(c => `“${redactText(String(c.label || c.targetName || "")).slice(0, 40)}”`).join(", ")}. Do it yourself, then press Resume for the next step.`
+              : `Not on this page. Look for “${step.topic || step.text}” in the site's menu or search, then press Resume.`;
+        setTask({ ...failStep(currentTask, "PAUSED", where), reason: "explained" });
+        log("info", "TASK_EXPLAINED");
+        panelEvent("done", "TASK_EXPLAINED", `Step ${step.index + 1}: ${step.text}. ${where}`);
+        agentState.guidingSession = { ...agentState.guidingSession, active: false, status: "completed" };
+        await persistGuidingSession();
+        break;
+      }
+      // Phase 19: before giving up, open the site's menu once ("Menu", "More", "All services"): many layouts keep
+      // their navigation there. It is an ordinary proposal and needs its own approval.
+      if (action.action === "unclear" && lookAgain >= 2 && !step.menuTried && currentTask.mode !== "explain") {
+        const menu = (withoutExcluded(response.snapshot, step, stepPath).elements || []).find(
+          el =>
+            /^r\d{1,8}$/.test(el.rid || "") &&
+            !el.disabled &&
+            (String(el.role || "").toLowerCase() === "button" || String(el.tag || "").toLowerCase() === "button") &&
+            String(el.accessibleName || "").split(/\s+/).length <= 3 &&
+            isMenuControl(el.accessibleName)
+        );
+        currentTask = markStep(currentTask, { menuTried: true });
+        if (menu)
+          action = {
+            action: "click",
+            score: 1,
+            rid: menu.rid,
+            targetName: redactText(String(menu.accessibleName || "")).slice(0, 120),
+            targetRole: String(menu.role || "button").slice(0, 40),
+            reason: `Open the menu to look for ${redactText(step.topic || "the next step").slice(0, 60)}`
+          };
+      }
       // Phase 9: "no safe action" ends the guide but is not reported as success.
       // Phase 18: controls that render late (a list still loading, a panel that animates in) get two more looks, after
       // the page settles, before the step is given up. Reading only; nothing is clicked or typed.
@@ -1027,7 +1168,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
           failStep(
             currentTask,
             "PAUSED",
-            `No control for “${step.text}” on this page. Go to the right page yourself, then press Resume, or Stop.`
+            `Redactron looked on this page (scrolled, waited${step.menuTried ? ", opened the menu" : ""}) and found nothing for “${step.text}”. Resume looks again from wherever the page is; you can also move to the right page first.`
           )
         );
         panelEvent("error", "NO_SAFE_ACTION");
@@ -1198,6 +1339,32 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
           policy.rules.filter(id => explained.rules.find(rule => rule.id === id)?.effect === "block").join(",")
         );
         await cancelInPage();
+        // Phase 19: the last step of a create or change request turned out to be a form submission, which Redactron
+        // never performs. The page is ready, so the step is the user's: hand it over rather than fail the task.
+        if (multi && step.intent === "commit" && policy.rules.includes("FORM_SUBMISSION")) {
+          setTask({
+            ...handOff(currentTask),
+            steps: handOff(currentTask).steps.map((item, index) =>
+              index === currentTask.current
+                ? {
+                    ...item,
+                    outcome: `Your turn: press “${summary.label}” yourself. Redactron does not submit forms; everything before it is done.`
+                  }
+                : item
+            )
+          });
+          agentState.guidingSession = completeSession(agentState.guidingSession);
+          await persistGuidingSession();
+          panelEvent("done", "TASK_HANDED_OVER");
+          await record(
+            currentTab,
+            "policy_block",
+            planned.action,
+            {},
+            { decision: "blocked", policyRules: policy.rules }
+          );
+          break;
+        }
         await record(
           currentTab,
           "policy_block",
@@ -1222,7 +1389,8 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
           sessionId,
           proposalId,
           summary,
-          requiresAcknowledgement: policy.requiresAcknowledgement,
+          // Phase 19: a consequential step (create, save, delete) always needs the box ticked. Stricter only.
+          requiresAcknowledgement: policy.requiresAcknowledgement || step.risk === "consequential",
           policy: explained,
           ttlMs: approvalTtl
         })

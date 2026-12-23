@@ -1,3 +1,5 @@
+import { conceptsOf, sameConcept, saysSuccess } from "./semanticConcepts.js";
+
 // Phase 18: the task engine. One goal in plain words becomes an ordered list of steps, each with its own objective,
 // expected outcome, risk and retry budget, and the task moves through explicit states. This module is pure: it holds
 // no secrets, touches no page and authorizes nothing. The service worker (src/background.js) asks it what the current
@@ -126,7 +128,9 @@ const EXPECTED = {
   edit: topic => `The change to “${topic}” is applied`,
   delete: topic => `“${topic}” is removed, or its confirmation is shown`,
   play: topic => `“${topic || "the item"}” is playing`,
-  handoff: () => "You review the result and finish it yourself"
+  handoff: () => "You review the result and finish it yourself",
+  start: topic => `The form or dialog to create “${topic}” is open`,
+  commit: topic => `“${topic}” is created or saved, and the page shows the result`
 };
 const RISK = {
   open: "low",
@@ -135,8 +139,61 @@ const RISK = {
   create: "consequential",
   edit: "consequential",
   delete: "consequential",
-  handoff: "consequential"
+  handoff: "consequential",
+  start: "low",
+  commit: "consequential"
 };
+
+// Phase 19: a request to be told how, rather than to have it done. Redactron then explains the next step on the page
+// in front of you and never proposes an action.
+const EXPLAIN =
+  /^\s*(?:how\s+(?:do|can|would|should|could)\s+(?:i|we|you)\s+|how\s+to\s+|where\s+(?:do|can)\s+(?:i|we)\s+|where\s+(?:is|are)\s+|show\s+me\s+how\s+(?:to\s+)?|walk\s+me\s+through\s+(?:how\s+to\s+)?|explain\s+how\s+(?:to\s+)?|what\s+are\s+the\s+steps\s+to\s+)/i;
+export function goalMode(goal) {
+  return EXPLAIN.test(String(goal || "")) ? "explain" : "do";
+}
+// "named web-1", "called Apollo", "with the name X", "titled X".
+const NAMED =
+  /\s*\b(?:named|called|titled|with\s+(?:the\s+|a\s+)?(?:name|title)(?:\s+of)?)\s+("[^"]+"|'[^']+'|\[GOAL_[A-Z0-9_]+\]|[^\s,;]+)/i;
+// "change my display name to Sam", "set the timezone to UTC", "rename the board to Q3".
+const CHANGE_TO =
+  /^\s*(?:change|set|update|rename|modify|edit)\s+(?:my\s+|the\s+|our\s+)?(.+?)\s+to\s+("[^"]+"|'[^']+'|.+?)\s*$/i;
+const unquote = value =>
+  String(value || "")
+    .replace(/^["']|["']$/g, "")
+    .trim();
+/**
+ * Phase 19: the intermediate outcomes a one-line create or change request needs, whatever the site calls them:
+ * reach the right area (skipped when the page is already past it), open the form, fill what the user gave, and
+ * commit (consequential: it needs an approval with the box ticked). Without a value to fill, a create request stays
+ * one step, which already follows the opener to its form (src/guidingSession.js).
+ */
+function expand(step) {
+  if (step.intent === "create") {
+    const named = step.clause.match(NAMED);
+    if (!named) return [step];
+    const rest = step.clause.replace(NAMED, " ").replace(/\s+/g, " ").trim(),
+      topic = topicOf(rest) || step.topic,
+      value = unquote(named[1]);
+    return [
+      { intent: "open", topic, clause: `open ${topic}`, optional: true },
+      { intent: "start", topic, clause: `create ${topic}` },
+      { intent: "fill", topic: "name", clause: `type ${value} into name`, value, field: "name" },
+      { intent: "commit", topic, clause: `create ${topic}` }
+    ];
+  }
+  if (step.intent === "edit") {
+    const change = step.clause.match(CHANGE_TO);
+    if (!change) return [step];
+    const field = topicOf(change[1]) || unquote(change[1]),
+      value = unquote(change[2]);
+    return [
+      { intent: "open", topic: field, clause: `open ${field}`, optional: true },
+      { intent: "fill", topic: field, clause: `type ${value} into ${field}`, value, field },
+      { intent: "commit", topic: field, clause: `save ${field}` }
+    ];
+  }
+  return [step];
+}
 
 /**
  * Turn a redacted goal into a task. A goal with one clause is a one-step task (the same guide as before).
@@ -160,7 +217,13 @@ export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now()
     updatedAt: now
   };
   task = transition(task, "PLANNING", "", now);
-  const clauses = goal
+  task.mode = goalMode(goal);
+  const work =
+    goal
+      .replace(EXPLAIN, "")
+      .replace(/\?+\s*$/, "")
+      .trim() || goal;
+  const clauses = work
     .replace(NUMBERED, "; ")
     .split(SPLIT)
     .map(part => part.replace(/^(?:and|then|also|finally|lastly)\s+/i, "").trim())
@@ -174,14 +237,14 @@ export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now()
     if (!topic && intent !== "handoff" && intent !== "fill" && intent !== "play") continue;
     // A repeated clause adds nothing: "open settings, settings".
     if (steps.some(step => step.intent === intent && step.topic === topic && intent !== "fill")) continue;
-    steps.push({ intent, topic, clause });
+    steps.push(...expand({ intent, topic, clause }));
   }
   // A goal that is only a hand-off ("complete it") or that yields nothing becomes one step of the whole goal.
   if (!steps.length || steps.every(step => step.intent === "handoff"))
     steps.splice(0, steps.length, {
       intent: intentOf(goal) === "handoff" ? "open" : intentOf(goal),
-      topic: topicOf(goal),
-      clause: goal
+      topic: topicOf(work),
+      clause: work
     });
   const capped = steps.slice(0, MAX_TASK_STEPS);
   task.steps = capped.map((step, index) => ({
@@ -192,8 +255,12 @@ export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now()
     // A single-clause goal keeps its own words, so a one-step task plans exactly as the guide always did.
     objective:
       capped.length === 1 && clauses.length === 1 && step.intent !== "handoff"
-        ? goal
-        : objectiveOf(step.intent, step.clause, step.topic),
+        ? work
+        : objectiveOf(
+            step.intent === "start" || step.intent === "commit" ? "create" : step.intent,
+            step.clause,
+            step.topic
+          ),
     text: describeStep(step),
     expected: EXPECTED[step.intent](step.topic),
     risk: RISK[step.intent],
@@ -207,7 +274,11 @@ export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now()
     attempts: 0,
     maxAttempts: MAX_ATTEMPTS,
     actions: [],
-    excluded: []
+    excluded: [],
+    optional: !!step.optional,
+    ...(step.value !== undefined
+      ? { value: String(step.value).slice(0, 500), field: String(step.field || "").slice(0, 80) }
+      : {})
   }));
   task.truncated = steps.length > MAX_TASK_STEPS;
   return transition(task, "READY", task.steps.length > 1 ? "planned" : "single", now);
@@ -222,7 +293,9 @@ function describeStep({ intent, topic, clause }) {
     edit: `Change ${t}`,
     delete: `Delete ${t}`,
     play: `Play ${t}`,
-    handoff: `Your turn: ${tidy(clause)}`
+    handoff: `Your turn: ${tidy(clause)}`,
+    start: `Open the form to create ${t}`,
+    commit: capital(tidy(clause)).replace(/^Save /, "Save the change to ")
   }[intent];
   return text.slice(0, 120);
 }
@@ -279,7 +352,10 @@ export function topicShown(topic, snapshot, effectiveLabels = []) {
   for (const label of effectiveLabels)
     for (const word of String(label).toLocaleLowerCase().match(WORD) || []) words.add(word);
   const stems = new Set([...words].map(stem));
-  return tokens.every(token => words.has(token) || stems.has(stem(token)));
+  // Phase 19: the same meaning in the title or main heading counts ("invitation" is shown by "Add people to …",
+  // "settings" by "Preferences"). Only there: a word deeper in the page is not where the user is.
+  const main = mainText(snapshot);
+  return tokens.every(token => words.has(token) || stems.has(stem(token)) || sameConcept(token, main));
 }
 /** A short fingerprint of where the page is, to tell whether an action had any visible effect. */
 export function pageFingerprint(snapshot) {
@@ -295,6 +371,78 @@ export function pageFingerprint(snapshot) {
 /** Labels of this step's actions that changed the page: only those count as evidence that the step got somewhere. */
 export function effectiveLabels(step) {
   return (step?.actions || []).filter(action => action.effect === true).map(action => action.label);
+}
+
+const FILLABLE = el =>
+  !el.disabled &&
+  !el.readOnly &&
+  (String(el.tag || "").toLowerCase() === "textarea" ||
+    (String(el.tag || "").toLowerCase() === "input" &&
+      !/^(password|hidden|button|submit|reset|checkbox|radio|file|image|search)$/i.test(String(el.type || ""))) ||
+    el.contentEditable === true);
+/** A form is on screen: a text field that is not a search box, or an open dialog. */
+export function hasForm(snapshot) {
+  const elements = snapshot?.elements || [];
+  return (
+    elements.some(el => FILLABLE(el) && String(el.role || "").toLowerCase() !== "searchbox") ||
+    elements.some(el => el.inActiveLayer)
+  );
+}
+function mainText(snapshot) {
+  return `${snapshot?.title || ""} ${(snapshot?.headings || []).slice(0, 1).join(" ")}`;
+}
+/**
+ * Phase 19: has this step's outcome appeared? Each kind of step has its own evidence, always from the page as it is
+ * now, never from the click alone. (A "fill" step is checked against the page's own execution report instead.)
+ */
+export function stepReached(step, snapshot) {
+  if (!step) return false;
+  if (step.intent === "open") return openStepReached(step, snapshot);
+  const last = step.actions?.at(-1);
+  if (step.intent === "start") {
+    // A form for it is already open, or this step's click opened one.
+    if (last) return last.effect === true && hasForm(snapshot);
+    return hasForm(snapshot) && (topicShown(step.topic, snapshot) || conceptsOf(mainText(snapshot)).has("create"));
+  }
+  if (step.intent === "commit") {
+    if (!last || last.effect !== true) return false;
+    let path = "";
+    try {
+      path = new URL(snapshot?.url).pathname;
+    } catch {}
+    return (
+      path !== last.pathname ||
+      !hasForm(snapshot) ||
+      saysSuccess(`${mainText(snapshot)} ${(snapshot?.headings || []).join(" ")}`)
+    );
+  }
+  return false;
+}
+/**
+ * Phase 19: the field a value goes into, by what the field is for ("name" finds "Name", "Instance name", "Title";
+ * "display name" finds "Display name"). An open dialog's fields come first. Null when no field fits; the planner then
+ * decides as before.
+ */
+export function pickField(snapshot, hint) {
+  const fields = (snapshot?.elements || []).filter(el => /^r\d{1,8}$/.test(el.rid || "") && FILLABLE(el));
+  if (!fields.length) return null;
+  const words =
+    String(hint || "")
+      .toLocaleLowerCase()
+      .match(WORD) || [];
+  const named = el => `${el.accessibleName || ""} ${el.label || ""} ${el.placeholder || ""}`;
+  const fit = el => {
+    const name = named(el).toLocaleLowerCase(),
+      have = new Set((name.match(WORD) || []).map(stem));
+    const lexical = words.length ? words.filter(word => have.has(stem(word))).length / words.length : 0;
+    return Math.max(lexical, words.length && sameConcept(hint, name) ? 0.6 : 0) + (el.inActiveLayer ? 0.05 : 0);
+  };
+  const ranked = fields.map(el => ({ el, score: fit(el) })).sort((a, b) => b.score - a.score);
+  if (ranked[0].score >= 0.5) return ranked[0].el;
+  // No field names it: only an obvious single field in a form or dialog will do.
+  const inLayer = fields.filter(el => el.inActiveLayer);
+  if (inLayer.length === 1) return inLayer[0];
+  return fields.length === 1 ? fields[0] : null;
 }
 
 /** The step is open-type and the page already shows its outcome (also before any action: the user may be there). */
@@ -381,6 +529,25 @@ export function withoutExcluded(snapshot, step, pathname) {
   );
   return { ...snapshot, elements };
 }
+/** Change fields of the current step (bookkeeping only: menuTried, outcome). */
+export function markStep(task, patch, now = Date.now()) {
+  return currentStep(task) ? withStep(task, patch, now) : task;
+}
+/**
+ * Phase 19: the page is already past the current step (a later step's outcome shows, or its control is right here).
+ * The steps in between are marked done with that reason, never silently dropped, and the task goes on from there.
+ */
+export function skipTo(task, index, why, now = Date.now()) {
+  if (!task || index <= task.current || index >= task.steps.length) return task;
+  const steps = task.steps.map((step, i) =>
+    i >= task.current && i < index
+      ? { ...step, status: "done", outcome: String(why || "Not needed here.").slice(0, 160) }
+      : i === index
+        ? { ...step, status: "active" }
+        : step
+  );
+  return { ...task, steps, current: index, updatedAt: now };
+}
 export function failStep(task, to, why, now = Date.now()) {
   const marked = withStep(
     task,
@@ -448,6 +615,11 @@ export function taskView(task) {
     total: task.steps.length,
     done,
     truncated: !!task.truncated,
+    mode: task.mode === "explain" ? "explain" : "do",
+    page:
+      task.page && typeof task.page === "object"
+        ? { title: String(task.page.title || "").slice(0, 120), kind: String(task.page.kind || "").slice(0, 20) }
+        : null,
     canPause: ["RUNNING", "WAITING_FOR_APPROVAL", "VERIFYING"].includes(task.state),
     canResume: task.state === "PAUSED",
     canFinish: task.state === "WAITING_FOR_USER",

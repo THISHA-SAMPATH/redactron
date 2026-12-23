@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js"];
+const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -212,6 +212,28 @@ const MUTATIONS = [
       panelEvent("stopped", "TASK_CANCELLED");`, replace: `panelEvent("stopped", "TASK_CANCELLED");` },
   { id: "M83", inv: "P18", what: "an approval refused because the page changed ends the task instead of asking again", file: "src/background.js",
     find: `const again = step.risk !== "consequential" ? retryStep(currentTask, "The page changed before the action ran.") : null;`, replace: `const again = null;` },
+  { id: "M84", inv: "P19", what: "meaning is ignored: only the same words match ('create' never finds 'Launch')", file: "src/agentLoop.js",
+    find: `const CONCEPT_WEIGHT=0.35;`, replace: `const CONCEPT_WEIGHT=0;` },
+  { id: "M85", inv: "P19", what: "a one-line create request is not split into reach, open form, fill and commit", file: "src/taskEngine.js",
+    find: `steps.push(...expand({ intent, topic, clause }));`, replace: `steps.push({ intent, topic, clause });` },
+  { id: "M86", inv: "P19", what: "the value the user gave goes wherever the planner points, not into the field for it", file: "src/background.js",
+    find: `      if (step.value !== undefined) {`, replace: `      if (false) {` },
+  { id: "M87", inv: "P19", what: "a consequential step's approval follows only what the page reports", file: "src/background.js",
+    find: `requiresAcknowledgement: policy.requiresAcknowledgement || step.risk === "consequential",`, replace: `requiresAcknowledgement: policy.requiresAcknowledgement,` },
+  { id: "M88", inv: "P19", what: "an explain request ('how do I …') proposes actions on the page", file: "src/taskEngine.js",
+    find: `return EXPLAIN.test(String(goal || "")) ? "explain" : "do";`, replace: `return "do";` },
+  { id: "M89", inv: "P19", what: "the site's menu is never opened to look for the next step", file: "src/background.js",
+    find: `        if (menu)
+          action = {`, replace: `        if (false)
+          action = {` },
+  { id: "M90", inv: "P19", what: "a step the page is already past is attempted anyway", file: "src/background.js",
+    find: `          if (nextPlan && strongFor(nextPlan, next)) {`, replace: `          if (false) {` },
+  { id: "M91", inv: "P19", what: "the form's final submit ends the task as a failure instead of handing it to the user", file: "src/background.js",
+    find: `if (multi && step.intent === "commit" && policy.rules.includes("FORM_SUBMISSION")) {`, replace: `if (false) {` },
+  { id: "M93", inv: "P19", what: "while looking for the area, a control for the whole step on this page is never considered", file: "src/background.js",
+    find: `return strongFor(direct, forStep) ? direct : first;`, replace: `return first;` },
+  { id: "M92", inv: "P19", what: "a step is only 'reached' when the page uses the user's exact words", file: "src/taskEngine.js",
+    find: `|| sameConcept(token, main));`, replace: `);` },
 ];
 
 const filters = process.argv.slice(2);

@@ -182,7 +182,7 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 81 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
+npm run test:mutation # injects 91 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```
 
@@ -212,3 +212,9 @@ stateDiagram-v2
 The worker loop is the same one as before; the engine only decides which objective the planner gets and whether the page now shows the step's result. Per step: read the page → if the page already shows the result, the step is done (no action) → plan for this step's objective, setting aside controls this step already tried without effect or that you declined → scroll to look if needed → wait and look again (twice) for late controls → propose → policy → approval in the side panel → execute-time checks → execute → read the page again → a click that changed nothing (same address, title, headings and open dialog) is not progress.
 
 Unchanged: one approval per action, bound to the session and proposal; single use; expiry; origin, path and capability checks right before execution; no form submission. A task is not an authorization: Resume starts a new session with a new capability, and the earlier session's approvals are dead. Side-panel messages added: `PAUSE`, `RESUME`, `FINISH_TASK`, `CLEAR_TASK` (side-panel port only, like `DECIDE`).
+
+## Website-independent guidance (Phase 19)
+
+The cycle per step: read the page → is this step's outcome already showing (by kind: open = title, main heading, address or dialog; start = a form or dialog opened; commit = the page moved on, the form closed, or it says success) → is the page already past it (skip, with the reason) → plan (words, then meaning: `src/semanticConcepts.js`; while the topic is not on the page, the step's whole objective too, if strong) → for a value the user gave, pick the field that is for it → explain only, if the goal asked how → if nothing, scroll, wait, then open the site's menu once (approved like any action) → propose → policy (a consequential step always needs the box) → approval → execute-time checks → read the page again → verify. Nothing in this path names a website; `tests/crossSiteTasks.test.js` checks that `src/` holds no site names and runs the same engine over differently built sites.
+
+Meaning only ranks and verifies. It never grants, widens or skips an approval, an origin check or the form-submission block.
