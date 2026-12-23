@@ -34,6 +34,27 @@ import {
 import { evaluateActionPolicy, explainPolicy, verifyExecutionReport } from "./actionPolicy.js";
 import { appendReceipt, verifyLedger, exportLedger, clearLedger } from "./auditLedger.js";
 import { createGuidingSession, recordCompletedStep, settleTerminalStep, completeSession } from "./guidingSession.js";
+import {
+  planTask,
+  currentStep,
+  transition,
+  completeStep,
+  recordAction,
+  settleEffect,
+  retryStep,
+  excludeTarget,
+  withoutExcluded,
+  failStep,
+  handOff,
+  interrupt,
+  isStale,
+  isFinal,
+  taskView,
+  persistable,
+  restore,
+  openStepReached,
+  pageFingerprint
+} from "./taskEngine.js";
 import { unsupportedPage, classifyAccessError } from "./pageAccess.js";
 import { migration } from "./background/migration.js";
 import { inject, toPage, withPage } from "./background/pageScripts.js";
@@ -50,6 +71,9 @@ import { countTypes, sanitizeCounts, displayPending, filterCompletedTargets, pag
 
 const MAX_STEPS = 12;
 const SESSION_KEY = "redactronGuidingSession";
+// Phase 18: the current multi-step task (src/taskEngine.js). Redacted goal and step text only; see persistTask().
+const TASK_KEY = "redactronTask";
+let currentTask = null;
 let agentState = {
   running: false,
   sessionId: null,
@@ -79,6 +103,15 @@ const INTERRUPTED_REASON =
  * survive a restart: on boot, any session that storage.session still marks active is
  * orphaned. End it in its tab (clears the parked proposal and overlay) and tell the panel. */
 const recovery = (async () => {
+  // Phase 18: a task that was under way is kept, paused, so the panel can show where it got to. It never continues by
+  // itself, and a step whose action may have been running is marked as uncertain (see interrupt()).
+  try {
+    const kept = restore((await chrome.storage.session.get(TASK_KEY))?.[TASK_KEY]);
+    if (kept && !isFinal(kept) && !isStale(kept)) {
+      currentTask = interrupt(kept);
+      await persistTask();
+    } else await chrome.storage.session.remove(TASK_KEY);
+  } catch {}
   try {
     const stored = await chrome.storage.session.get(SESSION_KEY),
       orphan = stored?.[SESSION_KEY];
@@ -224,6 +257,7 @@ function panelState() {
     stepNumber: agentState.guidingSession?.stepNumber || 0,
     protection: protectionView(),
     pending: displayPending(panelView(pendingDecision?.state)),
+    task: taskPanelView(),
     last: lastPanelEvent
   };
 }
@@ -256,7 +290,43 @@ function handlePanelMessage(message) {
     return;
   }
   if (message.type === "STOP") {
+    // A paused task, or one waiting for the user, has no session to stop: Stop cancels the task itself.
+    if (!agentState.running && currentTask && !isFinal(currentTask)) {
+      setTask(transition(currentTask, "CANCELLED", "stopped_by_user"));
+      panelEvent("stopped", "TASK_CANCELLED");
+      return;
+    }
     stopAgent();
+    return;
+  }
+  // Phase 18: pause, resume and finish a multi-step task. Only the side panel port reaches this function.
+  if (message.type === "PAUSE") {
+    if (agentState.running && currentTask && !isFinal(currentTask)) stopAgent("TASK_PAUSED", "stopped", true);
+    return;
+  }
+  if (message.type === "RESUME") {
+    resumeTask();
+    return;
+  }
+  if (message.type === "FINISH_TASK") {
+    if (currentTask?.state === "WAITING_FOR_USER" && !agentState.running) {
+      const done = {
+        ...currentTask,
+        steps: currentTask.steps.map((step, index) =>
+          index === currentTask.current ? { ...step, status: "done", outcome: "You finished this step." } : step
+        )
+      };
+      setTask(transition(done, "COMPLETED", "user_finished"));
+      panelEvent("done", "TASK_COMPLETE");
+    }
+    return;
+  }
+  if (message.type === "CLEAR_TASK") {
+    if (currentTask && isFinal(currentTask) && !agentState.running) {
+      currentTask = null;
+      persistTask();
+      broadcastPanel();
+    }
     return;
   }
   if (message.type === "DECIDE") {
@@ -539,7 +609,32 @@ async function relayScan(tabId) {
     return { ok: false, code: classifyAccessError(error) };
   }
 }
-async function startAgent(goal, tabId, onStarted = () => {}) {
+// Phase 18: resume a paused task from its current step, in a new session with a new capability. Its earlier approvals
+// are gone; every action still needs its own approval. The page that the task was on must still be on the same site.
+function resumeTask() {
+  if (agentState.running) return;
+  if (!currentTask || currentTask.state !== "PAUSED") {
+    panelEvent("error", "TASK_NOT_PAUSED");
+    return;
+  }
+  if (isStale(currentTask)) {
+    currentTask = null;
+    persistTask();
+    panelEvent("error", "TASK_STALE");
+    return;
+  }
+  const task = currentTask;
+  startAgent(
+    task.goal,
+    task.tabId,
+    result => {
+      if (result?.ok) panelEvent("executing", "TASK_RESUMED");
+      else panelEvent("error", result?.code || "START_FAILED");
+    },
+    task
+  );
+}
+async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
   await migration;
   await recovery;
   if (typeof goal !== "string" || !goal.trim() || goal.length > 2000) {
@@ -580,6 +675,14 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
     fail("PAGE_UNAVAILABLE");
     return;
   }
+  if (resume && resume.tabId !== tab.id) {
+    fail("TASK_TAB_CHANGED");
+    return;
+  }
+  if (resume && resume.origin !== origin) {
+    fail("ORIGIN_CHANGED");
+    return;
+  }
   try {
     await inject(tab.id);
   } catch (error) {
@@ -588,8 +691,15 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
   }
   const goalTokens = collectSensitiveTokens(goal);
   goal = redactText(goal);
+  // Phase 18: the goal becomes ordered steps. A resumed task keeps its steps and starts its current one afresh.
+  const task = resume
+    ? {
+        ...resume,
+        steps: resume.steps.map((step, index) => (index === resume.current ? { ...step, attempts: 0 } : step))
+      }
+    : planTask(goal, { tabId: tab.id, origin });
   const sessionId = crypto.randomUUID(),
-    decomposition = decomposeGoal(goal),
+    decomposition = decomposeGoal(currentStep(task).objective),
     guidingSession = createGuidingSession({
       tabId: tab.id,
       goal,
@@ -612,6 +722,8 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
     approvedLiterals: []
   };
   await persistGuidingSession();
+  currentTask = transition(task, "RUNNING", resume ? "resumed" : "started") || task;
+  await persistTask();
   // The page receives only the session ID and step number: never the goal or its original values.
   const pageContext = () => ({ stepNumber: agentState.guidingSession.stepNumber });
   // A document that has just joined the session (same-origin navigation) gets back the goal values
@@ -655,6 +767,15 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
     agentState.running = false;
     cancelCapability(capability);
     await chrome.storage.session.remove(SESSION_KEY).catch(() => {});
+    setTask(
+      resume
+        ? failStep(
+            currentTask,
+            "PAUSED",
+            "Redactron could not reach the page. Click the Redactron icon on the page, then Resume."
+          )
+        : transition(currentTask, "FAILED", "no_page")
+    );
     fail(classifyAccessError(error));
     return;
   }
@@ -668,9 +789,54 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
   const completeGuide = async () => {
     agentState.guidingSession = completeSession(agentState.guidingSession);
     await persistGuidingSession();
+    if (currentTask && !isFinal(currentTask)) {
+      const step = currentStep(currentTask);
+      let done = currentTask;
+      // Finish any step still open (a one-step task, or the last step) and complete the task.
+      while (done && !isFinal(done) && currentStep(done) && currentStep(done).index <= step.index) {
+        const next = completeStep(done, "The page shows the result.");
+        if (next === done) break;
+        done = next;
+      }
+      setTask(done);
+    }
     log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
     panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
   };
+  // Phase 18: the planner works on the current step's objective. These keep the guide's topic and intent in step.
+  const syncStep = () => {
+    const next = decomposeGoal(currentStep(currentTask).objective);
+    agentState.guidingSession = {
+      ...agentState.guidingSession,
+      active: true,
+      status: "guiding",
+      terminalPending: null,
+      targetTopic: next.targetTopic,
+      terminalIntent: next.terminalIntent
+    };
+  };
+  // The current step's outcome shows on the page: mark it done and move on. Returns true when the task is complete.
+  const stepDone = async outcome => {
+    const finished = currentStep(currentTask);
+    setTask(completeStep(currentTask, outcome));
+    if (currentTask.state === "COMPLETED") {
+      await completeGuide();
+      return true;
+    }
+    syncStep();
+    lookAgain = 0;
+    await persistGuidingSession();
+    const next = currentStep(currentTask);
+    log("step", "TASK_STEP_DONE", finished.index + 1);
+    panelEvent(
+      "done",
+      "TASK_STEP_DONE",
+      `Step ${finished.index + 1} of ${currentTask.steps.length} done: ${finished.text}. Next: ${next.text}.`
+    );
+    return false;
+  };
+  let idleTurns = 0,
+    lookAgain = 0;
   // Phase 17: scroll-and-look for a better match below the visible part of the page (see the loop).
   const scanDown = async (firstAction, plan) => {
     const scroll = to => toPage(tab.id, { type: "SCROLL_VIEW", sessionId, to }).catch(() => null);
@@ -740,12 +906,50 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         panelEvent("error", code);
         break;
       }
+      // Phase 18: read the page after the last action. A click that changed nothing did not do the step: that control
+      // is set aside for this step and another is looked for, once; then the task pauses for the user.
+      const stepPath = new URL(currentTab.url).pathname;
+      if (currentTask?.state === "VERIFYING") {
+        const settled = settleEffect(currentTask, response.snapshot);
+        currentTask = settled.task;
+        if (settled.noEffect) {
+          const retry = retryStep(currentTask, "The last action did not change the page.");
+          if (!retry) {
+            setTask(failStep(currentTask, "PAUSED", userMessage("STEP_NO_EFFECT")));
+            log("info", "STEP_NO_EFFECT");
+            panelEvent("error", "STEP_NO_EFFECT");
+            break;
+          }
+          currentTask = retry;
+          log("info", "STEP_RETRY");
+          panelEvent("error", "STEP_RETRY");
+        }
+        setTask(transition(currentTask, "RUNNING", "verified"));
+      }
+      if (++idleTurns > 24) {
+        log("error", "GUIDE_FAILED");
+        panelEvent("error", "GUIDE_FAILED");
+        break;
+      }
+      const step = currentStep(currentTask),
+        multi = currentTask.steps.length > 1,
+        stepGoal = step.objective;
+      // Phase 18: the last step of many goals ("…and send it", "help me complete it") is the user's. Redactron gets the
+      // page ready and stops; it never submits or sends anything itself.
+      if (step.intent === "handoff") {
+        setTask(handOff(currentTask));
+        agentState.guidingSession = completeSession(agentState.guidingSession);
+        await persistGuidingSession();
+        log("success", "TASK_HANDED_OVER");
+        panelEvent("done", "TASK_HANDED_OVER");
+        break;
+      }
       let planningSnapshot = filterCompletedTargets(
-          response.snapshot,
+          withoutExcluded(response.snapshot, step, stepPath),
           agentState.guidingSession.completedSteps,
           currentTab.url
         ),
-        phase = getGuidePhase(goal, planningSnapshot, agentState.guidingSession.completedSteps),
+        phase = getGuidePhase(stepGoal, planningSnapshot, agentState.guidingSession.completedSteps),
         sequenceContext = {
           completedSteps: agentState.guidingSession.completedSteps,
           pathname: new URL(currentTab.url).pathname,
@@ -759,22 +963,33 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         const settled = settleTerminalStep(agentState.guidingSession, response.snapshot, currentTab.url);
         agentState.guidingSession = settled.session;
         if (settled.done) {
-          await persistGuidingSession();
-          log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
-          panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
-          break;
+          if (await stepDone("The page moved on after the action.")) break;
+          joined = true;
+          continue;
         }
       }
       // Phase 17: an "open" goal ends only when all of its topic is covered, not at the first matching word.
-      if (openGoalReached(goal, response.snapshot, agentState.guidingSession.completedSteps)) {
-        await completeGuide();
-        break;
+      // Phase 18: per step. Only this step's actions that changed the page count as evidence, never earlier steps'.
+      const evidence = agentState.guidingSession.completedSteps;
+      // A task of several steps uses the stricter per-step check (title, main heading, address, open dialog).
+      if (multi ? openStepReached(step, response.snapshot) : openGoalReached(stepGoal, response.snapshot, evidence)) {
+        if (!multi) {
+          await completeGuide();
+          break;
+        }
+        if (await stepDone("The page shows it.")) break;
+        joined = true;
+        continue;
       }
       // Phase 13 close-out: planning is always the built-in deterministic ranker; no model is consulted.
       const plan = snapshot =>
         deterministicPlan(
           phase.planningGoal,
-          filterCompletedTargets(snapshot, agentState.guidingSession.completedSteps, currentTab.url),
+          filterCompletedTargets(
+            withoutExcluded(snapshot, step, stepPath),
+            agentState.guidingSession.completedSteps,
+            currentTab.url
+          ),
           { ...sequenceContext, targetTopic: agentState.guidingSession.targetTopic }
         );
       let action = plan(response.snapshot);
@@ -792,22 +1007,49 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
       }
       if (!agentState.running) break;
       // Phase 9: "no safe action" ends the guide but is not reported as success.
+      // Phase 18: controls that render late (a list still loading, a panel that animates in) get two more looks, after
+      // the page settles, before the step is given up. Reading only; nothing is clicked or typed.
+      if (action.action === "unclear" && lookAgain < 2) {
+        lookAgain++;
+        try {
+          await toPage(tab.id, { type: "WAIT_FOR_SETTLE" });
+        } catch {
+          await new Promise(resolve => setTimeout(resolve, 800));
+        }
+        // Same document: no need to join it again (a new one fails GET_SNAPSHOT and is joined then).
+        joined = true;
+        continue;
+      }
       if (action.action === "unclear") {
         log("info", "NO_SAFE_ACTION", undefined, undefined, action.reason);
+        // Phase 18: the task is paused, not lost: the user can go to the right page and press Resume.
+        setTask(
+          failStep(
+            currentTask,
+            "PAUSED",
+            `No control for “${step.text}” on this page. Go to the right page yourself, then press Resume, or Stop.`
+          )
+        );
         panelEvent("error", "NO_SAFE_ACTION");
         agentState.guidingSession = { ...agentState.guidingSession, active: false, status: "ended" };
         await persistGuidingSession();
         break;
       }
       if (action.action === "done") {
+        if (multi) {
+          if (await stepDone("The planner found nothing left to do for this step.")) break;
+          joined = true;
+          continue;
+        }
         agentState.guidingSession = { ...agentState.guidingSession, active: false, status: "completed" };
         await persistGuidingSession();
+        setTask(completeStep(currentTask, "Done."));
         log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
         panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
         break;
       }
       if (action.action === "disambiguate") {
-        action = validateDisambiguation(action, planningSnapshot, goal);
+        action = validateDisambiguation(action, planningSnapshot, stepGoal);
         if (action.action !== "disambiguate") {
           log("info", "NO_SAFE_ACTION", undefined, undefined, action.reason);
           break;
@@ -834,12 +1076,27 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
           endForCapability();
           break;
         }
+        setTask(transition(currentTask, "WAITING_FOR_APPROVAL", "choice"));
         const choice = await awaitDecision(
           createPendingChoice({ sessionId, choiceId: crypto.randomUUID(), candidates, ttlMs: choiceTtl })
         );
         if (!agentState.running || agentState.sessionId !== sessionId) break;
         if (!choice?.candidate) {
           const code = choice?.code === "CHOICE_EXPIRED" ? "CHOICE_EXPIRED" : "CHOICE_CANCELLED";
+          // Phase 18: "None of these" sets the offered controls aside for this step; the task waits for the user.
+          let set = currentTask;
+          if (code === "CHOICE_CANCELLED")
+            for (const candidate of candidates)
+              set = excludeTarget(set, candidate.targetName || candidate.label, stepPath);
+          setTask(
+            failStep(
+              set,
+              "PAUSED",
+              code === "CHOICE_EXPIRED"
+                ? "The choice expired. Resume to be asked again."
+                : "None of the offered controls was right. Go to the right page or part of it, then press Resume."
+            )
+          );
           if (code === "CHOICE_EXPIRED") panelEvent("error", code, "The choice request expired. No action was taken.");
           log("info", code);
           break;
@@ -859,6 +1116,7 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
           break;
         }
         action = choice.candidate;
+        setTask(transition(currentTask, "RUNNING", "chosen"));
       } else if (
         !authorizeCapability(agentState.capability, {
           sessionId: agentState.sessionId,
@@ -958,6 +1216,7 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         endForCapability();
         break;
       }
+      setTask(transition(currentTask, "WAITING_FOR_APPROVAL", "approval"));
       const decision = await awaitDecision(
         createPendingConfirmation({
           sessionId,
@@ -975,6 +1234,16 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
       if (!decision?.approved) {
         await cancelInPage();
         const code = decision?.code === "CONFIRMATION_EXPIRED" ? "CONFIRMATION_EXPIRED" : "DECLINED_BY_USER";
+        // Phase 18: a declined control is set aside for this step, so Resume looks for a different one.
+        setTask(
+          failStep(
+            code === "DECLINED_BY_USER" ? excludeTarget(currentTask, action.targetName, stepPath) : currentTask,
+            "PAUSED",
+            code === "DECLINED_BY_USER"
+              ? `You declined “${redactText(String(action.targetName || "that control")).slice(0, 80)}”. Resume to look for a different control, or Stop.`
+              : "The approval expired. Resume to be asked again."
+          )
+        );
         if (code === "CONFIRMATION_EXPIRED") panelEvent("error", code);
         else panelEvent("declined", code);
         log("info", code);
@@ -1018,6 +1287,21 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         log("error", "PAGE_CHANGED");
         panelEvent("error", "PAGE_CHANGED");
         await record(currentTab, "execution_refused", planned.action, {}, { decision: "refused" });
+        // Phase 18: nothing ran (the approval was for the page that was there before). A low-risk step reads the new
+        // page and asks again, once, with a new proposal and a new approval; otherwise the task waits for the user.
+        const again =
+          step.risk !== "consequential" ? retryStep(currentTask, "The page changed before the action ran.") : null;
+        if (again) {
+          setTask(transition(again, "RUNNING", "page_changed"));
+          continue;
+        }
+        setTask(
+          failStep(
+            currentTask,
+            "PAUSED",
+            "The page changed before the action ran. Nothing was done. Check the page, then Resume or Stop."
+          )
+        );
         break;
       }
       // An approval never revives the capability: it must still be active *now*, and only then is the decision recorded as activity.
@@ -1045,6 +1329,9 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         break;
       }
       // Phase 9: say it is running, never that it is done, until the page has confirmed it.
+      // Phase 18: from here until the next page is read, the step's result is unknown (VERIFYING). A restart or a lost
+      // page in this window pauses the task as uncertain; the action is never sent again by itself.
+      setTask(transition(currentTask, "VERIFYING", "executing"));
       panelEvent("executing", "EXECUTING");
       const result = await toPage(tab.id, {
         type: "EXECUTE_PROPOSAL",
@@ -1076,6 +1363,27 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
           planned.action,
           {},
           { decision: "refused", policyRules: policy.rules }
+        );
+        // Phase 18: the page said plainly that it did not run the action (the control moved or vanished). A low-risk
+        // step may look again, once, with a new proposal and a new approval. With no answer from the page the result
+        // is unknown: that is never retried.
+        const refused = result && result.executed === false;
+        const retry =
+          refused && step.risk !== "consequential"
+            ? retryStep(excludeTarget(currentTask, action.targetName, stepPath), "The control changed before it ran.")
+            : null;
+        if (retry) {
+          setTask(transition(retry, "RUNNING", "retry"));
+          continue;
+        }
+        setTask(
+          failStep(
+            currentTask,
+            "PAUSED",
+            refused
+              ? "The control changed before the action ran. Check the page, then Resume or Stop."
+              : "Redactron could not tell whether the action ran. Check the page before you Resume."
+          )
         );
         break;
       }
@@ -1117,6 +1425,16 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
           planningSnapshot.elements.find(element => element.rid === executedAction.rid)?.accessibleName ||
           "control";
       agentState.history.push({ action: executedAction.action, rid: executedAction.rid, label: executedLabel });
+      idleTurns = 0;
+      lookAgain = 0;
+      setTask(
+        recordAction(currentTask, {
+          label: redactText(executedLabel),
+          pathname: stepPath,
+          action: executedAction.action,
+          fingerprint: pageFingerprint(response.snapshot)
+        })
+      );
       agentState.guidingSession = recordCompletedStep(
         agentState.guidingSession,
         executedLabel,
@@ -1149,10 +1467,21 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
           panelEvent(agentState.stoppedWith.kind, agentState.stoppedWith.code);
         break;
       }
-      if (agentState.guidingSession.status === "completed") {
-        log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
-        panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
-        break;
+      // Phase 18: a step that is only typing is done once the page has confirmed the text (verifyExecutionReport above).
+      if (multi && step.intent === "fill" && executedAction.action === "fill") {
+        setTask(transition(settleEffect(currentTask, response.snapshot).task, "RUNNING", "typed"));
+        if (await stepDone("Typed. The page reported the text in the field.")) break;
+      } else if (agentState.guidingSession.status === "completed") {
+        const limit = agentState.guidingSession.stepNumber > agentState.guidingSession.maxSteps;
+        if (multi && !limit) {
+          setTask(transition(settleEffect(currentTask, response.snapshot).task, "RUNNING", "played"));
+          if (await stepDone("Done.")) break;
+        } else {
+          log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
+          panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
+          if (!limit) setTask(completeStep(transition(currentTask, "RUNNING", "played") || currentTask, "Done."));
+          break;
+        }
       }
       broadcastPanel();
       try {
@@ -1169,10 +1498,30 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         await new Promise(resolve => setTimeout(resolve, 1200));
       }
     } catch {
+      // Phase 18: lost in the middle of an action means its result is unknown. Pause, say so, never replay.
+      if (currentTask?.state === "VERIFYING")
+        setTask(
+          failStep(
+            currentTask,
+            "PAUSED",
+            "Redactron lost the page during the action, so it can't tell whether it ran. Check the page before you Resume."
+          )
+        );
       log("error", "GUIDE_FAILED");
       panelEvent("error", "GUIDE_FAILED");
       break;
     }
+  }
+  // Phase 18: a task whose loop ended without a decided state (blocked, left the site, step limit…) failed. Stop and
+  // Pause already set theirs.
+  if (
+    agentState.sessionId === sessionId &&
+    currentTask &&
+    ["RUNNING", "WAITING_FOR_APPROVAL", "VERIFYING"].includes(currentTask.state)
+  ) {
+    const code =
+      agentState.lastError?.code || (agentState.stepCount >= MAX_STEPS ? "STEP_LIMIT_REACHED" : "GUIDE_FAILED");
+    setTask(failStep(currentTask, "FAILED", userMessage(code)));
   }
   // Phase 9: leaving the loop while the guide is still active means it failed, was declined or hit the step limit.
   // That is never reported as success (each failure path already logged what happened).
@@ -1236,8 +1585,58 @@ async function persistGuidingSession() {
       }
     });
 }
-function stopAgent(code = "STOPPED_BY_USER", kind = "stopped") {
+// Phase 18: the task record in chrome.storage.session (memory only, cleared when the browser closes; content scripts
+// cannot read it). Redacted goal, step text, statuses and redacted control labels: no original values, no page text.
+async function persistTask() {
+  try {
+    if (currentTask) await chrome.storage.session.set({ [TASK_KEY]: persistable(currentTask) });
+    else await chrome.storage.session.remove(TASK_KEY);
+  } catch {}
+}
+function setTask(next) {
+  if (!next) return false;
+  currentTask = next;
+  persistTask();
+  broadcastPanel();
+  return true;
+}
+function taskPanelView() {
+  const view = taskView(currentTask);
+  if (!view) return null;
+  const show = text => describePlaceholder(redactText(String(text || ""))).slice(0, 240);
+  return {
+    ...view,
+    goal: show(view.goal),
+    steps: view.steps.map(step => ({
+      ...step,
+      text: show(step.text),
+      outcome: show(step.outcome),
+      expected: show(step.expected)
+    }))
+  };
+}
+function stopAgent(code = "STOPPED_BY_USER", kind = "stopped", pause = false) {
   const stopped = agentState;
+  // Phase 18: Stop cancels the task; Pause keeps it at its current step; a stop for a reason (the tab left the site,
+  // a blocked submission) fails it. A task already waiting for the user is left for the user.
+  if (currentTask && !isFinal(currentTask) && currentTask.state !== "WAITING_FOR_USER" && stopped.running) {
+    const uncertain = currentTask.state === "VERIFYING";
+    const next = pause
+      ? failStep(
+          currentTask,
+          "PAUSED",
+          uncertain
+            ? "Paused while an action was running. Check the page before you Resume."
+            : "Paused. Resume to continue from this step."
+        )
+      : kind === "error"
+        ? failStep(currentTask, "FAILED", userMessage(code))
+        : transition(currentTask, "CANCELLED", "stopped_by_user");
+    if (next) {
+      currentTask = next;
+      persistTask();
+    }
+  }
   agentState.running = false;
   agentState.pendingChoices = null;
   agentState.approvedLiterals = [];

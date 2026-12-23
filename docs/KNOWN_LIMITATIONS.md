@@ -1,6 +1,6 @@
 # Known limitations
 
-Last reviewed: 2026-12-23 (Phase 15). Each limitation says what fails, why, and where the evidence is. Nothing here is fixed by a setting.
+Last reviewed: 2026-12-23 (Phase 18). Each limitation says what fails, why, and where the evidence is. Nothing here is fixed by a setting.
 
 ## Guiding
 
@@ -9,6 +9,15 @@ Last reviewed: 2026-12-23 (Phase 15). Each limitation says what fails, why, and 
   - find the way when the first link shares no word with the goal ("change my password" from a home page that only shows "Account" ends with "no safe action");
   - avoid weak detours on large sites: on a long index whose target is more than six screens down, it may propose links that only share one word with the goal ("open library reference json" on docs.python.org wandered through reference pages). Decline a step that does not lead where you want;
   - tell that a goal is reached when the destination page never names it (an "open" goal ends when every word of its topic is in the page title, headings or address, or in the steps taken).
+- **Multi-step tasks (Phase 18) are split by wording, not understood.** One goal becomes ordered steps at commas, "then", "and then", "->", ">" , numbered items, and "and" before a verb. Each step is still keyword matching, so:
+  - name each part as the page names it: "prepare an invitation" finds a button called "Invite a collaborator", not one called "Add people" (no synonyms; tested in `tests/e2e/multiStepTask.spec.mjs`);
+  - a part that names a kind of thing rather than the thing ("open my repository") finds nothing when the page lists repositories by name; say "open redactron";
+  - an "open" part is done when every specific word of it is in the page title, headings, address or an open dialog's heading; a page that never says it leaves the step unverified, and the task pauses for you;
+  - at most 8 parts are planned (the panel says when the rest were dropped), and one session still allows 12 actions; Resume starts a new session with a fresh budget;
+  - a short part can match the wrong link on a big site. Live check (Phase 18, 11 multi-part goals on python.org, docs.python.org, MDN, nodejs.org, Wikipedia and GitHub, signed out, links only): 7 finished. On Wikipedia "open help, then introduction" went to the Help desk; on docs.python.org "built-in functions" matched "functools"; on GitHub "enterprise" matched "Contact Sales", which leads to another site, so the guide stopped (as it must). Decline a step that does not go where you want; the task pauses and you can steer it;
+  - a last part that sends, submits, pays, confirms or completes is never done by Redactron: the task stops at "Your turn" and you finish it, then press "I finished it". Redactron cannot see whether you did;
+  - after a Redactron restart a task cannot be resumed: by design the stored record holds no goal text (see `PRIVACY.md`), so the panel shows where it stopped and whether the last action is uncertain, and you start again from the popup;
+  - "Resume" after a pause does not bring back values hidden from your goal (an email to type, for example) if Redactron restarted in between; such a step is refused, not typed literally.
 - **"Play" goals end at the first Play click.** A music page shows many Play buttons; going on would just click the next one.
 - **A Create, Save or Delete click ends the guide unless the next page continues the task**, either as an open dialog with a matching button (a delete confirmation) or as a form on a new page with one (the real Create button). A result page that offers "Create another" ends the guide.
 

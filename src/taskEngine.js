@@ -1,0 +1,513 @@
+// Phase 18: the task engine. One goal in plain words becomes an ordered list of steps, each with its own objective,
+// expected outcome, risk and retry budget, and the task moves through explicit states. This module is pure: it holds
+// no secrets, touches no page and authorizes nothing. The service worker (src/background.js) asks it what the current
+// step is and whether the page now shows that step's outcome; every page action still goes through grounding, policy,
+// the side-panel approval and the execute-time checks, exactly as for a one-step guide.
+//
+// Input is always the already-redacted goal (goal values appear as [GOAL_<TYPE>_<n>] placeholders), so nothing here,
+// and nothing it returns or persists, holds an original sensitive value.
+
+export const TASK_STATES = Object.freeze([
+  "CREATED",
+  "PLANNING",
+  "READY",
+  "RUNNING",
+  "WAITING_FOR_APPROVAL",
+  "WAITING_FOR_USER",
+  "VERIFYING",
+  "PAUSED",
+  "COMPLETED",
+  "FAILED",
+  "CANCELLED"
+]);
+const FINAL = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
+// Allowed moves. Anything else is refused (transition() returns null), so a bug cannot, for example, revive a
+// cancelled task or jump from "waiting for approval" straight to "completed".
+const NEXT = {
+  CREATED: ["PLANNING", "CANCELLED"],
+  PLANNING: ["READY", "FAILED", "CANCELLED"],
+  READY: ["RUNNING", "PAUSED", "CANCELLED"],
+  RUNNING: [
+    "RUNNING",
+    "WAITING_FOR_APPROVAL",
+    "WAITING_FOR_USER",
+    "VERIFYING",
+    "PAUSED",
+    "COMPLETED",
+    "FAILED",
+    "CANCELLED"
+  ],
+  WAITING_FOR_APPROVAL: ["RUNNING", "VERIFYING", "PAUSED", "FAILED", "CANCELLED"],
+  VERIFYING: ["RUNNING", "WAITING_FOR_USER", "PAUSED", "COMPLETED", "FAILED", "CANCELLED"],
+  WAITING_FOR_USER: ["COMPLETED", "CANCELLED"],
+  PAUSED: ["RUNNING", "CANCELLED", "FAILED"],
+  COMPLETED: [],
+  FAILED: [],
+  CANCELLED: []
+};
+export const MAX_TASK_STEPS = 8;
+// A paused task can be resumed for this long; after that it is stale and is discarded.
+export const TASK_STALE_MS = 30 * 60 * 1000;
+const MAX_ATTEMPTS = 2;
+
+export function canTransition(from, to) {
+  return Array.isArray(NEXT[from]) && NEXT[from].includes(to);
+}
+/** @returns {object|null} the task in its new state, or null when the move is not allowed. */
+export function transition(task, to, reason = "", now = Date.now()) {
+  if (!task || !canTransition(task.state, to)) return null;
+  return { ...task, state: to, reason: String(reason || "").slice(0, 60), updatedAt: now };
+}
+export function isFinal(task) {
+  return !!task && FINAL.has(task.state);
+}
+
+// ---- Planning: split the goal into ordered clauses, one step each. ----
+// Words that start a new step when they follow "and" ("open settings and find collaborators").
+const VERB = String.raw`open|go|navigate|visit|view|show|see|access|browse|find|locate|look|click|select|choose|tap|press|switch|type|enter|fill|write|input|search|put|create|add|invite|make|generate|build|launch|new|prepare|start|begin|draft|compose|edit|update|change|modify|rename|save|delete|remove|play|resume|complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|help`;
+const SPLIT = new RegExp(
+  String.raw`\s*(?:[;\n]|,\s*(?:and\s+)?(?:then\s+)?|\s(?:and\s+)?then\s|\s(?:and\s+)?after\s+that\s|\s(?:and\s+)?next\s|\s->\s|\s→\s|\s>\s|\sand\s(?=(?:${VERB})\b))\s*`,
+  "giu"
+);
+const NUMBERED = /(?:^|\s)\d{1,2}[.)]\s+/g;
+// Canonical verb for each kind of clause. "prepare an invitation" opens the invitation form; it does not send it.
+/** @type {Array<[string, RegExp]>} */
+const INTENTS = [
+  ["handoff", /\b(complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|place\s+(?:the\s+)?order)\b/i],
+  ["fill", /\b(type|enter|fill|write|input|put|search(?:\s+for)?)\b/i],
+  ["create", /\b(create|add|invite|make|generate|build|launch|new)\b/i],
+  ["edit", /\b(edit|update|change|modify|rename|save)\b/i],
+  ["delete", /\b(delete|remove)\b/i],
+  ["play", /\b(play|resume)\b/i],
+  [
+    "open",
+    /\b(open|go|navigate|visit|view|show|see|access|browse|find|locate|look|click|select|choose|tap|press|switch|prepare|start|begin|draft|compose)\b/i
+  ]
+];
+const TOPIC_NOISE = new Set(
+  "a an the of in on at for with from into onto to my me our your his her its their this that these those it them there here and or then now please navigate go open view show see access visit browse find locate look click select choose tap press switch prepare start begin draft compose page section tab menu link button".split(
+    " "
+  )
+);
+const WORD = /[\p{L}\p{N}]+/gu;
+const PLACEHOLDER = /\[GOAL_[A-Z][A-Z0-9_]*_\d+\]/g;
+
+function intentOf(clause) {
+  for (const [intent, pattern] of INTENTS) if (pattern.test(clause)) return intent;
+  return "open";
+}
+function topicOf(clause) {
+  // "help me complete it": the phrase is filler, but "open help" names the Help pages.
+  const words =
+    clause
+      .replace(PLACEHOLDER, " ")
+      .replace(/\bhelp\s+me\b/gi, " ")
+      .toLocaleLowerCase()
+      .match(WORD) || [];
+  return words
+    .filter(word => !TOPIC_NOISE.has(word) && !INTENTS.some(([, p]) => p.test(word)))
+    .join(" ")
+    .slice(0, 80);
+}
+// The words the step's objective is written in for the planner (src/agentLoop.js), which already understands
+// "open X", "create X", "type V into X" and so on.
+const POLITE = /\b(help\s+me|please|can\s+you|could\s+you|i\s+want\s+to|i'd\s+like\s+to|for\s+me)\b/gi;
+const tidy = text => text.replace(POLITE, " ").replace(/\s+/g, " ").trim();
+function objectiveOf(intent, clause, topic) {
+  // "navigate to", "find", "go to" all mean open; the other verbs are kept, since the planner reads them
+  // ("add people" looks for an Add control, "type V into F" names the value and the field).
+  if (intent === "open") return `open ${topic}`.trim().slice(0, 160);
+  return tidy(clause).slice(0, 160);
+}
+const EXPECTED = {
+  open: topic => `A page or panel about “${topic}” is open`,
+  fill: () => "The field holds the text, and the page confirmed it",
+  create: topic => `“${topic}” is created, or its form is ready`,
+  edit: topic => `The change to “${topic}” is applied`,
+  delete: topic => `“${topic}” is removed, or its confirmation is shown`,
+  play: topic => `“${topic || "the item"}” is playing`,
+  handoff: () => "You review the result and finish it yourself"
+};
+const RISK = {
+  open: "low",
+  play: "low",
+  fill: "medium",
+  create: "consequential",
+  edit: "consequential",
+  delete: "consequential",
+  handoff: "consequential"
+};
+
+/**
+ * Turn a redacted goal into a task. A goal with one clause is a one-step task (the same guide as before).
+ * @param {string} safeGoal the goal after redaction (placeholders only)
+ */
+export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now(), id = "" } = {}) {
+  const goal = String(safeGoal || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 2000);
+  let task = {
+    id: /^[\w-]{8,64}$/.test(id) ? id : `t${now.toString(36)}`,
+    goal,
+    state: "CREATED",
+    reason: "",
+    tabId: Number.isInteger(tabId) ? tabId : null,
+    origin: typeof origin === "string" ? origin.slice(0, 200) : "",
+    steps: [],
+    current: 0,
+    createdAt: now,
+    updatedAt: now
+  };
+  task = transition(task, "PLANNING", "", now);
+  const clauses = goal
+    .replace(NUMBERED, "; ")
+    .split(SPLIT)
+    .map(part => part.replace(/^(?:and|then|also|finally|lastly)\s+/i, "").trim())
+    .filter(part => part && /[\p{L}\p{N}\]]/u.test(part));
+  const steps = [];
+  for (const clause of clauses) {
+    const intent = intentOf(clause);
+    let topic = topicOf(clause);
+    // "open it", "complete it": a step with no topic of its own continues the previous one.
+    if (!topic && intent !== "handoff" && intent !== "fill" && steps.length) topic = steps.at(-1).topic;
+    if (!topic && intent !== "handoff" && intent !== "fill" && intent !== "play") continue;
+    // A repeated clause adds nothing: "open settings, settings".
+    if (steps.some(step => step.intent === intent && step.topic === topic && intent !== "fill")) continue;
+    steps.push({ intent, topic, clause });
+  }
+  // A goal that is only a hand-off ("complete it") or that yields nothing becomes one step of the whole goal.
+  if (!steps.length || steps.every(step => step.intent === "handoff"))
+    steps.splice(0, steps.length, {
+      intent: intentOf(goal) === "handoff" ? "open" : intentOf(goal),
+      topic: topicOf(goal),
+      clause: goal
+    });
+  const capped = steps.slice(0, MAX_TASK_STEPS);
+  task.steps = capped.map((step, index) => ({
+    id: `s${index + 1}`,
+    index,
+    intent: step.intent,
+    topic: step.topic,
+    // A single-clause goal keeps its own words, so a one-step task plans exactly as the guide always did.
+    objective:
+      capped.length === 1 && clauses.length === 1 && step.intent !== "handoff"
+        ? goal
+        : objectiveOf(step.intent, step.clause, step.topic),
+    text: describeStep(step),
+    expected: EXPECTED[step.intent](step.topic),
+    risk: RISK[step.intent],
+    // Every action needs its own approval in the side panel. A consequential step also needs the box ticked.
+    // Every action in every step needs its own approval in the side panel; the policy adds an acknowledgement box
+    // for high-impact ones. A hand-off step is never done by Redactron.
+    approval: step.intent === "handoff" ? "you do it" : "each action approved",
+    dependsOn: index > 0 ? [`s${index}`] : [],
+    status: index === 0 ? "active" : "pending",
+    outcome: "",
+    attempts: 0,
+    maxAttempts: MAX_ATTEMPTS,
+    actions: [],
+    excluded: []
+  }));
+  task.truncated = steps.length > MAX_TASK_STEPS;
+  return transition(task, "READY", task.steps.length > 1 ? "planned" : "single", now);
+}
+const capital = text => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+function describeStep({ intent, topic, clause }) {
+  const t = topic || "it";
+  const text = {
+    open: `Open ${t}`,
+    fill: capital(tidy(clause)),
+    create: capital(tidy(clause)),
+    edit: `Change ${t}`,
+    delete: `Delete ${t}`,
+    play: `Play ${t}`,
+    handoff: `Your turn: ${tidy(clause)}`
+  }[intent];
+  return text.slice(0, 120);
+}
+
+export function currentStep(task) {
+  return task?.steps?.[task.current] || null;
+}
+function withStep(task, patch, now) {
+  const steps = task.steps.map((step, index) => (index === task.current ? { ...step, ...patch } : step));
+  return { ...task, steps, updatedAt: now };
+}
+
+// ---- Verifying a step against the page as it is now. ----
+// Word endings only ("invitation"/"invite" → "invit", "settings"/"setting" → "sett"); "level1" and "level2" stay apart.
+const stem = word => {
+  const root = word.replace(/(?:ations?|ions?|ings?|ers?|ed|es|s|e)$/u, "");
+  return root.length >= 4 ? root : word;
+};
+function pageWords(snapshot) {
+  let path = "";
+  try {
+    path = decodeURIComponent(new URL(snapshot?.url).pathname).replace(/[-_/]+/g, " ");
+  } catch {}
+  // Where the user is: title, main heading, path and an open dialog's name. Links and buttons elsewhere on the page
+  // are where the guide could go, not where it is, so they do not count. Nor do later headings: Wikipedia's Main Page
+  // has "Help us improve this article!", which is not the Help page (live finding).
+  const layer = (snapshot?.elements || []).filter(el => el.inActiveLayer && el.dialogName).map(el => el.dialogName);
+  return new Set(
+    `${snapshot?.title || ""} ${(snapshot?.headings || []).slice(0, 1).join(" ")} ${path} ${layer.join(" ")}`
+      .toLocaleLowerCase()
+      .match(WORD) || []
+  );
+}
+// Words that say what kind of thing the topic is, not which one: "my redactron repository" is shown by a page about
+// redactron, which rarely says "repository". They are dropped from the check when a specific word remains.
+const KIND_WORDS = new Set(
+  "repository repositories repo repos project projects page pages site website section area screen panel tab list dashboard".split(
+    " "
+  )
+);
+/** Every specific word of the step's topic is covered by where the user now is (allowing word endings). */
+export function topicShown(topic, snapshot, effectiveLabels = []) {
+  const all = [
+    ...new Set(
+      String(topic || "")
+        .toLocaleLowerCase()
+        .match(WORD) || []
+    )
+  ];
+  const specific = all.filter(token => !KIND_WORDS.has(token));
+  const tokens = specific.length ? specific : all;
+  if (!tokens.length) return false;
+  const words = pageWords(snapshot);
+  for (const label of effectiveLabels)
+    for (const word of String(label).toLocaleLowerCase().match(WORD) || []) words.add(word);
+  const stems = new Set([...words].map(stem));
+  return tokens.every(token => words.has(token) || stems.has(stem(token)));
+}
+/** A short fingerprint of where the page is, to tell whether an action had any visible effect. */
+export function pageFingerprint(snapshot) {
+  // The number of controls counts too: a section that expands in place (a sidebar group) adds controls, and that is
+  // an effect, even though the address, title and headings stay the same.
+  const elements = snapshot?.elements || [],
+    layer = elements.filter(el => el.inActiveLayer).length;
+  return `${snapshot?.url || ""}|${snapshot?.title || ""}|${(snapshot?.headings || []).slice(0, 8).join("/")}|${layer}|${elements.length}`.slice(
+    0,
+    600
+  );
+}
+/** Labels of this step's actions that changed the page: only those count as evidence that the step got somewhere. */
+export function effectiveLabels(step) {
+  return (step?.actions || []).filter(action => action.effect === true).map(action => action.label);
+}
+
+/** The step is open-type and the page already shows its outcome (also before any action: the user may be there). */
+export function openStepReached(step, snapshot) {
+  return step?.intent === "open" && topicShown(step.topic, snapshot, effectiveLabels(step));
+}
+
+export function completeStep(task, outcome, now = Date.now()) {
+  const step = currentStep(task);
+  if (!step) return task;
+  let next = withStep(task, { status: "done", outcome: String(outcome || "Done").slice(0, 160) }, now);
+  if (next.current + 1 < next.steps.length) {
+    next = { ...next, current: next.current + 1 };
+    next = withStep(next, { status: "active" }, now);
+    return transition(next, "RUNNING", "next_step", now) || next;
+  }
+  return transition(next, "COMPLETED", "all_steps", now) || next;
+}
+/** Record an action the user approved and the page confirmed. effect is filled in when the next page is read. */
+export function recordAction(task, { label, pathname, action, fingerprint }, now = Date.now()) {
+  const step = currentStep(task);
+  if (!step) return task;
+  const entry = {
+    label: String(label || "control").slice(0, 120),
+    pathname: String(pathname || "").slice(0, 300),
+    action,
+    before: fingerprint,
+    effect: null
+  };
+  return withStep(task, { actions: [...step.actions, entry].slice(-12) }, now);
+}
+/** Read the page after the last action: did it change anything? Returns { task, noEffect }. */
+export function settleEffect(task, snapshot, now = Date.now()) {
+  const step = currentStep(task);
+  const last = step?.actions?.at(-1);
+  if (!last || last.effect !== null) return { task, noEffect: false };
+  const effect = last.action === "fill" ? true : pageFingerprint(snapshot) !== last.before;
+  const actions = step.actions.map((action, index) =>
+    index === step.actions.length - 1 ? { ...action, effect } : action
+  );
+  let next = withStep(task, { actions }, now);
+  if (!effect)
+    next = withStep(
+      next,
+      { excluded: [...step.excluded, { label: last.label, pathname: last.pathname }].slice(-12) },
+      now
+    );
+  return { task: next, noEffect: !effect };
+}
+/** One more try at the current step, if its budget allows. */
+export function retryStep(task, why, now = Date.now()) {
+  const step = currentStep(task);
+  if (!step || step.attempts + 1 >= step.maxAttempts) return null;
+  return withStep(task, { attempts: step.attempts + 1, outcome: String(why || "").slice(0, 160) }, now);
+}
+export function excludeTarget(task, label, pathname, now = Date.now()) {
+  const step = currentStep(task);
+  if (!step) return task;
+  return withStep(
+    task,
+    {
+      excluded: [
+        ...step.excluded,
+        { label: String(label || "").slice(0, 120), pathname: String(pathname || "") }
+      ].slice(-12)
+    },
+    now
+  );
+}
+/** Drop controls this step already tried without effect (or that the user declined) from what the planner sees. */
+export function withoutExcluded(snapshot, step, pathname) {
+  const out = step?.excluded || [];
+  if (!out.length) return snapshot;
+  const norm = value =>
+    String(value || "")
+      .toLocaleLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  const elements = (snapshot?.elements || []).filter(
+    el =>
+      !out.some(
+        item => item.pathname === pathname && norm(item.label) === norm(el.accessibleName || el.label || el.text)
+      )
+  );
+  return { ...snapshot, elements };
+}
+export function failStep(task, to, why, now = Date.now()) {
+  const marked = withStep(
+    task,
+    { status: to === "PAUSED" ? "active" : "failed", outcome: String(why || "").slice(0, 160) },
+    now
+  );
+  return transition(marked, to, to === "PAUSED" ? "recover" : "step_failed", now) || marked;
+}
+export function handOff(task, now = Date.now()) {
+  const marked = withStep(
+    task,
+    { status: "yours", outcome: "Your turn: review the page and finish this yourself. Redactron does not submit it." },
+    now
+  );
+  return transition(marked, "WAITING_FOR_USER", "handoff", now) || marked;
+}
+/**
+ * A worker restart in the middle of a task. The task never continues by itself and is never replayed. A step whose
+ * action may have been running is reported as uncertain. A task read back from storage holds no goal, so it ends
+ * here (FAILED, "interrupted"); the user starts it again from the popup after checking the page.
+ */
+export function interrupt(task, now = Date.now()) {
+  if (!task || isFinal(task) || task.state === "WAITING_FOR_USER") return task;
+  const step = currentStep(task);
+  const uncertain = task.state === "VERIFYING" || task.state === "WAITING_FOR_APPROVAL";
+  const marked = step
+    ? withStep(
+        task,
+        {
+          status: "failed",
+          outcome: uncertain
+            ? "Redactron restarted during this step. Check the page: its last action may or may not have run. Start again from the popup."
+            : "Redactron restarted, so the task ended here. Nothing was replayed. Start again from the popup."
+        },
+        now
+      )
+    : task;
+  return { ...marked, state: "FAILED", reason: uncertain ? "interrupted_uncertain" : "interrupted", updatedAt: now };
+}
+export function isStale(task, now = Date.now()) {
+  return !task || now - (Number(task.updatedAt) || 0) > TASK_STALE_MS;
+}
+
+// ---- What may leave the worker: the side panel view and the session-storage record. ----
+// Both are built only from the redacted goal, extension-written step text and redacted control labels.
+export function taskView(task) {
+  if (!task) return null;
+  const steps = task.steps.map(step => ({
+    n: step.index + 1,
+    text: step.text,
+    status: step.status,
+    expected: step.expected,
+    outcome: step.outcome,
+    risk: step.risk,
+    approval: step.approval
+  }));
+  const done = task.steps.filter(step => step.status === "done").length;
+  return {
+    id: task.id,
+    state: task.state,
+    reason: task.reason,
+    goal: task.goal.slice(0, 240),
+    steps,
+    current: Math.min(task.current + 1, task.steps.length),
+    total: task.steps.length,
+    done,
+    truncated: !!task.truncated,
+    canPause: ["RUNNING", "WAITING_FOR_APPROVAL", "VERIFYING"].includes(task.state),
+    canResume: task.state === "PAUSED",
+    canFinish: task.state === "WAITING_FOR_USER",
+    canCancel: !isFinal(task)
+  };
+}
+/**
+ * The record kept in chrome.storage.session. It follows the Phase 5 rule for session storage: recovery fields only.
+ * No goal, step text, control labels, URLs or paths (a path can hold an email or an ID). So a task survives a worker
+ * restart only as "interrupted at step N of M"; it cannot be resumed from there, because what it was cannot be read
+ * back. Pause and Resume while the worker runs keep the full task in memory.
+ */
+export function persistable(task) {
+  if (!task) return null;
+  return {
+    id: String(task.id || "").slice(0, 64),
+    state: task.state,
+    tabId: Number.isInteger(task.tabId) ? task.tabId : null,
+    current: task.current,
+    updatedAt: task.updatedAt,
+    steps: task.steps.map(step => ({ intent: step.intent, risk: step.risk, status: step.status }))
+  };
+}
+const STEP_STATUS = new Set(["pending", "active", "done", "failed", "yours"]);
+/** Rebuild the interrupted task from the stored record, accepting only the shape persistable() writes. */
+export function restore(record) {
+  if (!record || typeof record !== "object" || !TASK_STATES.includes(record.state) || !Array.isArray(record.steps))
+    return null;
+  if (!record.steps.length || record.steps.length > MAX_TASK_STEPS || !Number.isInteger(record.current)) return null;
+  if (record.current < 0 || record.current >= record.steps.length) return null;
+  if (record.steps.some(step => !RISK[step?.intent] || !STEP_STATUS.has(step.status))) return null;
+  return {
+    id: typeof record.id === "string" ? record.id.slice(0, 64) : "",
+    goal: "",
+    state: record.state,
+    reason: "",
+    tabId: Number.isInteger(record.tabId) ? record.tabId : null,
+    origin: "",
+    current: record.current,
+    truncated: false,
+    restored: true,
+    createdAt: Number(record.updatedAt) || 0,
+    updatedAt: Number(record.updatedAt) || 0,
+    steps: record.steps.map((step, index) => ({
+      id: `s${index + 1}`,
+      index,
+      intent: step.intent,
+      topic: "",
+      objective: "",
+      text: `Step ${index + 1}`,
+      expected: "",
+      risk: RISK[step.intent],
+      approval: step.intent === "handoff" ? "you do it" : "each action approved",
+      dependsOn: index > 0 ? [`s${index}`] : [],
+      status: step.status,
+      outcome: "",
+      attempts: 0,
+      maxAttempts: MAX_ATTEMPTS,
+      actions: [],
+      excluded: []
+    }))
+  };
+}

@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js"];
+const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -188,6 +188,30 @@ const MUTATIONS = [
     find: `-(linksHere(controls[index],snapshot)?0.3:0)`, replace: `` },
   { id: "M72", inv: "P17", what: "after looking further down, the page is left wherever the search ended", file: "src/background.js",
     find: `await scroll(best.y);`, replace: `` },
+  // Phase 18: multi-step tasks (tests/taskEngine.test.js, tests/multiStepTask.test.js, tests/secretLifecycle.test.js).
+  { id: "M73", inv: "P18", what: "each step is planned against the whole goal instead of its own objective", file: "src/background.js",
+    find: `stepGoal = step.objective;`, replace: `stepGoal = goal;` },
+  { id: "M74", inv: "P18", what: "the user's final step (send, submit, complete) is planned and proposed by Redactron", file: "src/background.js",
+    find: `if (step.intent === "handoff") {`, replace: `if (false) {` },
+  { id: "M75", inv: "P18", what: "a click that changed nothing on the page counts as progress", file: "src/taskEngine.js",
+    find: `const effect = last.action === "fill" ? true : pageFingerprint(snapshot) !== last.before;`, replace: `const effect = true;` },
+  { id: "M76", inv: "P18", what: "an action whose result is unknown is sent again", file: "src/background.js",
+    find: `const refused = result && result.executed === false;`, replace: `const refused = true;` },
+  { id: "M77", inv: "P18", what: "any task state can move to any other (a cancelled task revived, approval counted as a result)", file: "src/taskEngine.js",
+    find: `return Array.isArray(NEXT[from]) && NEXT[from].includes(to);`, replace: `return true;` },
+  { id: "M78", inv: "P18", what: "the stored task record keeps the goal text", file: "src/taskEngine.js",
+    find: `id: String(task.id || "").slice(0, 64),`, replace: `id: String(task.id || "").slice(0, 64), goal: task.goal,` },
+  { id: "M79", inv: "P18", what: "after a worker restart the task carries on as if nothing happened", file: "src/taskEngine.js",
+    find: `if (!task || isFinal(task) || task.state === "WAITING_FOR_USER") return task;`, replace: `return task;` },
+  { id: "M80", inv: "P18", what: "Pause does nothing: the request on screen stays approvable", file: "src/background.js",
+    find: `if (agentState.running && currentTask && !isFinal(currentTask)) stopAgent("TASK_PAUSED", "stopped", true);`, replace: `` },
+  { id: "M81", inv: "P18", what: "a consequential step is retried automatically after the page refused it", file: "src/background.js",
+    find: `refused && step.risk !== "consequential"`, replace: `refused` },
+  { id: "M82", inv: "P18", what: "Stop leaves a paused task resumable", file: "src/background.js",
+    find: `setTask(transition(currentTask, "CANCELLED", "stopped_by_user"));
+      panelEvent("stopped", "TASK_CANCELLED");`, replace: `panelEvent("stopped", "TASK_CANCELLED");` },
+  { id: "M83", inv: "P18", what: "an approval refused because the page changed ends the task instead of asking again", file: "src/background.js",
+    find: `const again = step.risk !== "consequential" ? retryStep(currentTask, "The page changed before the action ran.") : null;`, replace: `const again = null;` },
 ];
 
 const filters = process.argv.slice(2);

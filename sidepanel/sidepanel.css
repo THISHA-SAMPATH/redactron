@@ -27,3 +27,21 @@ main { margin-top: 10px; }
 .sp-last-done { color: var(--ok) !important; background: var(--ok-bg) !important; border-color: var(--ok) !important; }
 .sp-last-blocked, .sp-last-error { color: var(--high) !important; background: var(--high-bg) !important; border-color: var(--high) !important; }
 .sp-tagline { font-size: 11px; margin-top: 1px; }
+/* Phase 18: task progress. Each step's state is written as a word (and a symbol); colour only repeats it. */
+#task[hidden], #task-summary[hidden], #task button[hidden] { display: none; }
+.sp-task-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sp-bar { height: 6px; border-radius: 999px; background: var(--hairline); overflow: hidden; }
+.sp-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.sp-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.sp-step { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: start; overflow-wrap: anywhere; }
+.sp-step-mark { font-weight: 700; text-align: center; color: var(--muted); }
+.sp-step-text { color: var(--ink); }
+.sp-step-state { display: block; font-size: 11px; color: var(--muted); }
+.sp-step-outcome { display: block; font-size: 12px; color: var(--muted); }
+.sp-step-active .sp-step-text { font-weight: 600; }
+.sp-step-active .sp-step-mark { color: var(--accent); }
+.sp-step-done .sp-step-mark { color: var(--ok); }
+.sp-step-failed .sp-step-mark { color: var(--high); }
+.sp-step-yours .sp-step-mark { color: var(--warn); }
+.sp-task-summary { overflow-wrap: anywhere; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--radius); }
+@media (prefers-reduced-motion: reduce) { .sp-bar span { transition: none; } }

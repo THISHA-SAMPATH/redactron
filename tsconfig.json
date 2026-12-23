@@ -21,6 +21,7 @@
     "src/actionPolicy.js",
     "src/auditLedger.js",
     "src/guidingSession.js",
+    "src/taskEngine.js",
     "src/background/format.js",
     "popup-src/lib/worker.js",
     "popup-src/lib/startGuide.js",

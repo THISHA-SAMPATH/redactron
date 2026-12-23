@@ -20,6 +20,18 @@
       <p id="goal" class="sp-goal-text">No guide is running. Start one from the Redactron popup.</p>
       <p id="protection" class="r-hint" hidden></p>
     </section>
+    <section id="task" class="r-card r-stack" aria-labelledby="task-heading" hidden>
+      <div class="sp-task-head"><h2 id="task-heading">Task progress</h2><span id="task-count" class="r-hint"></span></div>
+      <div id="task-bar" class="sp-bar" role="progressbar" aria-labelledby="task-heading" aria-valuemin="0"><span id="task-bar-fill"></span></div>
+      <ol id="task-steps" class="sp-steps"></ol>
+      <p id="task-summary" class="sp-task-summary" hidden></p>
+      <div class="r-row sp-row" role="group" aria-label="Task controls">
+        <button id="pause" class="r-button" type="button" hidden>Pause</button>
+        <button id="resume" class="r-button r-primary" type="button" hidden>Resume</button>
+        <button id="finish" class="r-button r-primary" type="button" hidden>I finished it</button>
+        <button id="clear" class="r-button" type="button" hidden>Clear</button>
+      </div>
+    </section>
     <section id="pending" class="sp-pending r-card r-stack" aria-labelledby="pending-heading" hidden></section>
     <p id="last" class="sp-last" role="status" aria-live="polite" tabindex="-1"></p>
     <div><button id="stop" class="r-button" type="button" disabled>Stop guide</button></div>

@@ -28,7 +28,7 @@ These sinks are tested with synthetic secrets:
 - the planning snapshot
 - the side-panel state and summaries
 - popup logs (`LOG` messages)
-- `chrome.storage.session`, which since Phase 5 holds only `{active, status, stepNumber, tabId, sessionId}`
+- `chrome.storage.session`, which since Phase 5 holds only `{active, status, stepNumber, tabId, sessionId}`, and since Phase 18 the task record `{id, state, current, tabId, updatedAt, steps: [{intent, risk, status}]}`
 - the audit ledger and its export
 - the page HUD
 - `BEGIN_SESSION`, `UPDATE_GUIDE` and `PROPOSE_ACTION` messages

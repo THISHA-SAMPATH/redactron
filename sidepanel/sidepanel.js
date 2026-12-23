@@ -60,7 +60,7 @@
     setStatus(`${state ? "Reconnecting" : "Connecting"} to Redactron… (attempt ${attempt} of ${RETRY_DELAYS_MS.length})`, "attention");
     reconnectTimer = setTimeout(connect, delay);
   }
-  function lockPending() { $("pending").querySelectorAll("button, input").forEach(control => { control.disabled = true; }); $("stop").disabled = true; }
+  function lockPending() { $("pending").querySelectorAll("button, input").forEach(control => { control.disabled = true; }); for (const id of ["stop", "pause", "resume", "finish", "clear"]) { const node = $(id); if (node) node.disabled = true; } }
   const PROBLEM_TEXT = {
     reloaded: "Redactron was reloaded or updated, so this panel is no longer connected to it. Any guide that was running has ended, and nothing more will run on the page. Close this panel, then click the Redactron icon to start again.",
     unreachable: "This panel can't reach Redactron's background service. Nothing will run on the page while it is disconnected. Try again, or open chrome://extensions and click Reload on Redactron.",
@@ -168,6 +168,57 @@
     node.textContent = `${KIND_LABEL[kind]}: ${text}`;
   }
 
+  // Phase 18: the task's steps, as the worker reports them (extension-written text; goal values shown as ‹…, hidden›).
+  const STEP_MARK = { done: "✓", active: "▸", pending: "○", failed: "✕", yours: "↗" };
+  const STEP_WORD = { done: "Done", active: "Current step", pending: "Up next", failed: "Not done", yours: "Your turn" };
+  const TASK_WORD = { RUNNING: "In progress", WAITING_FOR_APPROVAL: "Waiting for your approval", VERIFYING: "Checking the page", PAUSED: "Paused", WAITING_FOR_USER: "Your turn", COMPLETED: "Finished", FAILED: "Stopped: not finished", CANCELLED: "Stopped by you", READY: "Ready", PLANNING: "Planning", CREATED: "Planning" };
+  let taskKey = "";
+  function renderTask(task) {
+    const box = $("task");
+    if (!box) return;
+    box.hidden = !task;
+    for (const id of ["pause", "resume", "finish", "clear"]) $(id).hidden = true;
+    if (!task) { taskKey = ""; return; }
+    const steps = Array.isArray(task.steps) ? task.steps : [];
+    $("task-count").textContent = `${TASK_WORD[task.state] || "Task"} · ${task.done} of ${task.total} done`;
+    const bar = $("task-bar");
+    bar.setAttribute("aria-valuemax", String(task.total)); bar.setAttribute("aria-valuenow", String(task.done));
+    bar.setAttribute("aria-valuetext", `${task.done} of ${task.total} steps done`);
+    $("task-bar-fill").style.width = `${task.total ? Math.round((task.done / task.total) * 100) : 0}%`;
+    // Rebuild the list only when something in it changed (keep-alive refreshes resend the same state).
+    const key = JSON.stringify([task.id, task.state, steps.map(step => [step.status, step.outcome])]);
+    if (key !== taskKey) {
+      taskKey = key;
+      const list = $("task-steps"); list.replaceChildren();
+      for (const step of steps) {
+        const status = STEP_MARK[step.status] ? step.status : "pending";
+        const item = el("li", `sp-step sp-step-${status}`);
+        if (status === "active") item.setAttribute("aria-current", "step");
+        const mark = el("span", "sp-step-mark", STEP_MARK[status]); mark.setAttribute("aria-hidden", "true");
+        const body = el("div");
+        body.appendChild(el("span", "sp-step-text", `${step.n}. ${step.text || ""}`));
+        body.appendChild(el("span", "sp-step-state", `${STEP_WORD[status]}${status === "active" || status === "pending" ? ` · expected: ${step.expected || ""}` : ""}`));
+        if (step.outcome) body.appendChild(el("span", "sp-step-outcome", step.outcome));
+        item.append(mark, body); list.appendChild(item);
+      }
+    }
+    const summary = $("task-summary");
+    const current = steps[Math.max(0, (task.current || 1) - 1)];
+    const lines = {
+      COMPLETED: `All ${task.total} steps finished.`,
+      WAITING_FOR_USER: "Redactron got the page ready. The last step is yours: review it on the page and finish it yourself, then press “I finished it”.",
+      PAUSED: current?.outcome || "Paused. Nothing will run until you press Resume.",
+      FAILED: `Stopped at step ${task.current} of ${task.total}. ${current?.outcome || ""}`,
+      CANCELLED: `You stopped the task at step ${task.current} of ${task.total}. Nothing more will run.`
+    };
+    summary.textContent = (lines[task.state] || "") + (task.truncated ? " (Only the first 8 steps of your goal were planned.)" : "");
+    summary.hidden = !summary.textContent;
+    $("pause").hidden = !task.canPause; $("pause").disabled = !connected;
+    $("resume").hidden = !task.canResume; $("resume").disabled = !connected;
+    $("finish").hidden = !task.canFinish; $("finish").disabled = !connected;
+    $("clear").hidden = task.canCancel; $("clear").disabled = !connected;
+  }
+
   function render(next) {
     const previousKey = state?.pending ? `${state.pending.kind}:${state.pending.proposalId || state.pending.choiceId}` : "";
     state = next;
@@ -180,7 +231,10 @@
     if (p?.pageScanned) parts.push(p.page ? `On this page: ${p.page}.` : "On this page: nothing detected in the controls Redactron reads.");
     $("protection").textContent = parts.length ? `Hidden from planning. ${parts.join(" ")}` : "";
     $("protection").hidden = !parts.length;
-    $("stop").disabled = !next.running;
+    // Phase 18: Stop also cancels a paused task, or one that is waiting for you.
+    $("stop").disabled = !(next.running || next.task?.canCancel);
+    $("stop").textContent = next.task && next.task.total > 1 ? "Stop task" : "Stop guide";
+    renderTask(next.task);
     const key = next.pending ? `${next.pending.kind}:${next.pending.proposalId || next.pending.choiceId}` : "";
     const container = $("pending");
     if (key !== previousKey) {
@@ -200,6 +254,8 @@
   }
 
   $("stop").addEventListener("click", trusted(() => { $("stop").disabled = true; send({ type: "STOP" }); }));
+  for (const [id, type] of [["pause", "PAUSE"], ["resume", "RESUME"], ["finish", "FINISH_TASK"], ["clear", "CLEAR_TASK"]])
+    $(id)?.addEventListener("click", trusted(() => { $(id).disabled = true; send({ type }); }));
   $("retry")?.addEventListener("click", trusted(() => { attempt = 0; showProblem(null); setStatus("Connecting…"); connect(); }));
   // Phase 17: "Not connected" is no longer permanent. Before, a panel that gave up stayed disconnected even after the
   // worker was answering the popup again, so the two showed opposite states. It now starts a fresh round of attempts

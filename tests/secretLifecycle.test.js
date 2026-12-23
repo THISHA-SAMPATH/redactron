@@ -174,6 +174,13 @@ describe("service worker secret lifecycle", () => {
     await approveFirst(env, `type ${EMAIL} ${JWT}`);
     expect(env.sessionWrites.length).toBeGreaterThan(1);
     for (const write of env.sessionWrites) {
+      // Phase 18: the task record follows the same rule (src/taskEngine.js persistable): states and counts only.
+      if (write.redactronTask) {
+        expect(Object.keys(write).sort()).toEqual(["redactronTask"]);
+        expect(Object.keys(write.redactronTask).sort()).toEqual(["current", "id", "state", "steps", "tabId", "updatedAt"]);
+        for (const step of write.redactronTask.steps) expect(Object.keys(step).sort()).toEqual(["intent", "risk", "status"]);
+        continue;
+      }
       const record = write.redactronGuidingSession;
       expect(Object.keys(record).sort()).toEqual(["active", "sessionId", "status", "stepNumber", "tabId"]);
     }
