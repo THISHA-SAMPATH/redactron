@@ -138,7 +138,11 @@ describe("Phase 4 governance boundary", () => {
     expect(next).toMatchObject({active:true,stepNumber:2,completedSteps:[{stepNumber:1,rid:"r1",label:"Projects",url:"https://console.example.test/",pathname:"/"}],status:"guiding"});
     expect(wasStepCompleted(next.completedSteps,"Projects","https://console.example.test/")).toBe(true);
     expect(wasStepCompleted(next.completedSteps,"Projects","https://console.example.test/projects")).toBe(false);
-    expect(recordCompletedStep({...session,terminalIntent:"create"},"Launch instance","https://console.example.test/ec2","r2")).toMatchObject({active:false,status:"completed",stepNumber:2});
+    // Phase 17: a terminal-labelled click no longer ends the guide by itself (it is often the button that opens the form);
+    // it is terminal-pending and the next page decides (tests/guideSequence.test.js). The step limit and "play" still end it.
+    expect(recordCompletedStep({...session,terminalIntent:"create"},"Launch instance","https://console.example.test/ec2","r2")).toMatchObject({active:true,status:"guiding",stepNumber:2,terminalPending:{pathname:"/ec2"}});
+    expect(recordCompletedStep({...session,terminalIntent:"play"},"Play","https://music.example.test/","r3")).toMatchObject({active:false,status:"completed"});
+    expect(recordCompletedStep({...session,stepNumber:12},"Next","https://console.example.test/","r4")).toMatchObject({active:false,status:"completed"});
   });
 
   it("decomposes goals and switches from topic discovery to terminal action phase",()=>{

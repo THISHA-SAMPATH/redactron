@@ -1,0 +1,103 @@
+// Phase 17: a guide runs the whole sequence in a real browser. Regression for "Redactron only guides one step".
+// A synthetic three-page site; every step is a real navigation and is approved by clicking Approve in the side panel.
+import { test, expect, chromium } from "@playwright/test";
+import { createServer } from "node:http";
+import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const page = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body><main><h1>${title}</h1>${body}</main></body></html>`;
+const SITE = {
+  "/": page("Acme", `<nav><a href="/settings">Settings</a> <a href="/help">Help</a></nav>`),
+  "/settings": page("Settings", `<nav><a href="/settings/profile">Profile</a> <a href="/settings/billing">Billing</a></nav>`),
+  "/settings/billing": page("Billing", `<nav><a href="/settings/payment">Payment methods</a> <a href="/settings/billing/invoices">Invoices</a></nav>`),
+  "/settings/billing/invoices": page("Invoices", `<p>No invoices yet.</p>`),
+  "/console": page("Console", `<a href="/db/new">Create database</a> <a href="/docs">Docs</a>`),
+  // The form's Create button is a plain button wired by a script (a form submission would be blocked by policy).
+  "/db/new": page("New database", `<label>Database name <input id="name"></label> <button type="button" id="create">Create</button><script src="/create.js"></script>`),
+  "/create.js": `document.getElementById("create").addEventListener("click", () => { location.href = "/db/1"; });`,
+  "/db/1": page("Database 1", `<p>Ready.</p>`)
+};
+let server, baseUrl;
+
+test.beforeAll(async () => {
+  server = createServer((request, response) => {
+    const body = SITE[new URL(request.url, "http://x").pathname];
+    response.writeHead(body ? 200 : 404, { "content-type": request.url.endsWith(".js") ? "text/javascript" : "text/html; charset=utf-8", "cache-control": "no-store" });
+    response.end(body || page("Not found", ""));
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+test.afterAll(async () => { if (server) await new Promise(resolve => server.close(resolve)); });
+
+async function launch() {
+  const userDataDir = await mkdtemp(path.join(tmpdir(), "redactron-seq-"));
+  const extensionRoot = path.join(userDataDir, "unpacked-extension");
+  await mkdir(extensionRoot, { recursive: true });
+  for (const name of ["manifest.json", "popup", "sidepanel", "ui", "src", "models", "icons"]) await cp(path.join(ROOT, name), path.join(extensionRoot, name), { recursive: true });
+  const manifest = JSON.parse(await readFile(path.join(extensionRoot, "manifest.json"), "utf8"));
+  manifest.host_permissions = ["http://127.0.0.1/*"]; // Test-only stand-in for the toolbar click that grants activeTab.
+  await writeFile(path.join(extensionRoot, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  return chromium.launchPersistentContext(userDataDir, { channel: "chromium", headless: process.env.PW_HEADED !== "1", args: [`--disable-extensions-except=${extensionRoot}`, `--load-extension=${extensionRoot}`] });
+}
+async function worker(context) {
+  for (let i = 0; i < 100; i++) {
+    const sw = context.serviceWorkers().find(w => w.url().endsWith("/src/background.js"));
+    if (sw) return sw;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error("service worker did not start");
+}
+async function startFromPopup(context, extensionId, tabId, goal) {
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup/popup.html?tabId=${tabId}`);
+  const result = await popup.evaluate(msg => chrome.runtime.sendMessage(msg), { type: "START_AGENT", goal, tabId });
+  await popup.close();
+  return result;
+}
+// Approves each step in the side panel until the guide ends; returns the URLs the tab went through.
+async function approveUntilEnd(panel, tab) {
+  const urls = [];
+  for (let n = 0; n < 8; n++) {
+    const approve = panel.locator("#approve");
+    const outcome = await Promise.race([
+      approve.waitFor({ state: "visible", timeout: 20_000 }).then(() => "approval"),
+      expect(panel.locator("#status")).toHaveText("Connected · no guide running", { timeout: 20_000 }).then(() => "ended")
+    ]);
+    if (outcome === "ended") return urls;
+    const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
+    if (await acknowledge.count()) await acknowledge.check();
+    const before = tab.url();
+    await approve.click();
+    await expect.poll(() => tab.url() !== before || panel.locator("#status").textContent().then(t => t === "Connected · no guide running"), { timeout: 15_000 }).toBeTruthy();
+    urls.push(new URL(tab.url()).pathname);
+  }
+  throw new Error("guide did not end within 8 steps");
+}
+
+for (const [name, start, goal, expected] of [
+  ["open goal: Settings → Billing → Invoices", "/", "open billing invoices", ["/settings", "/settings/billing", "/settings/billing/invoices"]],
+  ["create goal: the Create link that opens the form, then the form's Create", "/console", "create a database", ["/db/new", "/db/1"]]
+])
+  test(`${name}, each step approved in the side panel, then Done`, async () => {
+    const context = await launch();
+    try {
+      const tab = await context.newPage();
+      await tab.goto(`${baseUrl}${start}`);
+      const sw = await worker(context);
+      const extensionId = new URL(sw.url()).host;
+      const tabId = await sw.evaluate(async url => (await chrome.tabs.query({ url })).at(0)?.id, `${baseUrl}${start}`);
+      const panel = await context.newPage();
+      await panel.goto(`chrome-extension://${extensionId}/sidepanel/sidepanel.html`);
+      await tab.bringToFront();
+      expect(await startFromPopup(context, extensionId, tabId, goal)).toMatchObject({ ok: true });
+      const urls = await approveUntilEnd(panel, tab);
+      expect(urls).toEqual(expected);
+      await expect(panel.locator("#last")).toContainText(/finished/i);
+    } finally {
+      await context.close();
+    }
+  });

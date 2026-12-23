@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Phase 17: guides run every step, not one
+
+**The reported failure.** "Redactron only guides one step." Reproduced by running the worker's own step logic over synthetic multi-page sites, then in real Chromium. Two causes, both in how the guide decided it was finished:
+- **An "open" goal ended at the first page that shared one word with it.** "open billing invoices" stopped on the Billing page; "subscribe to the newsletter" stopped on the Newsletter page. "Open" is what any goal without a create/edit/delete/fill/play verb becomes, so most goals were affected. Now the goal is reached only when every word of its topic is covered by the page title, headings or address, or by the steps taken (`openGoalReached`, `src/agentLoop.js`). Links on the page do not count.
+- **A Create/Save/Delete click ended the guide even when it only opened the form or the confirmation.** Now such a click marks the guide terminal-pending and the next page decides (`settleTerminalStep`, `src/guidingSession.js`). The guide continues on an open dialog with a matching button, or on a form on a new page that has one. Otherwise it is done. If that page cannot be read because the click moved the tab to another site, the guide is done: the approved action ran. "Play" still ends at the Play click.
+
+**Found while testing the fix:**
+- **A Stop during an executed step's bookkeeping was reported as "Guide finished".** The loop treated any inactive guide as completed. Now it checks for a real completion, ends at once on a stop, and the panel's last line is the stop.
+- **The Phase 17 tab-left listener also fired between steps.** When the approved click itself moved the tab to another site, it ended the guide with "The tab moved to a different website before the action ran. Nothing was done on the page", which was false. It now acts only while an approval or a choice is on screen, which is what it was added for. Between steps the loop checks the website itself before anything else runs.
+
+**Tests.** `tests/guideSequence.test.js` (11): the completion rules, and the real worker over mocked multi-page sites, with every step approved through the side panel (three steps for open, two for create, decline mid-way, a finishing click that leaves the site, Stop during bookkeeping). `tests/e2e/guideSequence.spec.mjs` (2): the same two flows in real Chromium with real navigations and Approve clicks. With the old completion logic put back, both e2e tests fail one step short, which matches the report. Mutations M64–M68. One existing unit test asserted the old behaviour (a "Launch instance" click completes the guide) and was changed to the new rule, with the step limit and "play" cases added.
+
+**Not changed:** every step still needs its own approval in the side panel; the website check, binding, expiry, single use and the step limit (12) are unchanged. Planner limits that remain are in `docs/KNOWN_LIMITATIONS.md` ("Guiding"). Manual check M14 gains part E: a goal of 2–4 steps on your own site.
+
 ## Unreleased — Phase 17 (continued): maintainability, CI, detection report, diagnostics
 
 - **Service worker split.** `src/background.js` (1,419 lines after formatting) keeps everything that shares session state; code with no session state moved to `src/background/`: `migration.js` (start-up clean-up), `pageScripts.js` (inject once, top-frame messages, one re-inject), `offscreenHost.js` (the NER host a rules-only build never opens), `format.js` (pure count and display helpers). Code moved unchanged. Mutations M25, M35, M36, M50 and M52 moved with it and are still caught. Source-level tests read the worker and its modules together (`tests/workerSource.js`), so a move cannot hide code from a check.

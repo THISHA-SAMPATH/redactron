@@ -5,6 +5,7 @@ import {
   redactText,
   decomposeGoal,
   getGuidePhase,
+  openGoalReached,
   hydrateGoalValue,
   goalLiteralsFor
 } from "./agentLoop.js";
@@ -30,7 +31,7 @@ import {
 } from "./confirmationBroker.js";
 import { evaluateActionPolicy, explainPolicy, verifyExecutionReport } from "./actionPolicy.js";
 import { appendReceipt, verifyLedger, exportLedger, clearLedger } from "./auditLedger.js";
-import { createGuidingSession, recordCompletedStep } from "./guidingSession.js";
+import { createGuidingSession, recordCompletedStep, settleTerminalStep, completeSession } from "./guidingSession.js";
 import { unsupportedPage, classifyAccessError } from "./pageAccess.js";
 import { migration } from "./background/migration.js";
 import { inject, toPage, withPage } from "./background/pageScripts.js";
@@ -104,6 +105,10 @@ function endIfTabLeft(tabId) {
       try {
         now = tab?.url ? new URL(tab.url).origin : null;
       } catch {}
+      // Phase 17: this listener ends an approval or choice that is on screen. Between steps nothing is on screen and
+      // the loop checks the website itself before anything else runs; stopping here instead raced the step that had
+      // just run (its own click is often what moved the tab) and told the user nothing was done.
+      if (!pendingDecision) return;
       if (now !== origin && agentState.running && agentState.sessionId === sessionId)
         stopAgent("ORIGIN_CHANGED", "error");
     },
@@ -657,10 +662,25 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
   broadcastPanel();
   // Phase 16: the page joined the session just above; the first step does not ask it again.
   let joined = true;
+  // Phase 17: the guide reached its goal. Used for a finished "open" goal, a planner "done", and a terminal step.
+  const completeGuide = async () => {
+    agentState.guidingSession = completeSession(agentState.guidingSession);
+    await persistGuidingSession();
+    log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
+    panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
+  };
+  // A terminal step whose next page cannot be read (it moved to another site, or the page went away) finished the
+  // task: the approved action ran and the page confirmed it. Nothing else may run.
+  const endAfterTerminal = async () => {
+    if (!agentState.guidingSession?.terminalPending) return false;
+    await completeGuide();
+    return true;
+  };
   while (agentState.running && agentState.stepCount < MAX_STEPS) {
     try {
       const currentTab = await chrome.tabs.get(tab.id);
       if (!currentTab.url || new URL(currentTab.url).origin !== agentState.origin) {
+        if (await endAfterTerminal()) break;
         log("error", "ORIGIN_CHANGED");
         break;
       }
@@ -673,6 +693,7 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
             await inject(tab.id);
             await beginSession();
           } catch {
+            if (await endAfterTerminal()) break;
             log("error", "PAGE_ACCESS_LOST");
             panelEvent("error", "PAGE_ACCESS_LOST");
             break;
@@ -689,6 +710,7 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         response = await toPage(tab.id, { type: "GET_SNAPSHOT", sessionId });
       }
       if (!response?.snapshot) {
+        if (await endAfterTerminal()) break;
         const code = response?.code === "SCAN_FAILED" ? "SCAN_FAILED" : "PAGE_UNAVAILABLE";
         log("error", code);
         panelEvent("error", code);
@@ -709,11 +731,19 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
       log("redaction", "REDACTION_COMPLETE", response.hitCount || 0, response.hitsByType || {});
       agentState.pageCounts = sanitizeCounts(response.hitsByType);
       broadcastPanel();
-      if (phase.phase === "action" && phase.terminalIntent === "open" && phase.targetTopic) {
-        agentState.guidingSession = { ...agentState.guidingSession, active: false, status: "completed" };
-        await persistGuidingSession();
-        log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
-        panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
+      if (agentState.guidingSession.terminalPending) {
+        const settled = settleTerminalStep(agentState.guidingSession, response.snapshot, currentTab.url);
+        agentState.guidingSession = settled.session;
+        if (settled.done) {
+          await persistGuidingSession();
+          log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
+          panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
+          break;
+        }
+      }
+      // Phase 17: an "open" goal ends only when all of its topic is covered, not at the first matching word.
+      if (openGoalReached(goal, response.snapshot, agentState.guidingSession.completedSteps)) {
+        await completeGuide();
         break;
       }
       // Phase 13 close-out: planning is always the built-in deterministic ranker; no model is consulted.
@@ -1073,7 +1103,15 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         "STEP_DONE",
         `${{ click: "Clicked", fill: "Typed into", focus: "Focused" }[executedAction.action] || "Used"} “${redactText(executedLabel).slice(0, 80)}”. The page confirmed it.`
       );
-      if (!agentState.guidingSession.active) {
+      // Phase 17: a stop that arrived while this step was being recorded (Stop pressed, the tab left the site) is not a
+      // success. Before, any inactive guide here was reported as "Guide finished".
+      if (!agentState.running || agentState.sessionId !== sessionId) {
+        // The step's "done" line went out after the stop; repeat the stop so the panel ends on it.
+        if (agentState.sessionId === sessionId && agentState.stoppedWith)
+          panelEvent(agentState.stoppedWith.kind, agentState.stoppedWith.code);
+        break;
+      }
+      if (agentState.guidingSession.status === "completed") {
         log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
         panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
         break;
@@ -1180,6 +1218,7 @@ function stopAgent(code = "STOPPED_BY_USER", kind = "stopped") {
   else closeSessionPorts(stoppedSession);
   log("info", code);
   if (stopped.sessionId) panelEvent(kind, code);
+  stopped.stoppedWith = { kind, code };
 }
 async function scanExposure(tabId) {
   const tab = await activeTab(tabId);

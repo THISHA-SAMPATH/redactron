@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js"];
+const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -165,6 +165,19 @@ const MUTATIONS = [
     find: String.raw`regex: /\b\d(?:(?:[ -]|\r?\n)?\d){12,18}\b/g`, replace: String.raw`regex: /\b\d(?:[ -]?\d){12,18}\b/g` },
   { id: "M63", inv: "P17", what: "the diagnostics report copies any logged code, so free text could reach a public issue", file: "popup-src/lib/diagnostics.js",
     find: `&& typeof entry.code === "string" && CODE.test(entry.code) &&`, replace: `&& entry.code &&` },
+  // Phase 17: a guide runs every step (tests/guideSequence.test.js).
+  { id: "M64", inv: "P17", what: "an open goal ends at the first page that shares one word with it", file: "src/agentLoop.js",
+    find: `return tokens.every(covered);`, replace: `return tokens.some(covered);` },
+  { id: "M65", inv: "P17", what: "a Create/Save/Delete click ends the guide even when it only opened the form or the confirmation", file: "src/guidingSession.js",
+    find: `complete=stepNumber>session.maxSteps||(terminal&&session.terminalIntent==="play");`, replace: `complete=stepNumber>session.maxSteps||terminal;` },
+  { id: "M66", inv: "P17", what: "the tab-left listener also stops between steps, so a click that moved the tab is reported as \"nothing was done\"", file: "src/background.js",
+    find: `if (!pendingDecision) return;`, replace: `` },
+  { id: "M67", inv: "P17", what: "a terminal step's next page is not checked, so the guide never finishes after it", file: "src/background.js",
+    find: `if (settled.done) {`, replace: `if (false) {` },
+  { id: "M68", inv: "P17", what: "a Stop during an executed step's bookkeeping does not end the loop there, so the panel can end on the step line", file: "src/background.js",
+    find: `if (!agentState.running || agentState.sessionId !== sessionId) {
+        // The step's "done" line went out after the stop;`, replace: `if (false) {
+        // The step's "done" line went out after the stop;` },
 ];
 
 const filters = process.argv.slice(2);

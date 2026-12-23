@@ -49,6 +49,22 @@ export function getGuidePhase(goal,snapshot,completedSteps=[]){
   return{targetTopic,terminalIntent,phase,planningGoal};
 }
 
+// Phase 17: an "open" goal is reached when every word of its topic is covered by where the user now is: the page
+// title, headings and path, or the labels of the steps taken. One matching word used to be enough, so "open billing
+// invoices" ended on the Billing page. Links and buttons on the page do not count: they are where the guide could go,
+// not where it is. Goal placeholders are not words of the topic.
+const TOPIC_WORD=/[\p{L}\p{N}]+/gu;
+export function openGoalReached(goal,snapshot,completedSteps=[]){
+  const {targetTopic,terminalIntent}=decomposeGoal(redactText(String(goal||"")));
+  if(terminalIntent!=="open"||!targetTopic)return false;
+  const tokens=[...new Set(targetTopic.replace(GOAL_TOKEN," ").toLocaleLowerCase().match(TOPIC_WORD)||[])];
+  if(!tokens.length)return false;
+  let path="";try{path=decodeURIComponent(new URL(snapshot?.url).pathname);}catch{}
+  const words=new Set(`${snapshot?.title||""} ${(snapshot?.headings||[]).join(" ")} ${path} ${(completedSteps||[]).map(step=>step.label||"").join(" ")}`.toLocaleLowerCase().match(TOPIC_WORD)||[]);
+  const covered=token=>words.has(token)||[...words].some(word=>token.length>=4&&word.length>=4&&(word.startsWith(token)||token.startsWith(word)));
+  return tokens.every(covered);
+}
+
 function getAgentCandidates(goal,snapshot){
   const action=inferModality(redactText(String(goal||""))).action;
   return(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)).slice(0,250).map(el=>({rid:el.rid,role:String(el.role||"generic").slice(0,24),tag:String(el.tag||"").slice(0,16),descriptor:redactText(String(el.semanticDescriptor||`${el.role||el.tag||"control"}: ${el.accessibleName||el.label||el.text||el.placeholder||""}`).slice(0,500))}));

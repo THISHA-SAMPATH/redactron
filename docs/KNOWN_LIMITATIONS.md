@@ -2,6 +2,15 @@
 
 Last reviewed: 2026-12-23 (Phase 15). Each limitation says what fails, why, and where the evidence is. Nothing here is fixed by a setting.
 
+## Guiding
+
+- **The planner is keyword matching, not understanding.** It follows links and buttons whose names share words with your goal. Phase 17 made it run every step to the goal (it used to stop after one); it still cannot:
+  - type a value that the goal only names ("create a project called Apollo" clicks Create without typing "Apollo"; say `type Apollo into Project name` as its own goal);
+  - find the way when the first link shares no word with the goal ("change my password" from a home page that only shows "Account" ends with "no safe action");
+  - tell that a goal is reached when the destination page never names it (an "open" goal ends when every word of its topic is in the page title, headings or address, or in the steps taken).
+- **"Play" goals end at the first Play click.** A music page shows many Play buttons; going on would just click the next one.
+- **A Create, Save or Delete click ends the guide unless the next page continues the task**, either as an open dialog with a matching button (a delete confirmation) or as a form on a new page with one (the real Create button). A result page that offers "Create another" ends the guide.
+
 ## Detection
 
 - **Names and street addresses are not detected** (0% in every evaluation; `benchmarks/README.md`, `docs/research/`). No NER model ships.
