@@ -178,6 +178,16 @@ const MUTATIONS = [
     find: `if (!agentState.running || agentState.sessionId !== sessionId) {
         // The step's "done" line went out after the stop;`, replace: `if (false) {
         // The step's "done" line went out after the stop;` },
+  // Phase 17: scroll to find the next step's control (tests/guideSequence.test.js, tests/sessionLifecycle.test.js).
+  { id: "M69", inv: "P17", what: "a weak or missing match on screen is accepted without looking further down the page", file: "src/background.js",
+    find: `if (planStrength(action) < STRONG_MATCH && agentState.running) {`, replace: `if (false) {` },
+  { id: "M70", inv: "P17", what: "any message can scroll the page, not only the current session", file: "src/content.js",
+    find: `if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ ok: false, reason: "session_mismatch" }); return false; }
+        const before = Math.round(window.scrollY)`, replace: `const before = Math.round(window.scrollY)` },
+  { id: "M71", inv: "P17", what: "a link to the page that is already open is ranked like any other, wasting a step", file: "src/agentLoop.js",
+    find: `-(linksHere(controls[index],snapshot)?0.3:0)`, replace: `` },
+  { id: "M72", inv: "P17", what: "after looking further down, the page is left wherever the search ended", file: "src/background.js",
+    find: `await scroll(best.y);`, replace: `` },
 ];
 
 const filters = process.argv.slice(2);

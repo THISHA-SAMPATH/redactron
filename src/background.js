@@ -6,6 +6,8 @@ import {
   decomposeGoal,
   getGuidePhase,
   openGoalReached,
+  planStrength,
+  STRONG_MATCH,
   hydrateGoalValue,
   goalLiteralsFor
 } from "./agentLoop.js";
@@ -669,6 +671,28 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
     log("success", "GOAL_SEQUENCE_COMPLETE", undefined, undefined, "Goal step sequence completed");
     panelEvent("done", "GOAL_SEQUENCE_COMPLETE");
   };
+  // Phase 17: scroll-and-look for a better match below the visible part of the page (see the loop).
+  const scanDown = async (firstAction, plan) => {
+    const scroll = to => toPage(tab.id, { type: "SCROLL_VIEW", sessionId, to }).catch(() => null);
+    const read = () => toPage(tab.id, { type: "GET_SNAPSHOT", sessionId }).catch(() => null);
+    const start = await scroll("here");
+    if (!start?.ok) return null;
+    let best = { action: firstAction, y: start.y };
+    for (let screen = 0; screen < 6 && agentState.running && agentState.sessionId === sessionId; screen++) {
+      const moved = await scroll("next");
+      if (!moved?.ok || !moved.moved) break;
+      const seen = await read();
+      if (!seen?.snapshot) break;
+      const candidate = plan(seen.snapshot);
+      if (planStrength(candidate) > planStrength(best.action)) best = { action: candidate, y: moved.y };
+      if (planStrength(best.action) >= STRONG_MATCH) break;
+    }
+    // Back to the best position (or the start) and read it again, so the proposal is grounded on what is on screen.
+    await scroll(best.y);
+    const final = await read();
+    if (!final?.snapshot) return null;
+    return { response: final, action: plan(final.snapshot) };
+  };
   // A terminal step whose next page cannot be read (it moved to another site, or the page went away) finished the
   // task: the approved action ran and the page confirmed it. Nothing else may run.
   const endAfterTerminal = async () => {
@@ -716,7 +740,7 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         panelEvent("error", code);
         break;
       }
-      const planningSnapshot = filterCompletedTargets(
+      let planningSnapshot = filterCompletedTargets(
           response.snapshot,
           agentState.guidingSession.completedSteps,
           currentTab.url
@@ -747,11 +771,25 @@ async function startAgent(goal, tabId, onStarted = () => {}) {
         break;
       }
       // Phase 13 close-out: planning is always the built-in deterministic ranker; no model is consulted.
-      let action;
-      action = deterministicPlan(phase.planningGoal, planningSnapshot, {
-        ...sequenceContext,
-        targetTopic: agentState.guidingSession.targetTopic
-      });
+      const plan = snapshot =>
+        deterministicPlan(
+          phase.planningGoal,
+          filterCompletedTargets(snapshot, agentState.guidingSession.completedSteps, currentTab.url),
+          { ...sequenceContext, targetTopic: agentState.guidingSession.targetTopic }
+        );
+      let action = plan(response.snapshot);
+      // Phase 17: only what is on screen is read, and the control the next step needs is often below the fold of the
+      // page that step 1 opened. Without a strong match here, look one screen further down at a time (up to 6), keep
+      // the best match, and go back to it, or to where the page was if none is better. Nothing but scrolling happens.
+      if (planStrength(action) < STRONG_MATCH && agentState.running) {
+        const found = await scanDown(action, plan);
+        if (found) ({ response, action } = found);
+        planningSnapshot = filterCompletedTargets(
+          response.snapshot,
+          agentState.guidingSession.completedSteps,
+          currentTab.url
+        );
+      }
       if (!agentState.running) break;
       // Phase 9: "no safe action" ends the guide but is not reported as success.
       if (action.action === "unclear") {

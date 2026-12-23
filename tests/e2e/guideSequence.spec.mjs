@@ -18,7 +18,11 @@ const SITE = {
   // The form's Create button is a plain button wired by a script (a form submission would be blocked by policy).
   "/db/new": page("New database", `<label>Database name <input id="name"></label> <button type="button" id="create">Create</button><script src="/create.js"></script>`),
   "/create.js": `document.getElementById("create").addEventListener("click", () => { location.href = "/db/1"; });`,
-  "/db/1": page("Database 1", `<p>Ready.</p>`)
+  "/db/1": page("Database 1", `<p>Ready.</p>`),
+  // The link the second step needs is far below the fold, as on long documentation pages.
+  "/home": page("Acme", `<nav><a href="/docs">Docs</a> <a href="/blog">Blog</a></nav>`),
+  "/docs": page("Documentation", `<a href="/docs/overview">Overview</a><div style="height:2200px"></div><a href="/docs/classes">Classes</a>`),
+  "/docs/classes": page("Classes", `<p>About classes.</p>`)
 };
 let server, baseUrl;
 
@@ -80,7 +84,8 @@ async function approveUntilEnd(panel, tab) {
 
 for (const [name, start, goal, expected] of [
   ["open goal: Settings → Billing → Invoices", "/", "open billing invoices", ["/settings", "/settings/billing", "/settings/billing/invoices"]],
-  ["create goal: the Create link that opens the form, then the form's Create", "/console", "create a database", ["/db/new", "/db/1"]]
+  ["create goal: the Create link that opens the form, then the form's Create", "/console", "create a database", ["/db/new", "/db/1"]],
+  ["second step's link below the fold: scrolls to find it", "/home", "open docs classes", ["/docs", "/docs/classes"]]
 ])
   test(`${name}, each step approved in the side panel, then Done`, async () => {
     const context = await launch();

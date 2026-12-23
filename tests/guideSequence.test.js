@@ -50,7 +50,7 @@ describe("a terminal-labelled click ends the guide only when the next page says 
 
 // ---------------- the real service worker over a mocked multi-page site ----------------
 const POPUP = { id: "ext", url: "chrome-extension://ext/popup/popup.html" };
-const control = (rid, role, name, go) => ({ rid, tag: role === "textbox" ? "input" : role === "link" ? "a" : "button", type: role === "textbox" ? "text" : "", role, accessibleName: name, label: name, text: name, semanticDescriptor: `${role}: ${name}`, disabled: false, readOnly: false, tabIndex: 0, inMain: true, inActiveLayer: false, position: { w: 120, h: 30 }, go });
+const control = (rid, role, name, go, screen) => ({ screen, destination: role === "link" && go && !/^https?:/.test(go) ? `https://acme.test${go}` : "", rid, tag: role === "textbox" ? "input" : role === "link" ? "a" : "button", type: role === "textbox" ? "text" : "", role, accessibleName: name, label: name, text: name, semanticDescriptor: `${role}: ${name}`, disabled: false, readOnly: false, tabIndex: 0, inMain: true, inActiveLayer: false, position: { w: 120, h: 30 }, go });
 const SITES = {
   billing: {
     start: "https://acme.test/",
@@ -69,6 +69,28 @@ const SITES = {
       "/db/1": { title: "Database 1", headings: ["Database 1"], elements: [control("r6", "link", "Console", "/console"), control("r7", "button", "Create database", "/db/new")] }
     }
   },
+  // The control the second step needs is two screens down, as on real documentation pages.
+  deep: {
+    start: "https://acme.test/",
+    pages: {
+      "/": { title: "Acme", headings: ["Acme"], elements: [control("r1", "link", "Docs", "/docs"), control("r2", "link", "Blog", "/blog")] },
+      "/docs": { title: "Documentation", headings: ["Documentation"], elements: [control("r3", "link", "Overview", "/docs/overview", 0), control("r4", "link", "Changelog", "/docs/changes", 1), control("r5", "link", "Classes", "/docs/classes", 2), control("r6", "link", "Errors", "/docs/errors", 3)] },
+      "/docs/classes": { title: "Classes", headings: ["Classes"], elements: [] }
+    }
+  },
+  nowhere: {
+    start: "https://acme.test/docs",
+    pages: { "/docs": { title: "Documentation", headings: ["Documentation"], elements: [control("r3", "link", "Overview", "/docs/overview", 0), control("r4", "link", "Changelog", "/docs/changes", 1)] } }
+  },
+  // The site's own "Downloads" tab is shown on the Downloads page too; clicking it there changes nothing.
+  tabs: {
+    start: "https://acme.test/",
+    pages: {
+      "/": { title: "Acme", headings: ["Acme"], elements: [control("r1", "link", "Downloads", "/downloads"), control("r2", "link", "About", "/about")] },
+      "/downloads": { title: "Downloads", headings: ["Download"], elements: [control("r3", "link", "Downloads", "/downloads"), control("r4", "link", "Windows", "/downloads/windows")] },
+      "/downloads/windows": { title: "Windows", headings: ["Python for Windows"], elements: [] }
+    }
+  },
   leaves: {
     start: "https://acme.test/console",
     pages: { "/console": { title: "Console", headings: ["Console"], elements: [control("r1", "button", "Create database", "https://auth.other.test/new")] } }
@@ -76,23 +98,32 @@ const SITES = {
 };
 
 function siteChrome(site, { afterExecute } = {}) {
-  const tab = { id: 7, url: site.start, windowId: 1 }, tabMessages = [], executed = [], localStore = {}, session = {};
+  const tab = { id: 7, url: site.start, windowId: 1 }, tabMessages = [], executed = [], scrolls = [], localStore = {}, session = {};
+  let screen = 0; // which screen of the current page is visible; a navigation starts at the top
+  const onScreen = e => e.screen === undefined || e.screen === screen;
   let messageListener, connectListener, updatedListener;
   const page = () => site.pages[new URL(tab.url).pathname];
   const onTab = async message => {
     tabMessages.push(message.type);
     if (message.type === "GET_SNAPSHOT") {
       const p = page();
-      return p ? { snapshot: { url: tab.url, title: p.title, headings: p.headings, elements: p.elements.map(({ go, ...e }) => e) }, hitCount: 0, hitsByType: {} } : { ok: false, code: "SCAN_FAILED" };
+      return p ? { snapshot: { url: tab.url, title: p.title, headings: p.headings, elements: p.elements.filter(onScreen).map(({ go, screen: _s, ...e }) => e) }, hitCount: 0, hitsByType: {} } : { ok: false, code: "SCAN_FAILED" };
+    }
+    if (message.type === "SCROLL_VIEW") {
+      scrolls.push(message.to);
+      const last = Math.max(0, ...page().elements.map(e => e.screen ?? 0)), from = screen;
+      screen = message.to === "next" ? Math.min(last, screen + 1) : Number.isFinite(message.to) ? Math.max(0, Math.min(last, Math.round(message.to / 680))) : screen;
+      return { ok: true, y: screen * 680, moved: screen !== from, from: from * 680 };
     }
     if (message.type === "PROPOSE_ACTION") {
       const el = page().elements.find(e => e.rid === message.action.rid);
+      if (!onScreen(el)) return { ok: false, reason: "element_not_visible" }; // as the real grounder
       return { ok: true, proposal: { proposalId: message.proposalId, binding: "0123456789abcdef0123456789abcdef", groundedRid: el.rid, action: message.action.action, label: el.accessibleName, value: message.action.value, display: { risk: "LOW" }, requiresAcknowledgement: false } };
     }
     if (message.type === "EXECUTE_PROPOSAL") {
       const el = page().elements.find(e => e.rid === message.rid) || page().elements.find(e => e.rid === lastProposed);
       executed.push(el.accessibleName);
-      if (el.go) tab.url = /^https?:/.test(el.go) ? el.go : new URL(el.go, tab.url).href;
+      if (el.go) { tab.url = /^https?:/.test(el.go) ? el.go : new URL(el.go, tab.url).href; screen = 0; }
       // Chrome reports every navigation through tabs.onUpdated, as soon as it starts.
       if (el.go) setTimeout(() => updatedListener?.(7, { status: "loading", url: tab.url }, {}), 0);
       afterExecute?.();
@@ -121,7 +152,7 @@ function siteChrome(site, { afterExecute } = {}) {
     connectListener({ name: "redactron-sidepanel", sender: { id: "ext", url: "chrome-extension://ext/sidepanel/sidepanel.html" }, postMessage: m => posted.push(JSON.parse(JSON.stringify(m))), onMessage: { addListener: fn => { onMessage = fn; } }, onDisconnect: { addListener: () => {} }, disconnect: () => {} });
     return { posted, send: m => onMessage?.(m) };
   };
-  return { chrome, tab, executed, tabMessages, panel, message: (msg, sender) => new Promise(resolve => messageListener(msg, sender, resolve)), updated: changeInfo => updatedListener?.(7, changeInfo, {}) };
+  return { chrome, tab, executed, tabMessages, scrolls, panel, message: (msg, sender) => new Promise(resolve => messageListener(msg, sender, resolve)), updated: changeInfo => updatedListener?.(7, changeInfo, {}) };
 }
 async function waitFor(predicate, label) { for (let i = 0; i < 600; i++) { const v = predicate(); if (v) return v; await new Promise(r => setTimeout(r, 5)); } throw new Error(`timed out waiting for ${label}`); }
 
@@ -136,7 +167,11 @@ describe("service worker: a guide runs every step to the goal", () => {
     const approvals = [];
     for (let i = 0; i < 12; i++) {
       const next = await waitFor(() => { const s = panel.posted.at(-1); return s && (!s.running ? { ended: s } : s.pending && !approvals.includes(s.pending.proposalId) ? { pending: s.pending } : null); }, `step ${i + 1} or end`);
-      if (next.ended) return { env, ended: next.ended, approvals, outcomes: [...new Set(panel.posted.map(p => p.last?.code).filter(Boolean))] };
+      if (next.ended) {
+        // The first "not running" state is not necessarily the last word: let the worker finish, then read the final state.
+        await new Promise(r => setTimeout(r, 150));
+        return { env, ended: panel.posted.at(-1), approvals, outcomes: [...new Set(panel.posted.map(p => p.last?.code).filter(Boolean))] };
+      }
       approvals.push(next.pending.proposalId);
       const approve = decide(next.pending, i);
       panel.send({ type: "DECIDE", sessionId, proposalId: next.pending.proposalId, approve, acknowledged: true });
@@ -182,5 +217,26 @@ describe("service worker: a guide runs every step to the goal", () => {
     expect(outcomes).not.toContain("GOAL_SEQUENCE_COMPLETE");
     expect(ended.last).toMatchObject({ kind: "stopped", code: "STOPPED_BY_USER" });
     expect(env.executed).toEqual(["Settings"]);
+  });
+
+  it("finds the next step's control below the fold by scrolling, then proposes it on screen", async () => {
+    const { env, ended, approvals } = await run(SITES.deep, "open docs classes");
+    expect(env.executed).toEqual(["Docs", "Classes"]);
+    expect(approvals).toHaveLength(2);
+    expect(env.scrolls).toContain("next");
+    expect(ended.last).toMatchObject({ kind: "done", code: "GOAL_SEQUENCE_COMPLETE" });
+  });
+
+  it("when nothing below matches either, scrolls back to where the page was and says so; nothing runs", async () => {
+    const { env, ended } = await run(SITES.nowhere, "open docs classes");
+    expect(env.executed).toEqual([]);
+    expect(env.scrolls.at(-1)).toBe(0);
+    expect(ended.last).toMatchObject({ kind: "error", code: "NO_SAFE_ACTION" });
+  });
+
+  it("does not spend a step on a link to the page that is already open", async () => {
+    const { env, ended } = await run(SITES.tabs, "open downloads windows");
+    expect(env.executed).toEqual(["Downloads", "Windows"]);
+    expect(ended.last).toMatchObject({ kind: "done" });
   });
 });

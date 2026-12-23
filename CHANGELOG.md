@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Phase 17: the next step's control below the fold
+
+**The reported failure (after the previous fix).** Still one step, then "Not done: Redactron couldn't find a control on this page that safely matches your goal." Reproduced on live public sites in Chromium with a test-only copy that saved what the planner saw: on docs.python.org, "open tutorial classes" clicked Tutorial, and on the tutorial page "9. Classes" was below the fold. Redactron reads only on-screen controls (a Phase 14 trade-off), so the next step often had nothing to match, or matched something unrelated (scored 0.30, against 0.40–0.70 for every correct pick measured).
+- **Scroll to find.** When the best match on screen scores under 0.40 (or there is none), the guide scrolls down one screen at a time, at most six, plans on each, keeps the best, then scrolls back to it, or to where the page was, and proposes it as before. Grounding, visibility checks, binding and approval are unchanged; the page is only scrolled (`SCROLL_VIEW`, current session only). Typing into the page's search box now counts as a last resort, after looking.
+- **No step spent on a link to the page already open** (the site's "Downloads" tab while on /downloads/). Such a link is demoted, not removed.
+- **Live check, 11 goals on python.org, docs.python.org, MDN, nodejs.org, Wikipedia and GitHub (signed out, links only):** 9 reached Done in 1–3 steps (before: the tutorial goal failed and two goals re-clicked the same tab); 1 was correctly blocked (the link leads to another website); 1 wandered (target far down a very long index). Listed in `docs/KNOWN_LIMITATIONS.md`.
+- **Tests:** `tests/guideSequence.test.js` (+3: below the fold, nothing below and the page returned, same-page link), `tests/sessionLifecycle.test.js` (+2: scrolling for the current session only, bounds), `tests/e2e/guideSequence.spec.mjs` (+1, real Chromium, 2,200 px below the fold; fails with the scan disabled). Mutations M69–M72. `PRIVACY.md` says what is read during a guide.
+
 ## Unreleased — Phase 17: guides run every step, not one
 
 **The reported failure.** "Redactron only guides one step." Reproduced by running the worker's own step logic over synthetic multi-page sites, then in real Chromium. Two causes, both in how the guide decided it was finished:

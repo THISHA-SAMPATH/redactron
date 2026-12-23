@@ -7,6 +7,7 @@ Last reviewed: 2026-12-23 (Phase 15). Each limitation says what fails, why, and 
 - **The planner is keyword matching, not understanding.** It follows links and buttons whose names share words with your goal. Phase 17 made it run every step to the goal (it used to stop after one); it still cannot:
   - type a value that the goal only names ("create a project called Apollo" clicks Create without typing "Apollo"; say `type Apollo into Project name` as its own goal);
   - find the way when the first link shares no word with the goal ("change my password" from a home page that only shows "Account" ends with "no safe action");
+  - avoid weak detours on large sites: on a long index whose target is more than six screens down, it may propose links that only share one word with the goal ("open library reference json" on docs.python.org wandered through reference pages). Decline a step that does not lead where you want;
   - tell that a goal is reached when the destination page never names it (an "open" goal ends when every word of its topic is in the page title, headings or address, or in the steps taken).
 - **"Play" goals end at the first Play click.** A music page shows many Play buttons; going on would just click the next one.
 - **A Create, Save or Delete click ends the guide unless the next page continues the task**, either as an open dialog with a matching button (a delete confirmation) or as a form on a new page with one (the real Create button). A result page that offers "Create another" ends the guide.
@@ -14,7 +15,7 @@ Last reviewed: 2026-12-23 (Phase 15). Each limitation says what fails, why, and 
 ## Detection
 
 - **Names and street addresses are not detected** (0% in every evaluation; `benchmarks/README.md`, `docs/research/`). No NER model ships.
-- **Only on-screen controls and headings are read**, up to 250, inside the current viewport. Body text and anything scrolled out of view is neither read nor redacted (`docs/performance/README.md`).
+- **Only on-screen controls and headings are read**, up to 250, inside the current viewport. Body text is never read. "Check this page" reads only what is on screen. During a guide, when nothing on screen matches the next step well (planner score under 0.40), Redactron scrolls down up to six screens to look, then returns to the best match or to where the page was; a control further down than that is not found.
 - **Rules miss formats they do not know**: obfuscated values ("alice at example dot com"), split values, images of text, values inside canvas or closed shadow roots.
 - **Measured gaps on the harder synthetic set** (`benchmarks/results/phase17/RULES_REPORT.md`, challenge v1, page profile; synthetic text, not real pages):
   - SSNs written with dots or plain spaces ("123.45.6789", "123 45 6789") are missed: dev recall 0/10. Not added, because the same shapes are common in version, reference and phone numbers.

@@ -99,6 +99,19 @@
         return true;
       }
 
+      // Phase 17: during a guide, the worker may scroll the page to look for a control below the visible part (a link
+      // the next step needs is often under the fold). Scrolling only: nothing is clicked, typed or submitted. Current
+      // session only. "next" moves down about one screen; a number returns to a position this message reported.
+      case "SCROLL_VIEW": {
+        if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ ok: false, reason: "session_mismatch" }); return false; }
+        const before = Math.round(window.scrollY), max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const target = msg.to === "next" ? Math.min(max, before + Math.round(window.innerHeight * 0.85)) : Number.isFinite(msg.to) ? Math.max(0, Math.min(max, Math.round(msg.to))) : before;
+        window.scrollTo({ top: target, left: window.scrollX, behavior: "instant" });
+        const y = Math.round(window.scrollY);
+        sendResponse({ ok: true, y, moved: y !== before, from: before });
+        return false;
+      }
+
       case "PROPOSE_ACTION": {
         if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ok:false,reason:"session_mismatch"}); return false; }
         snapshotForProposal(msg.sessionId)

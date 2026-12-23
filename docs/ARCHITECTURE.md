@@ -95,7 +95,7 @@ Messages (every handler checks its sender):
   - `STOP_GUIDING_FROM_PAGE` (session tab only);
   - `SUBMISSION_PREVENTED` (Phase 15; session tab, top frame and current session only; it can only end the guide);
   - the `redactron-session` liveness port (`HELLO`, `PING`).
-- **Worker → page:** `BEGIN_SESSION`, `END_SESSION`, `GET_SNAPSHOT`, `PROPOSE_ACTION`, `EXECUTE_PROPOSAL`, `CANCEL_PROPOSAL`, `PROTECT_LITERALS`, `UPDATE_GUIDE`, `WAIT_FOR_SETTLE`, `SCAN_PAGE`, `SCAN_EXPOSURE`, `SCRUB_EXPOSURE`.
+- **Worker → page:** `BEGIN_SESSION`, `END_SESSION`, `GET_SNAPSHOT`, `PROPOSE_ACTION`, `EXECUTE_PROPOSAL`, `CANCEL_PROPOSAL`, `PROTECT_LITERALS`, `UPDATE_GUIDE`, `WAIT_FOR_SETTLE`, `SCROLL_VIEW` (Phase 17; current session only; scrolling only), `SCAN_PAGE`, `SCAN_EXPOSURE`, `SCRUB_EXPOSURE`.
 - **Side panel ↔ worker (port):** `GET_STATE`, `DECIDE`, `CHOOSE`, `STOP`, `PING`.
 - **Worker ↔ offscreen host:** `NER_HOST_JOB` / `NER_RESULT` only. The host ignores every other job type, and the worker accepts results only from the host's own URL.
 - **Worker → popup:** `LOG`.
@@ -182,6 +182,6 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 66 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
+npm run test:mutation # injects 70 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```

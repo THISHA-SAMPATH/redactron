@@ -79,16 +79,16 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   // match unrelated labels that contain the same number ("Unrelated control 1").
   const scoringGoal=safeGoal.replace(GOAL_TOKEN,token=>` ${token.slice(6,-1).replace(/_\d+$/,"").replace(/_/g," ").toLowerCase()} `);
   const scores=scoreDescriptors(scoringGoal.slice(0,1200),candidates.map(item=>item.descriptor));
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):scores[index])+milestoneBoost(safeGoal,snapshot,controls[index],sequence)+(controls[index].inActiveLayer?0.25:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):scores[index])+milestoneBoost(safeGoal,snapshot,controls[index],sequence)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   const top=ranked[0],same=ranked.filter(row=>row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase());
-  if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"disambiguate",candidates:ranked.filter(row=>top.score-row.score<0.025).slice(0,3).map(row=>candidateChoice(row.element,action,modality.value)),reason:"Choose the control that best matches your goal."};
+  if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"disambiguate",score:Number(top.score.toFixed(4)),candidates:ranked.filter(row=>top.score-row.score<0.025).slice(0,3).map(row=>candidateChoice(row.element,action,modality.value)),reason:"Choose the control that best matches your goal."};
   let winner=top;
   // Phase 15: among same-named controls, one in the active layer (an open dialog) wins first; a control behind the
   // dialog must never be preferred, because a scripted click reaches it even though the user cannot.
   if(same.length>1){winner=[...same].sort((a,b)=>Number(!!b.element.inActiveLayer)-Number(!!a.element.inActiveLayer)||Number(b.element.inMain)-Number(a.element.inMain)||b.area-a.area||a.element.rid.localeCompare(b.element.rid))[0];}
-  return{action,rid:winner.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),targetName:redactText(String(winner.element.accessibleName||"")).slice(0,120),targetRole:String(winner.element.role||"").slice(0,40),reason:`Matched '${redactText(winner.name||"control").slice(0,80)}'`};
+  return{action,score:Number(top.score.toFixed(4)),rid:winner.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),targetName:redactText(String(winner.element.accessibleName||"")).slice(0,120),targetRole:String(winner.element.role||"").slice(0,40),reason:`Matched '${redactText(winner.name||"control").slice(0,80)}'`};
 }
 // Phase 15: "type VALUE into NAME" / "fill NAME with VALUE". The text after the verb used to be typed whole (so the
 // field's name ended up in the field). A field phrase is split off only when it names exactly one or more real
@@ -135,6 +135,10 @@ function validateDisambiguation(proposal,snapshot,_goal=""){
   return{...proposal,candidates};
 }
 
+// Phase 17: a link to the page that is already open (the site's "Downloads" tab while on /downloads/) changes nothing,
+// so it is demoted, not removed: it may still be an in-page tab.
+function linksHere(element,snapshot){return action_isLink(element)&&typeof element.destination==="string"&&!!element.destination&&element.destination===snapshot?.url;}
+function action_isLink(element){return String(element.tag||"").toLowerCase()==="a"||String(element.role||"").toLowerCase()==="link";}
 function sameDestination(a,b){return typeof a?.destination==="string"&&a.destination.length>0&&a.destination===b?.destination;}
 
 function searchFirstFallback(goal,snapshot,sequence={}){
@@ -143,10 +147,16 @@ function searchFirstFallback(goal,snapshot,sequence={}){
   const fields=(snapshot?.elements||[]).filter(el=>/^r\d{1,8}$/.test(el.rid||"")&&!el.disabled&&!el.readOnly&&isCandidateType(el,"fill")&&(String(el.role||"").toLowerCase()==="searchbox"||(String(el.tag||"").toLowerCase()==="input"&&String(el.type||"").toLowerCase()==="search")||(String(el.tag||"").toLowerCase()==="input"&&/\b(search|find)\b/i.test(`${el.accessibleName||""} ${el.placeholder||""}`)))&&!alreadyCompleted(el,sequence.completedSteps,pathname));
   if(!fields.length)return null;const scores=scoreDescriptors(topic,fields.map(el=>String(el.semanticDescriptor||`${el.role||el.tag}: ${el.accessibleName||el.placeholder||""}`))),ranked=fields.map((element,index)=>({element,score:scores[index]})).sort((a,b)=>b.score-a.score);
   if(ranked.length>1&&ranked[0].score-ranked[1].score<0.04)return{action:"disambiguate",candidates:ranked.slice(0,3).map(row=>candidateChoice(row.element,"fill",topic)),reason:"Choose the search field to find this topic."};
-  return{action:"fill",rid:ranked[0].element.rid,value:topic,targetName:redactText(String(ranked[0].element.accessibleName||"")).slice(0,120),targetRole:String(ranked[0].element.role||"").slice(0,40),reason:"Search the page for the requested topic"};
+  // Phase 17: score 0, so a guide first looks further down the page for a real match before typing into search.
+  return{action:"fill",score:0,rid:ranked[0].element.rid,value:topic,targetName:redactText(String(ranked[0].element.accessibleName||"")).slice(0,120),targetRole:String(ranked[0].element.role||"").slice(0,40),reason:"Search the page for the requested topic"};
 }
 function alreadyCompleted(element,steps,pathname){const label=String(element.accessibleName||element.label||element.text||element.placeholder||"").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");return(steps||[]).some(step=>step.pathname===pathname&&step.normalizedLabel===label);}
 
 // Phase 15: the LLM-era prompt builder, response parser, model-proposal validator and score-to-proposal mapper were
 // removed; nothing in the shipped extension called them. The deterministic planner is the only planner.
+// Phase 17: below this score a match is weak; a guide looks further down the page before settling for it. Measured on
+// live pages (python.org, docs.python.org, MDN, nodejs.org, Wikipedia, GitHub): correct picks scored 0.40 to 0.70, the
+// wrong pick made while the real target was below the fold scored 0.30.
+export const STRONG_MATCH=0.4;
+export function planStrength(action){return action?.action==="click"||action?.action==="fill"||action?.action==="focus"||action?.action==="disambiguate"?(Number.isFinite(action.score)?action.score:1):-1;}
 export {hydrateGoalValue,goalLiteralsFor,validateDisambiguation,redactText,collectSensitiveTokens,deterministicPlan};

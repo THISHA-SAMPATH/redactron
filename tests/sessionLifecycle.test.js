@@ -310,8 +310,33 @@ async function loadPage({ connectThrows = false } = {}) {
   const call = message => new Promise(resolve => { listener(message, { id: "ext" }, resolve); });
   const hudText = () => { const host = created.filter(n => !n.removed).at(-1); return host ? flatten(host.__root).map(n => n.textContent).join(" ") : ""; };
   const propose = () => call({ type: "PROPOSE_ACTION", sessionId: "s1", proposalId: PID, action: { action: "click", rid: "r1", targetName: "Continue", targetRole: "button" } });
-  return { created, ports, target, call, hudText, propose };
+  return { created, ports, target, call, hudText, propose, window, document: context.document };
 }
+
+describe("page side: scrolling to look for the next control (Phase 17)", () => {
+  function scrollable(page) {
+    page.window.scrollY = 0; page.window.scrollX = 0; page.window.innerHeight = 800; page.document.documentElement.scrollHeight = 3000;
+    page.window.scrollTo = vi.fn(({ top }) => { page.window.scrollY = top; });
+    return page;
+  }
+  it("scrolls only for the current session, and only by about one screen", async () => {
+    const page = scrollable(await loadPage());
+    await expect(page.call({ type: "SCROLL_VIEW", sessionId: "s1", to: "next" })).resolves.toEqual({ ok: false, reason: "session_mismatch" });
+    expect(page.window.scrollTo).not.toHaveBeenCalled();
+    await page.call({ type: "BEGIN_SESSION", sessionId: "s1" });
+    await expect(page.call({ type: "SCROLL_VIEW", sessionId: "other", to: "next" })).resolves.toEqual({ ok: false, reason: "session_mismatch" });
+    await expect(page.call({ type: "SCROLL_VIEW", sessionId: "s1", to: "next" })).resolves.toEqual({ ok: true, y: 680, moved: true, from: 0 });
+  });
+  it("stops at the bottom and returns to a reported position, clamped to the page", async () => {
+    const page = scrollable(await loadPage());
+    await page.call({ type: "BEGIN_SESSION", sessionId: "s1" });
+    page.window.scrollY = 2200;
+    await expect(page.call({ type: "SCROLL_VIEW", sessionId: "s1", to: "next" })).resolves.toMatchObject({ y: 2200, moved: false });
+    await expect(page.call({ type: "SCROLL_VIEW", sessionId: "s1", to: 340 })).resolves.toMatchObject({ y: 340, moved: true });
+    await expect(page.call({ type: "SCROLL_VIEW", sessionId: "s1", to: 99999 })).resolves.toMatchObject({ y: 2200 });
+    await expect(page.call({ type: "SCROLL_VIEW", sessionId: "s1", to: "here" })).resolves.toMatchObject({ y: 2200, moved: false });
+  });
+});
 
 describe("page side: stale overlay and stale proposals", () => {
   it("opens one liveness port per session and pings with the session id", async () => {
