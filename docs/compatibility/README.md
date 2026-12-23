@@ -13,7 +13,7 @@ Raw results: `docs/compatibility/evidence/*.json`. They hold no paths, profile d
   - `tests/compatibility.test.js` fails if runtime code starts using an API or feature newer than 116.
 - **116–158 are not tested.** The minimum is derived from API availability, not from running those versions.
 - **Permissions:**
-  - `activeTab`, `scripting`, `storage`, `offscreen`, `sidePanel`;
+  - `activeTab`, `scripting`, `storage`, `sidePanel` (`offscreen` removed in Phase 15; the CSP no longer allows `'wasm-unsafe-eval'`);
   - no optional host permissions (the Hugging Face origins went with the optional model in the Phase 13 close-out);
   - no `host_permissions`, no `tabs`, no content scripts declared in the manifest.
 
@@ -25,6 +25,7 @@ Raw results: `docs/compatibility/evidence/*.json`. They hold no paths, profile d
 | E2E (`npm run test:e2e`, Playwright, extension pages as tabs) | ✅ 1/1 | not run | not run |
 | Native popup + **native side panel** approval flow (`verify-native-chrome.mjs`) | ✅ 16/16 | ✅ 16/16 | ✅ 16/16 (see note E1) |
 | **Real idle** worker termination, no forced stop, no debugger on the worker (`verify-worker-lifecycle.mjs`) | ✅ 11/11 | ✅ 11/11 | ✅ 11/11 |
+| Phase 15 re-run on the final build (Chrome Stable 159.0.8154.113, no `offscreen` permission, CSP without `'wasm-unsafe-eval'`) | E2E ✅ 21/21 | native ✅ 16/16; lifecycle ✅ 12/12 (check 12: no offscreen document ever created) | not re-run |
 | Worker restart recovery (forced `ServiceWorker.stopAllWorkers`) | ✅ (native 9a–9e) | ✅ (native 9a–9e) | ✅ (native 9a–9e) |
 | Optional semantic model: real download + WASM inference (`verify-model-inference.mjs`; historical, model removed in the Phase 13 close-out) | not run | ✅ 6/6 | not run |
 | NER model inference | n/a: no NER model is shipped (rules-only release) | n/a | n/a |

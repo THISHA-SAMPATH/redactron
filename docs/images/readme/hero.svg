@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="t d">
+<title id="t">Redactron — Privacy-First Page Guide</title>
+<desc id="d">A web page drawn in 3D: two lines of personal data are covered by black blocks labelled EMAIL_1 and CARD_1. A red block with a check mark, labelled Approve, floats above the page.</desc>
+<style>.float{animation:float 5s ease-in-out infinite}@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}@media (prefers-reduced-motion:reduce){.float{animation:none}}</style>
+<rect x="1" y="1" width="1198" height="418" rx="18" fill="#f4ecd8" stroke="#d9ccb0" stroke-width="2"/>
+<polygon points="800,138 1077.1,298 869.3,418 592.2,258" fill="#e6dbc2"/>
+<polygon points="626.8,248 869.3,388 869.3,372 626.8,232" fill="#cecbc2" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/><polygon points="1042.5,288 869.3,388 869.3,372 1042.5,272" fill="#a6a39c" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/><polygon points="800,132 1042.5,272 869.3,372 626.8,232" fill="#fbf7ec" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/>
+<polygon points="801.7,154.5 974.9,254.5 966.3,259.5 793.1,159.5" fill="#d6c9ab"/>
+<polygon points="779.2,167.5 909.1,242.5 900.5,247.5 770.6,172.5" fill="#d6c9ab"/>
+<polygon points="739.4,190.5 869.3,265.5 869.3,259.5 739.4,184.5" fill="#1c1710" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/><polygon points="886.6,255.5 869.3,265.5 869.3,259.5 886.6,249.5" fill="#16120d" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/><polygon points="756.7,174.5 886.6,249.5 869.3,259.5 739.4,184.5" fill="#221c14" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/>
+<text transform="matrix(0.9,0.5,-0.9,0.5,808.7,219.5)" font-family="ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">[EMAIL_1]</text>
+<polygon points="727.3,197.5 926.4,312.5 917.8,317.5 718.6,202.5" fill="#d6c9ab"/>
+<polygon points="690.9,218.5 803.5,283.5 803.5,277.5 690.9,212.5" fill="#1c1710" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/><polygon points="820.8,273.5 803.5,283.5 803.5,277.5 820.8,267.5" fill="#16120d" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/><polygon points="708.2,202.5 820.8,267.5 803.5,277.5 690.9,212.5" fill="#221c14" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/>
+<text transform="matrix(0.9,0.5,-0.9,0.5,751.5,242.5)" font-family="ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">[CARD_1]</text>
+<polygon points="677,226.5 832.9,316.5 824.2,321.5 668.4,231.5" fill="#d6c9ab"/>
+<polygon points="903.9,221.5 964.5,256.5 903.9,291.5 843.3,256.5" fill="rgba(34,28,20,0.12)"/>
+<g class="float">
+<polygon points="843.3,163 903.9,198 903.9,146 843.3,111" fill="#8a3324" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/><polygon points="964.5,163 903.9,198 903.9,146 964.5,111" fill="#6f291d" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/><polygon points="903.9,76 964.5,111 903.9,146 843.3,111" fill="#a83e2c" stroke="#221c14" stroke-width="1.2" stroke-linejoin="round"/>
+<text transform="matrix(0.9,0.5,-0.9,0.5,897.9,114.5)" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="34" font-weight="800" fill="#ffffff" text-anchor="middle">✓</text>
+<text transform="matrix(0.9,0.5,0,1,873.6,159.5)" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="800" fill="#ffffff" text-anchor="middle">APPROVE</text>
+</g>
+<line x1="903.9" y1="163" x2="903.9" y2="253" stroke="#a83e2c" stroke-width="2" stroke-dasharray="5 6"/>
+<text x="60" y="120" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="64" font-weight="800" fill="#221c14" text-anchor="start">Redactron</text>
+<text x="62" y="162" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="28" font-weight="600" fill="#a83e2c" text-anchor="start">Privacy-First Page Guide</text>
+<text x="62" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#5c5140" text-anchor="start">A Chrome extension that guides you through a task on a web page,</text>
+<text x="62" y="238" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#5c5140" text-anchor="start">one step at a time. It plans on a copy of the page with your</text>
+<text x="62" y="264" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#5c5140" text-anchor="start">personal data blanked out, and does nothing until you approve.</text>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700">
+<rect x="62" y="300" width="212" height="30" rx="15" fill="#fbf7ec" stroke="#2f5629" stroke-width="2"/><circle cx="77" cy="315" r="4.5" fill="#2f5629"/><text x="88" y="320" fill="#221c14">Runs in your browser</text>
+<rect x="286" y="300" width="220.6" height="30" rx="15" fill="#fbf7ec" stroke="#2f5629" stroke-width="2"/><circle cx="301" cy="315" r="4.5" fill="#2f5629"/><text x="312" y="320" fill="#221c14">No server, no account</text>
+<rect x="518.6" y="300" width="220.6" height="30" rx="15" fill="#fbf7ec" stroke="#a83e2c" stroke-width="2"/><circle cx="533.6" cy="315" r="4.5" fill="#a83e2c"/><text x="544.6" y="320" fill="#221c14">You approve each step</text>
+</g>
+</svg>

@@ -15,7 +15,7 @@ It is regenerated or rechecked with:
 
 ## 1. What ships in the extension package
 
-`npm run package` produces `dist/redactron-chrome-mv3.zip`: **36 files, 0.44 MB uncompressed, 0.16 MB zipped** (Phase 15, measured 2026-12-23; Phase 13 close-out: 33 files, 0.54 MB; Phase 13: 38 files, 24.6 MB). The three extra files are `LICENSE` and `NOTICE` (Apache-2.0 adoption) and `ui/tokens.css` (Phase 15 shared design system). Third-party code reaches the package only through the popup's esbuild bundle and one font. **No ONNX Runtime, WASM, worker bundle or model file ships** in the rules-only release.
+`npm run package` produces `dist/redactron-chrome-mv3.zip`: **34 files, 0.43 MB uncompressed, 0.16 MB zipped** (Phase 15 after removing `src/nerHost.*` from the rules-only package, measured 2026-12-23; Phase 13 close-out: 33 files, 0.54 MB; Phase 13: 38 files, 24.6 MB). The three extra files are `LICENSE` and `NOTICE` (Apache-2.0 adoption) and `ui/tokens.css` (Phase 15 shared design system). Third-party code reaches the package only through the popup's esbuild bundle and one font. **No ONNX Runtime, WASM, worker bundle or model file ships** in the rules-only release.
 
 | Component | Version | Licence | Where | Notes |
 |---|---|---|---|---|
@@ -162,5 +162,5 @@ Before the upgrade, the full `npm audit` reported 3 entries (2 critical, 1 moder
    - the optional MiniLM model (removed);
    - transformers 4 (moot, transformers.js removed);
    - the nightly ONNX Runtime (removed; the remaining onnxruntime-web is the stable 1.31.1, pinned exactly, and is not shipped in the rules-only package).
-4. **The `offscreen` permission is unused in the rules-only release.** Only a NER-bundled build needs it. Removing it from the rules-only manifest would narrow the permission set, but needs a build-variant manifest. **Owner decision: deferred**; the permission boundary is unchanged.
+4. **Resolved (Phase 15, owner decision): the `offscreen` permission and `'wasm-unsafe-eval'` were removed** from the rules-only manifest, and `src/nerHost.*` from its package. No shipped code used either: the only consumer was the dormant NER path behind `NER_MODEL_BUNDLED=false`, and no shipped file references WebAssembly (a test checks). A future NER-bundled build must add both back; the package script and `tests/architecture.test.js` refuse a mismatch. `onnxruntime-web` stays a pinned dev dependency for that build and for the research evidence; it is not shipped.
 5. **Resolved:** the owner confirmed that the icons (`icons/`) are their original work.

@@ -17,10 +17,9 @@ export default function SettingsPanel({ open, detectionStatus, governance={audit
     <p className="r-hint"><ShieldCheck size={14} aria-hidden="true" className="inline-icon"/> Page text, your goal and detected values stay on this device. Redactron has no servers, accounts or cloud AI providers.</p>
     <h2>Permissions</h2>
     <ul className="r-hint permission-list">
-      <li><strong>Current tab only, when you click:</strong> Redactron reads a page only after you press scan or start guiding on it (activeTab, scripting).</li>
+      <li><strong>Current tab only, when you click:</strong> Redactron reads a page only after you press Check this page or Start guiding on it (activeTab, scripting).</li>
       <li><strong>Side panel:</strong> where you approve or decline each action.</li>
       <li><strong>Local storage:</strong> settings, the current guide's step number and audit receipts on this device.</li>
-      <li><strong>Offscreen document:</strong> reserved for an on-device detection model. This release ships none, so it is never opened.</li>
     </ul>
     <h2>Detection</h2>
     <p className="r-hint">{engineStatus}</p>

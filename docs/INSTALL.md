@@ -36,9 +36,8 @@ Redactron is not in the Chrome Web Store. You install it from this repository as
 | `activeTab`, `scripting` | Read and act on the current tab, only after you click the icon there | Read other tabs, or any page you did not click it on |
 | `sidePanel` | Show the approval panel | — |
 | `storage` | Settings, the current guide's step number, audit receipts (metadata only) | Store page text, goal text or values |
-| `offscreen` | Reserved for an on-device detection model. This release ships none, so it is never opened | — |
 
-There are no host permissions: Redactron cannot reach any site by itself. Its CSP allows network connections only to the extension itself.
+There are no host permissions: Redactron cannot reach any site by itself. Its CSP allows only the extension's own scripts (no WebAssembly) and network connections only to the extension itself. Since Phase 15 it also has no `offscreen` permission, which only a future build with an on-device detection model would need.
 
 ## Update
 

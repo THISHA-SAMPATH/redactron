@@ -141,7 +141,9 @@ try {
   metrics.idleTerminationAfterSessionSeconds = stoppedE ? Number(((Date.now() - idleStartE) / 1000).toFixed(1)) : null;
   check("11. after the guide ends and extension pages close, the worker idles out on its own (nothing keeps it alive)", !!stoppedE, stoppedE ? `stopped ${metrics.idleTerminationAfterSessionSeconds} s after the panel closed` : "still running");
   const offscreenOpen = [...live.values()].some(isOffscreen);
-  note("offscreen document", `created during run: ${metrics.offscreenDocumentCreated}; still open at end: ${offscreenOpen}`);
+  // Phase 15: the rules-only release has no offscreen permission, so no offscreen document may ever appear (scans, a guide,
+  // popup and panel opens, idle termination and wake-up all ran above).
+  check("12. no offscreen document was created at any point (rules-only, no offscreen permission)", !metrics.offscreenDocumentCreated && !offscreenOpen, `created during run: ${metrics.offscreenDocumentCreated}; still open at end: ${offscreenOpen}`);
   metrics.offscreenDocumentOpenAfterIdle = offscreenOpen;
 
   // ---------- F: worker heap and process CPU (attach only now, after all lifecycle checks) ----------

@@ -34,7 +34,6 @@ Evidence: `tests/e2e/formSubmission.spec.mjs` (what is blocked and cancelled, in
 - **Tested only on Chrome Stable 159, Chromium 160 and Edge 159** (Windows). Chrome 116–158 is derived from API availability, not run. Firefox, Safari and mobile browsers are not supported (`docs/compatibility/README.md`).
 - **Real toolbar-click behaviour cannot be automated.** `activeTab` is granted only by a real click; the manual checks M1–M4, M6, M11 and M12 are **pending** (`docs/compatibility/MANUAL_CHECKS.md`).
 - **Popup at high zoom.** Chrome sizes the toolbar popup from its content and caps it at 800 × 600 px. The popup is 360 px wide, so above about 2.2× zoom Chrome clips it. The side panel reflows at any zoom.
-- **The offscreen permission and `'wasm-unsafe-eval'`** are declared for a future NER build and unused by this rules-only release. Removing them is the owner's decision, deferred.
 
 ## Out of scope
 

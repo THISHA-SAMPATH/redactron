@@ -24,9 +24,8 @@ The extension stores a sanitized hash-chained audit ledger in `chrome.storage.lo
 | `scripting` | Injects the extractor, redactor, grounding, exposure scan, and display-only guide overlay into that user-permitted tab. |
 | `sidePanel` | Shows the approval panel. Actions are approved only there, in extension UI that web pages cannot script. |
 | `storage` | Persists sanitized audit receipts in `chrome.storage.local` and supports removal of legacy provider-key entries during startup migration. During a guide, `chrome.storage.session` (memory-only, cleared when the browser closes) holds a minimal session record: active flag, status, step number, tab ID and session ID. It holds no goal text and no page paths. A restarted service worker uses it only to end the interrupted session. It is not used to store page values or API keys. |
-| `offscreen` | Reserved for a packaged on-device detection (NER) model, whose worker needs an offscreen document. This release ships no such model, so the document is never created. |
 
-The extension requests no `host_permissions` and no optional host permissions, and declares no automatic content-script match patterns. The extension CSP permits only packaged scripts and WebAssembly execution (`connect-src 'self'`); it does not authorize remote scripts or remote connections.
+The extension requests no `host_permissions` and no optional host permissions, and declares no automatic content-script match patterns. The extension CSP permits only packaged scripts (`script-src 'self'`, no WebAssembly since Phase 15) and `connect-src 'self'`; it does not authorize remote scripts or remote connections.
 
 ## Chrome Web Store data-use disclosure
 

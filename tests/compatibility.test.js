@@ -23,7 +23,7 @@ describe("browser compatibility contract", () => {
     const manifest = JSON.parse(await source("manifest.json"));
     expect(manifest.manifest_version).toBe(3);
     expect(manifest.minimum_chrome_version).toBe("116");
-    expect([...manifest.permissions].sort()).toEqual(["activeTab", "offscreen", "scripting", "sidePanel", "storage"]);
+    expect([...manifest.permissions].sort()).toEqual(["activeTab", "scripting", "sidePanel", "storage"]); // Phase 15: offscreen removed (rules-only)
     expect(manifest.host_permissions).toBeUndefined(); // test harnesses add 127.0.0.1 only to their temp copies
     expect(manifest.optional_host_permissions).toBeUndefined(); // Phase 13 close-out: the model download (Hugging Face) was removed
   });

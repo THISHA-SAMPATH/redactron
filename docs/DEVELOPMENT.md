@@ -51,7 +51,7 @@ Module boundaries and the full message catalogue are in `docs/ARCHITECTURE.md`.
 | `npm run test:e2e` | Playwright Chromium: the real extension on a synthetic local fixture (extension pages opened as tabs); form-submission bypasses and the runtime submit guard (`formSubmission.spec.mjs`); secret-field and label naming (`sensitiveFields.spec.mjs`); accessibility of the real popup and side panel (`uiAccessibility.spec.mjs`). | `npx playwright install chromium` |
 | `npm run test:native` | Headed. Real toolbar popup and **native side panel**: start, approve, decline, close and reopen, service-worker restart. Pass `-- --browser=chrome` (Google Chrome Stable) or `-- --browser=msedge`, and `-- --evidence` to write `docs/compatibility/evidence/`. | a desktop session |
 | `npm run test:lifecycle` | Headed, about 4 min. Real idle service-worker termination with no debugger on the worker, wake time, a pending approval across idle, scan latency, heap use. | a desktop session, Chrome installed |
-| `npm run test:mutation` | Injects 42 defects into a temp copy and runs the security suites. Every defect must be caught. | about 10 min |
+| `npm run test:mutation` | Injects 44 defects into a temp copy and runs the security suites. Every defect must be caught. | about 10 min |
 | `npm run bench:lock` | Checks that the 33 locked historical benchmark files are unchanged. | nothing |
 
 Rules for changes:

@@ -33,17 +33,24 @@ files.push(...await walk("icons"), ...await walk("popup/fonts"), ...await walk("
 // Phase 8: worker sources are bundled into dist/ and never loaded from src/ at runtime. A rules-only build
 // (src/nerRelease.js) also leaves out the NER worker and its ONNX runtime, which could never run.
 const NER_RUNTIME = new Set(["dist/nerWorker.bundle.js", "dist/ort-wasm-simd-threaded.wasm", "dist/ort-wasm-simd-threaded.mjs"]);
+// Phase 15: the offscreen host page exists only to run the NER worker, so a rules-only package leaves it out as well.
+const NER_HOST = new Set(["src/nerHost.html", "src/nerHost.js"]);
 const packaged = files.filter(path => {
   const name = path.split(sep).join("/");
-  return !name.startsWith("src/workers/") && (NER_MODEL_BUNDLED || !NER_RUNTIME.has(name));
+  return !name.startsWith("src/workers/") && (NER_MODEL_BUNDLED || (!NER_RUNTIME.has(name) && !NER_HOST.has(name)));
 });
 // Refuse to ship a package that misses anything the extension loads at runtime.
 const names = new Set(packaged.map(path => path.split(sep).join("/")));
 const manifestJson = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
 const background = await readFile(join(root, manifestJson.background.service_worker), "utf8");
-const runtimeNeeds = [manifestJson.background.service_worker, manifestJson.action.default_popup, manifestJson.side_panel.default_path, "src/nerHost.html", "src/nerHost.js",
+const runtimeNeeds = [manifestJson.background.service_worker, manifestJson.action.default_popup, manifestJson.side_panel.default_path,
   ...[...background.matchAll(/files:\s*\[([^\]]+)\]/g)].flatMap(m => [...m[1].matchAll(/["']([^"']+)["']/g)].map(f => f[1])),
-  ...(NER_MODEL_BUNDLED ? [...NER_RUNTIME] : [])];
+  ...(NER_MODEL_BUNDLED ? [...NER_RUNTIME, ...NER_HOST] : [])];
+// Phase 15 (owner decision): the offscreen permission and 'wasm-unsafe-eval' are declared only by a build that bundles a
+// NER model. A rules-only package that asks for either, or a NER package that lacks either, is refused.
+const csp = String(manifestJson.content_security_policy?.extension_pages || "");
+const capabilities = { offscreen: (manifestJson.permissions || []).includes("offscreen"), wasm: csp.includes("'wasm-unsafe-eval'") };
+for (const [name, declared] of Object.entries(capabilities)) if (declared !== NER_MODEL_BUNDLED) throw new Error(`manifest ${declared ? "declares" : "lacks"} ${name === "wasm" ? "'wasm-unsafe-eval'" : "the offscreen permission"}, but NER_MODEL_BUNDLED is ${NER_MODEL_BUNDLED} (src/nerRelease.js)`);
 // Phase 15: every stylesheet, script and image an extension page links must be in the package too.
 for (const page of [manifestJson.action.default_popup, manifestJson.side_panel.default_path]) {
   const html = await readFile(join(root, page), "utf8"), base = page.split("/").slice(0, -1);

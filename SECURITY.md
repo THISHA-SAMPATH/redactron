@@ -20,7 +20,7 @@ The optional semantic planner model (`Xenova/all-MiniLM-L6-v2`), its download pa
 
 ## Network and data boundary
 
-The extension has no cloud provider module, no remote inference endpoint and no network code of its own. Page scanning and planning run on packaged code; scripts are injected only into the user-invoked active tab. The manifest declares no host permissions or optional host permissions, and the extension CSP sets `connect-src 'self'`, so extension pages and workers cannot open remote connections. Tests assert both (`tests/agentGovernance.test.js`, `tests/compatibility.test.js`; mutation M37).
+The extension has no cloud provider module, no remote inference endpoint and no network code of its own. Page scanning and planning run on packaged code; scripts are injected only into the user-invoked active tab. The manifest declares no host permissions or optional host permissions, and the extension CSP sets `connect-src 'self'`, so extension pages and workers cannot open remote connections. Tests assert both (`tests/agentGovernance.test.js`, `tests/compatibility.test.js`; mutation M37). Since Phase 15 the rules-only manifest also declares neither the `offscreen` permission nor `'wasm-unsafe-eval'`; only a build that bundles a NER model may add them, and `tests/architecture.test.js` and `npm run package` refuse any mismatch (mutations M44, M45).
 
 The invariant that inference sends nothing off the device therefore holds without exceptions in this release. This does not claim that the host page, browser, operating system, Playwright itself, or a future changed dependency has no network activity. The E2E harness observes page/context requests while exercising the extension and fails on remote-origin requests; that test is not a proof about every browser subsystem.
 
@@ -39,7 +39,7 @@ The invariant that inference sends nothing off the device therefore holds withou
 npm test                 # includes the 12 security invariants (tests/securityInvariants.test.js)
 npm run build
 npm run test:e2e         # includes the form-submission bypass regressions (tests/e2e/formSubmission.spec.mjs)
-npm run test:mutation    # 42 injected defects, all must be caught
+npm run test:mutation    # 44 injected defects, all must be caught
 npm run test:native      # headed; add -- --browser=chrome for Google Chrome Stable
 npm run test:lifecycle   # headed; real idle service-worker lifecycle
 ```

@@ -162,7 +162,8 @@ const NER_NOT_INSTALLED=Object.freeze({status:"fallback_rules_only",code:"MODEL_
 // The offscreen document hosts only the NER worker, which a rules-only build never starts (src/nerRelease.js).
 // Closed when idle: no request in flight. Runs in the same queue as ensureHost, so a
 // request that has started opening the host is always counted before this check.
-function closeHostWhenIdle(){return hostSerial(async()=>{if(hostUsers)return;try{const url=chrome.runtime.getURL("src/nerHost.html");const open=chrome.runtime.getContexts?await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]}):[];if(open.length&&!hostUsers)await chrome.offscreen.closeDocument();}catch{}});}
+// Phase 15: a rules-only build has no offscreen permission, so no host can exist and there is nothing to look up or close.
+function closeHostWhenIdle(){if(!NER_MODEL_BUNDLED)return Promise.resolve();return hostSerial(async()=>{if(hostUsers)return;try{const url=chrome.runtime.getURL("src/nerHost.html");const open=chrome.runtime.getContexts?await chrome.runtime.getContexts({contextTypes:["OFFSCREEN_DOCUMENT"],documentUrls:[url]}):[];if(open.length&&!hostUsers)await chrome.offscreen.closeDocument();}catch{}});}
 async function startAgent(goal,tabId,onStarted=()=>{}){
   await migration;await recovery;if(typeof goal!=="string"||!goal.trim()||goal.length>2000){log("error","INVALID_GOAL");onStarted({ok:false,code:"INVALID_GOAL"});return;}if(agentState.running)await stopAgent();
   const fail=code=>{log("error",code);onStarted({ok:false,code});};

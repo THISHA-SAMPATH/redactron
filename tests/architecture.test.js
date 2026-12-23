@@ -13,9 +13,9 @@ const POPUP = { id: "ext", url: "chrome-extension://ext/popup/popup.html" };
 afterEach(async () => { await new Promise(resolve => setTimeout(resolve, 0)); vi.unstubAllGlobals(); vi.resetModules(); });
 
 function backgroundChrome({ alreadyInjected }) {
-  let listener; const calls = { executeScript: [], insertCSS: 0, createDocument: 0 };
+  let listener; const calls = { executeScript: [], insertCSS: 0, createDocument: 0, offscreenLookups: 0 };
   const chrome = {
-    runtime: { id: "ext", getURL: p => `chrome-extension://ext/${p.replace(/^\//, "")}`, onMessage: { addListener: fn => { listener = fn; } }, onConnect: { addListener() {} }, getContexts: async () => [], sendMessage: async () => undefined },
+    runtime: { id: "ext", getURL: p => `chrome-extension://ext/${p.replace(/^\//, "")}`, onMessage: { addListener: fn => { listener = fn; } }, onConnect: { addListener() {} }, getContexts: async query => { if (query?.contextTypes?.includes("OFFSCREEN_DOCUMENT")) calls.offscreenLookups++; return []; }, sendMessage: async () => undefined },
     offscreen: { createDocument: async () => { calls.createDocument++; } },
     storage: { local: { get: async () => ({}), set: async () => {}, remove: async () => {} }, session: { get: async () => ({}), set: async () => {}, remove: async () => {} } },
     tabs: { get: async () => ({ id: 7, url: "https://example.test/" }), query: async () => [{ id: 7, url: "https://example.test/" }], sendMessage: async () => ({ snapshot: { url: "https://example.test/", elements: [] }, hitsByType: {} }) },
@@ -37,7 +37,10 @@ describe("NER runtime in a rules-only build", () => {
     const env = await boot({ alreadyInjected: true });
     const page = { id: "ext", tab: { id: 7 }, frameId: 0, url: "https://example.test/" };
     for (let i = 0; i < 3; i++) await expect(env.message({ type: "NER_DETECT", texts: [{ key: "0:text", text: "hello" }] }, page)).resolves.toEqual({ status: "fallback_rules_only", code: "MODEL_NOT_INSTALLED", spans: {} });
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(env.calls.createDocument).toBe(0);
+    // Phase 15: with no offscreen permission, the rules-only path must not even look for an offscreen document.
+    expect(env.calls.offscreenLookups).toBe(0);
   });
 });
 
@@ -47,7 +50,9 @@ describe("detection status in a rules-only build", () => {
   it("answers GET_DETECTION_STATUS without creating the offscreen document", async () => {
     const env = await boot({ alreadyInjected: true });
     for (let i = 0; i < 3; i++) await expect(env.message({ type: "GET_DETECTION_STATUS" }, POPUP)).resolves.toEqual({ status: "fallback_rules_only", code: "MODEL_NOT_INSTALLED", spans: {} });
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(env.calls.createDocument).toBe(0);
+    expect(env.calls.offscreenLookups).toBe(0); // Phase 15: not even the idle-close lookup runs without the permission
   });
 });
 
@@ -78,6 +83,27 @@ describe("page scripts are injected once per document", () => {
 
 // Phase 13 close-out: the optional planner-model worker was retired. The offscreen document hosts only the NER
 // worker and must ignore every other job type (formerly LLM_HOST_JOB), creating no worker for it.
+// Phase 15 (owner decision): the offscreen permission and 'wasm-unsafe-eval' exist only for a NER-bundled build. The
+// rules-only release must declare neither; reintroducing one without bundling a model fails here (mutations M44, M45).
+describe("rules-only capabilities", () => {
+  it("the manifest declares the offscreen permission and 'wasm-unsafe-eval' only when a NER model is bundled", async () => {
+    const manifest = JSON.parse(await source("manifest.json")), csp = manifest.content_security_policy.extension_pages;
+    expect(manifest.permissions.includes("offscreen")).toBe(NER_MODEL_BUNDLED);
+    expect(csp.includes("'wasm-unsafe-eval'")).toBe(NER_MODEL_BUNDLED);
+    expect(manifest.permissions).not.toContain("offscreen");
+    expect(csp).toBe("script-src 'self'; object-src 'self'; connect-src 'self';");
+  });
+  it("no shipped extension code uses WebAssembly", async () => {
+    for (const file of ["src/background.js", "src/content.js", "src/actionGrounder.js", "src/pageStateExtractor.js", "src/redaction.js", "src/tokenVault.js", "src/exposureScanner.js", "sidepanel/sidepanel.js", "popup/popup.bundle.js"])
+      expect(await source(file), file).not.toMatch(/WebAssembly/);
+  });
+  it("the package leaves out the offscreen host page and refuses a manifest whose capabilities do not match the build", async () => {
+    const pkg = await source("scripts/package-extension.mjs");
+    expect(pkg).toContain('const NER_HOST = new Set(["src/nerHost.html", "src/nerHost.js"]);');
+    expect(pkg).toMatch(/if \(declared !== NER_MODEL_BUNDLED\) throw/);
+  });
+});
+
 describe("offscreen host runs only the NER worker", () => {
   async function host() {
     const workers = [], posted = []; let listener;

@@ -1,7 +1,7 @@
 {
   "generated_by": "scripts/docs/capture-states.mjs",
   "browser": "Google Chrome (chrome)",
-  "version": "159.0.8154.110",
+  "version": "159.0.8154.113",
   "fixture": "tests/e2e/states-fixture.html (synthetic)",
   "captures": [
     {

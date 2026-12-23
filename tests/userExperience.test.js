@@ -414,12 +414,13 @@ describe("static UI checks", () => {
     expect(goal).toContain("how guiding works");
     expect(goal).toContain("An action is waiting for your approval in the side panel.");
     expect(goal).toContain("open approval side panel");
-    for (const permission of ["activeTab, scripting", "Side panel:", "Local storage:", "Offscreen document:"]) expect(settings).toContain(permission);
+    for (const permission of ["activeTab, scripting", "Side panel:", "Local storage:"]) expect(settings).toContain(permission);
+    expect(settings).not.toMatch(/offscreen/i); // Phase 15: the permission was removed, so the popup must not explain it
     expect(settings).not.toMatch(/Hugging Face|Download optional|local model \(|onDownloadLocalModel/i); // Phase 13 close-out: no model download exists to explain
     expect(settings).toContain("stay on this device");
     expect(header).toContain("aria-expanded={settingsOpen}");
     expect(log).toContain('role="log"');
     const manifest = JSON.parse(await source("manifest.json"));
-    expect(manifest.permissions.sort()).toEqual(["activeTab", "offscreen", "scripting", "sidePanel", "storage"]); // the explanation must match
+    expect(manifest.permissions.sort()).toEqual(["activeTab", "scripting", "sidePanel", "storage"]); // the explanation must match
   });
 });

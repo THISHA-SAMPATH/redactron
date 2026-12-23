@@ -111,6 +111,11 @@ const MUTATIONS = [
     find: `if(result?.executed===true&&result.reason==="submission_prevented"){`, replace: `if(false){` },
   { id: "M43", inv: "P15", what: "a late submission report from another session ends the guide", file: "src/background.js",
     find: `||!agentState.running||msg.sessionId!==agentState.sessionId)`, replace: `||!agentState.running)` },
+  // Phase 15 (owner decision): rules-only capabilities. Reintroducing either unused capability must be caught.
+  { id: "M44", inv: "P15", what: "rules-only manifest asks for the offscreen permission again", file: "manifest.json",
+    find: `"storage",\n    "sidePanel"`, replace: `"storage",\n    "offscreen",\n    "sidePanel"` },
+  { id: "M45", inv: "P15", what: "rules-only CSP allows 'wasm-unsafe-eval' again", file: "manifest.json",
+    find: `"script-src 'self'; object-src`, replace: `"script-src 'self' 'wasm-unsafe-eval'; object-src` },
   // Phase 9 honesty of the interface (tests/userExperience.test.js).
   { id: "M29", inv: "P9", what: "panel says done before the page confirmed execution", file: "src/background.js",
     find: `panelEvent("executing","EXECUTING");`, replace: `panelEvent("done","STEP_DONE");` },
@@ -137,7 +142,8 @@ let exitCode = 0;
 try {
   for (const dir of ["src", "tests", "sidepanel", "popup-src", "ui"]) cpSync(join(repo, dir), join(work, dir), { recursive: true, filter: path => !path.includes(`${join("tests", "e2e")}`) });
   for (const file of ["package.json", "manifest.json"]) cpSync(join(repo, file), join(work, file));
-  for (const file of ["popup.css", "popup.html"]) cpSync(join(repo, "popup", file), join(work, "popup", file)); // contrast and shared-token checks (Phase 9, Phase 15)
+  for (const file of ["popup.css", "popup.html", "popup.bundle.js"]) cpSync(join(repo, "popup", file), join(work, "popup", file)); // contrast and shared-token checks (Phase 9, Phase 15); bundle: no-WebAssembly check
+  cpSync(join(repo, "scripts", "package-extension.mjs"), join(work, "scripts", "package-extension.mjs")); // Phase 15 capability check
   cpSync(join(repo, "models"), join(work, "models"), { recursive: true });
   symlinkSync(join(repo, "node_modules"), join(work, "node_modules"), "junction");
 

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>M11 form submission check</title>
+<style>body{font:16px system-ui,sans-serif;margin:24px;max-width:640px}fieldset{margin:16px 0}button{font:inherit;padding:6px 12px;margin:4px}#log{border:1px solid #888;padding:8px;min-height:3em;white-space:pre-wrap}</style></head>
+<body>
+<h1>M11: form submission (synthetic page)</h1>
+<p>Manual check M11 in <code>docs/compatibility/MANUAL_CHECKS.md</code>. Every value here is fake. Any submission that gets through navigates to <code>?submitted=…</code> in the address bar and is listed below.</p>
+<p><strong>Submissions that reached the page's address bar:</strong></p>
+<div id="log" role="status">none</div>
+<form id="direct" action="" method="get"><input type="hidden" name="submitted" value="direct">
+<fieldset><legend>A. Direct</legend><label>Note <input name="note" value="demo note"></label> <button type="submit">Send form</button></fieldset></form>
+<form id="outside" action="" method="get"><input type="hidden" name="submitted" value="outside"></form>
+<fieldset><legend>B. Button outside its form</legend><button type="submit" form="outside">Send outside</button></fieldset>
+<form id="scripted" action="" method="get"><input type="hidden" name="submitted" value="scripted">
+<fieldset><legend>C. Plain button whose page script submits</legend><button type="button" id="scriptedButton">Prepare report</button></fieldset></form>
+<fieldset><legend>D. Permitted: a plain button</legend><button type="button" id="plain">Show details</button> <span id="details" hidden>Details shown. Nothing was submitted.</span></fieldset>
+<script>
+const hit = new URLSearchParams(location.search).getAll("submitted");
+document.getElementById("log").textContent = hit.length ? hit.join(", ") : "none";
+document.getElementById("scriptedButton").addEventListener("click", () => document.getElementById("scripted").requestSubmit());
+document.getElementById("plain").addEventListener("click", () => { document.getElementById("details").hidden = false; });
+</script>
+</body></html>

@@ -38,9 +38,12 @@ Fix (`src/actionGrounder.js`): consequence inspection now follows HTML's activat
 - Screenshots of every state from the real extension: `docs/images/states/` (`scripts/docs/capture-states.mjs`).
 - Performance re-measured, including a hostile 250-control page: `docs/performance/README.md`.
 - Added `docs/KNOWN_LIMITATIONS.md`, `docs/ACCESSIBILITY.md`, `docs/INSTALL.md` and `docs/RELEASE_CHECKLIST.md`. The manual checks M1–M4, M6, M11 and M12 have step-by-step instructions and are **pending**.
-- Mutation suite: 42 mutations (M38–M43 cover activation target, label control, form owner, the guard, the worker's handling and the late report's session check).
+- Mutation suite: 44 mutations, all killed (M38–M43 cover activation target, label control, form owner, the guard, the worker's handling and the late report's session check; M44–M45 the removed capabilities).
+- Lifecycle harness: "no offscreen document was created" is now a failing check (12 checks) instead of an informational note.
 
-**Not changed (owner decisions):** the `offscreen` permission and `'wasm-unsafe-eval'` (deferred); the "Web Copilot" name in the manifest (flagged as a trademark concern).
+**Owner decisions, applied 2026-12-23**
+- **Renamed** to "Redactron — Privacy-First Page Guide" (manifest `name`). "Copilot" is another company's product name. Internal identifiers, the repository and research records are unchanged.
+- **Removed the `offscreen` permission and `'wasm-unsafe-eval'`** from the rules-only release, and `src/nerHost.*` from its package. Nothing shipped used them: the offscreen document is opened only when a NER model is bundled (`NER_MODEL_BUNDLED=false`), and no shipped file uses WebAssembly. The CSP is now `script-src 'self'; object-src 'self'; connect-src 'self';`. In a rules-only build the service worker no longer even looks for an offscreen document (the idle-close check is skipped). `tests/architecture.test.js` and `npm run package` refuse a manifest whose capabilities do not match the build; mutations M44 and M45 (44 in total). The popup's settings no longer explain the removed permission. The NER code and all ML research evidence are kept for a future model build, which must add both capabilities back.
 
 ## Unreleased — Apache-2.0 licence
 
