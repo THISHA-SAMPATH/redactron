@@ -17,9 +17,10 @@ export function createGuideStarter({ sendStart, openPanel }) {
     inFlight = (async () => {
       let response;
       try { response = await sendStart(text); }
-      catch { return { started: false, code: "START_FAILED" }; }
+      // Phase 16: a rejected request means the service worker was unreachable, not that the page was.
+      catch { return { started: false, code: "WORKER_UNAVAILABLE" }; }
       if (!response?.ok) return { started: false, code: typeof response?.code === "string" ? response.code : "START_FAILED" };
-      let panelOpened = false;
+      let panelOpened;
       try { panelOpened = (await openPanel()) === true; } catch { panelOpened = false; }
       return { started: true, sessionId: response.sessionId, panelOpened };
     })().finally(() => { inFlight = null; });

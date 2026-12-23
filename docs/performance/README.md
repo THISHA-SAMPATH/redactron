@@ -28,6 +28,47 @@ Phase 14, measured 2026-12-22; re-measured in Phase 15 on 2026-12-23 (next secti
 
 Extension pages were loaded as tabs (`popup.html`, `sidepanel.html`). The native toolbar popup and side panel are exercised by `npm run test:native`, but not timed here.
 
+## Phase 17: page-access changes, regression check (2026-12-23)
+
+Phase 17 adds two tab listeners (worker and popup) and one `chrome.tabs.get` per tab update; none of it is on the start path. Start → first approval request, event-timed, n = 15 per page, Playwright Chromium 160, HEAD (`d3b8a69`, before Phase 16) and the working tree (Phase 16 + 17) run alternately twice (`docs/performance/phase17/guide-start-interleaved.txt`):
+
+| Page | HEAD p50 (run 1 / run 2) | Working tree p50 (run 1 / run 2) |
+|---|---|---|
+| Small | 196 / 204 ms | 184 / 184 ms |
+| Large | 523 / 492 ms | 325 / 350 ms |
+| Hostile | 686 / 690 ms | 444 / 448 ms |
+
+All absolute times are about twice the Phase 16 table below for **both** builds: the machine was in use during this run (the same session's real-click script could not bring Chrome to the front), so only the comparison within the run is meaningful. The working tree stays 35% faster than HEAD on the large and hostile pages, as in Phase 16, so Phase 17 shows no measurable start-up regression. A Phase-16-only build was not measured separately.
+
+## Phase 16: connection recovery, before and after (2026-12-23)
+
+Same machine and Chrome 159.0.8154.113 for both builds, rules-only. "Before" is HEAD `d3b8a69`; "after" is the Phase 16 working tree. Raw output: `phase16/`. Two harnesses:
+
+**Start → first approval request** (`scripts/perf/measure-guide-start.mjs`, new). Event-timed: the popup page stamps the clock when it sends `START_AGENT`, the side panel page stamps it when the first pending request arrives over its port. A fresh tab per sample; the first sample per page is discarded. Builds were run interleaved (before, after, before, after) to expose drift; both runs are shown. n = 15 per cell.
+
+| Page | Before p50 / p95 (run 1; run 2) | After p50 / p95 (run 1; run 2) |
+|---|---|---|
+| Small fixture | 116 / 138; 95 / 160 ms | 92 / 124; 92 / 160 ms |
+| Large (1000 rows, 300 inputs) | 121 / 277; 108 / 133 ms | 89 / 119; 94 / 159 ms |
+| Hostile (250 regex-stressing buttons) | 324 / 418; 366 / 486 ms | 238 / 311; 240 / 275 ms |
+
+What changed: each step read and redacted the page twice (once to plan, once again to propose). The planning snapshot is now reused for the proposal when a `MutationObserver` saw no change, in the same session, within 2 s; and the duplicate `BEGIN_SESSION` on the first step is gone. The saving shows where extraction and redaction are expensive (hostile: 86–126 ms lower at p50, depending on which runs are paired); on the small page the two runs of "before" differ by more than the change, so no improvement is claimed there. p95 moved in both directions between runs; with n = 15, p95 is the 15th value, so it is a single sample.
+
+**Full browser harness** (`scripts/perf/measure-browser.mjs --browser=chrome --samples=20 --idle=60`), one run each:
+
+| What | n | Before p50 / p95 | After p50 / p95 |
+|---|---|---|---|
+| Popup page ready, worker warm | 19 | 48.8 / 67.9 ms | 53.9 / 65.0 ms |
+| Side-panel page ready, worker warm | 19 | 53.9 / 72.0 ms | 45.2 / 60.6 ms |
+| Popup → worker round trip, warm | 100 | 0.6 / 2.5 ms | 0.9 / 3.4 ms |
+| Scan, large page, warm | 20 | 34.0 / 42.2 ms | 36.3 / 44.2 ms |
+| Scan, hostile page, warm | 20 | 58.2 / 64.2 ms | 56.5 / 66.1 ms |
+| First proposal (100 ms polling) | 5 | 155 / 171 ms | 140 / 160 ms |
+| Popup ready, worker cold | 3 | 148.1 / 171.6 ms | 148.2 / 165.4 ms |
+| Worker heap | 1 | 0.48 MB | 0.75 MB |
+
+Scans and page start-up are unchanged within run-to-run noise: Phase 16's connection handling (error classification, one deadline per popup request, the port map) adds no measurable cost. The first-proposal row uses 100 ms polling and n = 5, so the event-timed table above is the one to read. The worker heap is a single V8 sample taken at different moments of the worker's life; it is not attributed to the change. Idle CPU with the extension installed: 0.36% of one core over 60 s (before: 0.3%); no offscreen document in either run.
+
 ## Phase 15 re-measurement (2026-12-23, the shipped build)
 
 Raw results: `evidence/browser-chrome-159.0.8154.110-rules-only.json` and `evidence/node-v24.12.0-rules-only.json`. Same machine, Chrome and method as below; one run. The harness gained a **hostile** page: 250 buttons whose long names are built to stress the redaction rules (`scripts/perf/measure-browser.mjs`).

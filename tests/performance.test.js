@@ -17,7 +17,7 @@ describe("performance statistics", () => {
   });
 
   it("committed evidence reports sample counts next to every percentile", async () => {
-    let files = [];
+    let files;
     try { files = (await readdir(EVIDENCE)).filter(f => f.endsWith(".json")); } catch { return; }
     for (const file of files) {
       const text = await readFile(path.join(EVIDENCE, file), "utf8");

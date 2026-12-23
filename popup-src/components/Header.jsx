@@ -2,10 +2,15 @@ import React from "react";
 import { Settings } from "lucide-react";
 
 // Phase 15: restrained header. The status chip's word carries the state; colour only repeats it.
-export default function Header({ settingsOpen, onToggleSettings, running, awaitingDecision, detectionStatus }) {
+// Phase 16: the chip also says whether Redactron itself is reachable: "Connecting…" until the worker first answers,
+// then "Ready", or "Not connected" (with the reason in the banner below), never a state it has not confirmed.
+// Phase 17: "Ready" also requires this tab to be usable. Without page access, or on a page Redactron cannot run on,
+// the chip says so (the banner below explains), because "Ready" there was a promise the next click broke.
+export default function Header({ settingsOpen, onToggleSettings, running, awaitingDecision, detectionStatus, connection = "ready", page = "supported" }) {
   const engine = detectionStatus === "ready" ? "rules + local model" : "rules only";
-  const status = running ? (awaitingDecision ? "Needs approval" : "Guiding") : "Idle";
-  const tone = running ? (awaitingDecision ? " r-chip-attention" : " r-chip-active") : "";
+  const idle = page === "no-access" ? ["No page access", " r-chip-attention"] : page === "unsupported" ? ["Not available here", ""] : ["Ready", ""];
+  const status = connection === "unavailable" ? "Not connected" : connection === "checking" ? "Connecting…" : running ? (awaitingDecision ? "Needs approval" : "Guiding") : idle[0];
+  const tone = connection === "unavailable" ? " r-chip-high" : connection === "checking" ? "" : running ? (awaitingDecision ? " r-chip-attention" : " r-chip-active") : idle[1];
   return (
     <header className="app-header">
       <div className="r-brand">

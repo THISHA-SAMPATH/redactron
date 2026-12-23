@@ -1,0 +1,4 @@
+working tree  small    {"n":15,"p50":172.9,"p95":192.9,"min":151.3,"max":192.9,"failed":0}
+working tree  large    {"n":15,"p50":337.7,"p95":581.2,"min":325.3,"max":581.2,"failed":0}
+working tree  hostile  {"n":15,"p50":484.1,"p95":562,"min":439.9,"max":562,"failed":0}
+{"build":"working tree","browser":"160.0.8195.19","samplesPerPage":15,"metric":"START_AGENT sent (popup) -> first approval request received (side panel port)","results":{"small":{"n":15,"p50":172.9,"p95":192.9,"min":151.3,"max":192.9,"failed":0},"large":{"n":15,"p50":337.7,"p95":581.2,"min":325.3,"max":581.2,"failed":0},"hostile":{"n":15,"p50":484.1,"p95":562,"min":439.9,"max":562,"failed":0}}}

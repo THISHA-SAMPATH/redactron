@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
+import { workerSource } from "./workerSource.js";
 import { deterministicPlan } from "../src/agentLoop.js";
 
 const root = new URL("../", import.meta.url);
@@ -32,12 +33,12 @@ describe("local privacy boundary",()=>{
     expect(remove).toHaveBeenCalledWith(["llmProvider","geminiApiKey","groqApiKey","anthropicApiKey","openaiApiKey","apiKey","semanticModelInstalled"]);
     listener({type:"START_AGENT",goal:"contact alice@example.com"},{id:"unit-extension",url:"chrome-extension://unit-extension/popup/popup.html"},()=>{});
     await new Promise(r=>setTimeout(r,0));
-    expect(logMessages.some(x=>["PAGE_UNAVAILABLE","START_FAILED"].includes(x.entry?.code))).toBe(true);
+    expect(logMessages.some(x=>["PAGE_UNAVAILABLE","NO_PAGE_ACCESS","START_FAILED"].includes(x.entry?.code))).toBe(true);
     expect(JSON.stringify(logMessages)).not.toContain("alice@example.com");
     listener({type:"SCAN_PAGE"},{},()=>{});
     await new Promise(r=>setTimeout(r,0));
     expect(fetchMock).not.toHaveBeenCalled();
-    expect((await source("src/background.js"))).not.toMatch(/\bfetch\s*\(/);
+    expect((await workerSource())).not.toMatch(/\bfetch\s*\(/);
     for(const provider of ["src/providers/index.js","src/providers/gemini.js","src/providers/groq.js","src/providers/anthropic.js"]) await expect(source(provider)).rejects.toThrow();
   });
 

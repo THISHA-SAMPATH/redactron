@@ -13,24 +13,66 @@
   const EVENT_TEXT = { ACKNOWLEDGEMENT_REQUIRED: "Tick the acknowledgement box before approving.", CONFIRMATION_EXPIRED: "The approval request expired. Nothing was done on the page.", PROPOSAL_MISMATCH: "That request is no longer current. Nothing was done on the page.", NO_PENDING_CONFIRMATION: "Nothing is waiting for approval.", ACTION_BLOCKED: "Blocked by Redactron's safety policy. Nothing was done on the page.", INVALID_CHOICE: "That option is no longer available.", CHOICE_EXPIRED: "The choice request expired. Nothing was done on the page.", SESSION_INTERRUPTED: "Redactron restarted, so the guide ended. Nothing was done on the page. Start again from the popup.", SESSION_EXPIRED: "The guide reached its 30-minute limit. Start again from the popup.", SESSION_IDLE_EXPIRED: "The guide ended after 15 minutes without a decision. Start again from the popup.", CAPABILITY_REVOKED: "The guide was stopped. No further actions are allowed for it." };
   // Outcome kinds are shown with a word, not only a colour, so they are distinguishable without colour vision.
   const KIND_LABEL = { done: "Done", executing: "Running", declined: "Declined", blocked: "Blocked", stopped: "Stopped", error: "Not done" };
-  let port = null, state = null, pingTimer = null, reconnectTimer = null, countdownTimer = null;
+  let port = null, state = null, pingTimer = null, reconnectTimer = null, countdownTimer = null, handshakeTimer = null;
+  // Phase 16: reconnection is bounded. Before, a panel that could not reach the worker said "Reconnecting…" forever.
+  // Six retries (waits of 250 ms doubling to 8 s, about 16 s; up to about 35 s when every port stays silent), then a
+  // stable "not connected" state that says what to do. A connection counts only once the worker has sent its state;
+  // a port that stays silent for 3 s is a failed attempt.
+  const RETRY_DELAYS_MS = [250, 500, 1000, 2000, 4000, 8000], HANDSHAKE_MS = 3000;
+  let attempt = 0, connected = false, retryPending = false;
 
   function el(tag, className, text) { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; }
   function trusted(handler) { return event => { if (event.isTrusted) handler(event); }; }
-  function send(message) { try { port?.postMessage(message); } catch { connect(); } }
+  function send(message) { if (!port) return false; try { port.postMessage(message); return true; } catch { dropPort(); scheduleRetry(); return false; } }
   // The chip's word carries the state; its colour only repeats it.
   function setStatus(text, tone = "") { const node = $("status"); if (node.textContent !== text) node.textContent = text; node.className = `r-chip${tone ? ` r-chip-${tone}` : ""}`; }
 
+  // After the extension is reloaded, updated or removed, this page is orphaned: chrome.runtime.id is gone and no retry
+  // can succeed. Say so instead of retrying.
+  function extensionGone() { try { return !chrome.runtime?.id; } catch { return true; } }
+  function dropPort() { const old = port; port = null; connected = false; clearInterval(pingTimer); clearTimeout(handshakeTimer); try { old?.disconnect(); } catch {} }
   function connect() {
-    clearTimeout(reconnectTimer);
-    try { port = chrome.runtime.connect({ name: PORT_NAME }); }
-    catch { setStatus("Disconnected from Redactron. Retrying…"); reconnectTimer = setTimeout(connect, 1000); return; }
-    port.onMessage.addListener(message => { if (message?.type === "STATE") render(message); });
-    port.onDisconnect.addListener(() => { port = null; clearInterval(pingTimer); setStatus("Reconnecting to Redactron…"); reconnectTimer = setTimeout(connect, 500); });
+    clearTimeout(reconnectTimer); retryPending = false;
+    if (extensionGone()) { showProblem("reloaded"); return; }
+    let next;
+    try { next = chrome.runtime.connect({ name: PORT_NAME }); } catch { scheduleRetry(); return; }
+    port = next; connected = false;
+    next.onMessage.addListener(message => {
+      if (port !== next || message?.type !== "STATE") return;
+      if (!connected) { connected = true; attempt = 0; clearTimeout(handshakeTimer); showProblem(null); }
+      render(message);
+    });
+    next.onDisconnect.addListener(() => { if (port !== next) return; dropPort(); scheduleRetry(); });
     clearInterval(pingTimer);
     // Port traffic keeps the MV3 service worker alive while an approval is pending.
     pingTimer = setInterval(() => send({ type: "PING" }), 20000);
+    handshakeTimer = setTimeout(() => { if (port === next && !connected) { dropPort(); scheduleRetry(); } }, HANDSHAKE_MS);
     send({ type: "GET_STATE" });
+  }
+  function scheduleRetry() {
+    if (retryPending) return;
+    if (extensionGone()) { showProblem("reloaded"); return; }
+    if (attempt >= RETRY_DELAYS_MS.length) { showProblem("unreachable"); return; }
+    const delay = RETRY_DELAYS_MS[attempt++];
+    retryPending = true;
+    // Until the worker answers again, nothing shown here can be acted on.
+    lockPending();
+    setStatus(`${state ? "Reconnecting" : "Connecting"} to Redactron… (attempt ${attempt} of ${RETRY_DELAYS_MS.length})`, "attention");
+    reconnectTimer = setTimeout(connect, delay);
+  }
+  function lockPending() { $("pending").querySelectorAll("button, input").forEach(control => { control.disabled = true; }); $("stop").disabled = true; }
+  const PROBLEM_TEXT = {
+    reloaded: "Redactron was reloaded or updated, so this panel is no longer connected to it. Any guide that was running has ended, and nothing more will run on the page. Close this panel, then click the Redactron icon to start again.",
+    unreachable: "This panel can't reach Redactron's background service. Nothing will run on the page while it is disconnected. Try again, or open chrome://extensions and click Reload on Redactron.",
+  };
+  function showProblem(kind) {
+    const box = $("problem");
+    if (!kind) { if (box) box.hidden = true; return; }
+    if (box) { $("problem-text").textContent = PROBLEM_TEXT[kind]; $("retry").hidden = kind !== "unreachable"; box.hidden = false; }
+    setStatus("Not connected", "high");
+    // No stale request stays on screen: it could not be approved anyway.
+    clearInterval(countdownTimer); $("pending").replaceChildren(); $("pending").hidden = true; state = state ? { ...state, pending: null } : null;
+    $("stop").disabled = true;
   }
 
   function remaining(expiresAt) { return Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)); }
@@ -130,7 +172,7 @@
     const previousKey = state?.pending ? `${state.pending.kind}:${state.pending.proposalId || state.pending.choiceId}` : "";
     state = next;
     const waiting = next.pending ? (next.pending.kind === "confirm" ? " · waiting for your approval" : " · waiting for your choice") : "";
-    setStatus(next.running ? `Guiding · step ${next.stepNumber || 1}${waiting}` : "Idle · no guide running", next.pending ? "attention" : next.running ? "active" : "");
+    setStatus(next.running ? `Guiding · step ${next.stepNumber || 1}${waiting}` : "Connected · no guide running", next.pending ? "attention" : next.running ? "active" : "");
     $("goal").textContent = next.goal || "No guide is running. Start one from the Redactron popup.";
     // Phase 15: what was hidden from planning, as kinds and counts only (the worker never sends values).
     const p = next.running && next.protection, parts = [];
@@ -158,5 +200,14 @@
   }
 
   $("stop").addEventListener("click", trusted(() => { $("stop").disabled = true; send({ type: "STOP" }); }));
+  $("retry")?.addEventListener("click", trusted(() => { attempt = 0; showProblem(null); setStatus("Connecting…"); connect(); }));
+  // Phase 17: "Not connected" is no longer permanent. Before, a panel that gave up stayed disconnected even after the
+  // worker was answering the popup again, so the two showed opposite states. It now starts a fresh round of attempts
+  // when it is shown or focused, and when the worker itself sends anything (a guide starting broadcasts log entries).
+  // Reconnecting only asks for state: it grants nothing, and approvals still come only from the port's STATE.
+  function revive() { if (connected || retryPending || port || extensionGone()) return; attempt = 0; showProblem(null); setStatus("Connecting…"); connect(); }
+  document.addEventListener?.("visibilitychange", () => { if (document.visibilityState === "visible") revive(); });
+  if (typeof window !== "undefined") window.addEventListener?.("focus", revive);
+  try { chrome.runtime.onMessage.addListener((_message, sender) => { if (sender?.id === chrome.runtime.id && !sender.tab) revive(); }); } catch {}
   connect();
 })();

@@ -2,7 +2,7 @@
 // from the shipped code. It fails when a bundled package has no licence text or a licence outside the allowlist.
 // Inputs: dist/meta/*.json (esbuild metafiles written by `npm run build`). Output: THIRD_PARTY_NOTICES.txt.
 import { readFile, readdir, writeFile } from "node:fs/promises";
-import { join, resolve, dirname } from "node:path";
+import { join, resolve } from "node:path";
 import { NER_MODEL_BUNDLED } from "../src/nerRelease.js";
 
 const root = resolve(import.meta.dirname, "..");

@@ -4,7 +4,7 @@ import { describeCounts } from "../../src/userMessages.js";
 
 // Phase 15: checking is read-only; removing site storage is destructive, so it takes a second, explicit step that
 // says what will be deleted and what it can break. Key names and values never leave the page (src/content.js).
-export default function PageTools({ onScan, scanning, onScanExposure, onScrubExposure, exposureFindings=[], storageChecked=false }) {
+export default function PageTools({ disabled=false, onScan, scanning, onScanExposure, onScrubExposure, exposureFindings=[], storageChecked=false }) {
   const [confirming, setConfirming] = useState(false);
   const count = exposureFindings.length;
   const byArea = area => exposureFindings.filter(f => f.area === area).length;
@@ -14,11 +14,11 @@ export default function PageTools({ onScan, scanning, onScanExposure, onScrubExp
     <section className="r-stack" aria-labelledby="toolsHeading">
       <h2 id="toolsHeading">Page tools</h2>
       <div className="r-row">
-        <button type="button" className="r-button" onClick={onScan} aria-busy={scanning}>
+        <button type="button" className="r-button" onClick={onScan} aria-busy={scanning} disabled={disabled || scanning}>
           {scanning ? <Loader2 size={14} className="spin" aria-hidden="true" /> : <ScanEye size={14} aria-hidden="true" />}
           {scanning ? "Checking…" : "Check this page"}
         </button>
-        <button type="button" className="r-button" onClick={() => { setConfirming(false); onScanExposure(); }}>
+        <button type="button" className="r-button" disabled={disabled} onClick={() => { setConfirming(false); onScanExposure(); }}>
           <Database size={14} aria-hidden="true" />
           Check site storage
         </button>

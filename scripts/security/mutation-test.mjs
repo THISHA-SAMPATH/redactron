@@ -18,13 +18,13 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js"];
+const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
     find: `  if (message.approve && pending.requiresAcknowledgement && message.acknowledged !== true) return { ok: false, code: "ACKNOWLEDGEMENT_REQUIRED" };\n`, replace: "" },
   { id: "M02", inv: "INV-2", what: "side-panel sender check always passes", file: "src/background.js",
-    find: `function isSidePanelSender(sender){return !!sender&&`, replace: `function isSidePanelSender(sender){return true||!!sender&&` },
+    find: `function isSidePanelSender(sender){return(!!sender&&`, replace: `function isSidePanelSender(sender){return(true||!!sender&&` },
   { id: "M03", inv: "INV-2", what: "content script accepts messages without this extension's ID", file: "src/content.js",
     find: `|| sender?.id !== chrome.runtime.id) return false;`, replace: `) return false;` },
   { id: "M04", inv: "INV-3", what: "parked proposal not consumed on execution", file: "src/actionGrounder.js",
@@ -77,7 +77,7 @@ const MUTATIONS = [
     find: `  allowedActions = (Array.isArray(allowedActions) ? allowedActions : []).filter(action => GRANTABLE_ACTIONS.includes(action));`,
     replace: `  allowedActions = Array.isArray(allowedActions) ? allowedActions : [];` },
   // Phase 8 architecture fixes (tests/architecture.test.js).
-  { id: "M25", inv: "P8", what: "page scripts re-executed on every scan", file: "src/background.js",
+  { id: "M25", inv: "P8", what: "page scripts re-executed on every scan", file: "src/background/pageScripts.js",
     find: `if(probe?.result===true)return;`, replace: "" },
   { id: "M26", inv: "P8", what: "grounder state replaced on re-injection", file: "src/actionGrounder.js",
     find: `if(window.Redactron?.proposeAction)return;`, replace: "" },
@@ -92,9 +92,9 @@ const MUTATIONS = [
   // tests/privacyBoundary.test.js).
   { id: "M34", inv: "P13", what: "offscreen host accepts a job type other than NER_HOST_JOB", file: "src/nerHost.js",
     find: `message.type !== "NER_HOST_JOB") return false;`, replace: `message.type === "NONE") return false;` },
-  { id: "M35", inv: "P13", what: "retired model's IndexedDB cache is left on the device", file: "src/background.js",
+  { id: "M35", inv: "P13", what: "retired model's IndexedDB cache is left on the device", file: "src/background/migration.js",
     find: `  await removeRetiredModelCache();\n`, replace: `` },
-  { id: "M36", inv: "P13", what: "retired model's installed flag is left in storage", file: "src/background.js",
+  { id: "M36", inv: "P13", what: "retired model's installed flag is left in storage", file: "src/background/migration.js",
     find: `...staleErrorKeys,...RETIRED_MODEL_KEYS]`, replace: `...staleErrorKeys]` },
   { id: "M37", inv: "P13", what: "extension CSP allows a remote model host again", file: "manifest.json",
     find: `connect-src 'self';`, replace: `connect-src 'self' https://huggingface.co;` },
@@ -121,16 +121,61 @@ const MUTATIONS = [
     find: `panelEvent("executing","EXECUTING");`, replace: `panelEvent("done","STEP_DONE");` },
   { id: "M30", inv: "P9", what: "a failed or declined guide is reported as completed", file: "src/background.js",
     find: `status:"ended"};await persistGuidingSession();if(limit)`, replace: `status:"completed"};await persistGuidingSession();log("success","GOAL_SEQUENCE_COMPLETE");if(limit)` },
-  { id: "M31", inv: "P9", what: "browser pages are scripted instead of reported as unsupported", file: "src/background.js",
-    find: `return !/^https?:$/.test(parsed.protocol)||`, replace: `return false&&` },
+  // Phase 16: the check moved, unchanged, from src/background.js to src/pageAccess.js (shared with the popup).
+  { id: "M31", inv: "P9", what: "browser pages are scripted instead of reported as unsupported", file: "src/pageAccess.js",
+    find: `return !/^https?:$/.test(parsed.protocol) ||`, replace: `return false &&` },
   { id: "M32", inv: "P9", what: "page refusal reason echoed raw instead of from the fixed vocabulary", file: "src/userMessages.js",
     find: `Object.hasOwn(PAGE_REASONS, detail)) return`, replace: `detail) return \`\${base} (Reason: \${detail}.)\`; if (false) return` },
+  // Phase 16 connection recovery (tests/connectionRecovery.test.js).
+  { id: "M46", inv: "P16", what: "ending a session closes every session port, including a newer session's", file: "src/background.js",
+    find: `if(sessionId!==undefined&&bound!==sessionId)continue;`, replace: `` },
+  { id: "M47", inv: "P16", what: "side panel reconnects forever instead of stopping after its bounded attempts", file: "sidepanel/sidepanel.js",
+    find: `if (attempt >= RETRY_DELAYS_MS.length) { showProblem("unreachable"); return; }`, replace: `if (attempt >= RETRY_DELAYS_MS.length) attempt = RETRY_DELAYS_MS.length - 1;` },
+  { id: "M48", inv: "P16", what: "planning snapshot reused for the proposal although the page changed", file: "src/content.js",
+    find: `cached.version === pageVersion &&`, replace: `` },
+  // (M49, "planning snapshot reused across guide sessions", was tried and removed as an equivalent mutant: the cache
+  // only ever holds the active session's snapshot, it is cleared on a fresh BEGIN_SESSION and on END_SESSION, and
+  // PROPOSE_ACTION rejects any other session first. The session check in snapshotForProposal is defence in depth.)
+  { id: "M50", inv: "P16", what: "page messages go to every frame instead of the top frame only", file: "src/background/pageScripts.js",
+    find: `return chrome.tabs.sendMessage(tabId,message,{frameId:0});`, replace: `return chrome.tabs.sendMessage(tabId,message);` },
+  { id: "M51", inv: "P16", what: "an unreachable service worker is reported as an unreachable page", file: "popup-src/lib/worker.js",
+    find: `try { return await attempt(); } catch { return { ok: false, code: "WORKER_UNAVAILABLE" }; }`, replace: `try { return await attempt(); } catch { return { ok: false, code: "PAGE_UNAVAILABLE" }; }` },
+  { id: "M53", inv: "P16", what: "the generic ending reason replaces the specific block message in the side panel", file: "src/background.js",
+    find: `lastError&&!explained&&lastError.seq`, replace: `lastError&&lastError.seq` },
+  { id: "M52", inv: "P16", what: "page scripts that stopped listening are not replaced (start fails until the page is reloaded)", file: "src/background/pageScripts.js",
+    find: `await inject(tabId,{force:true});return request();`, replace: `throw error;` },
+  // Phase 17: page access and stale guides.
+  { id: "M54", inv: "P17", what: "a guided tab that navigates is not checked, so an approval for the old website stays on screen", file: "src/background.js",
+    find: `chrome.tabs.onUpdated?.addListener((tabId,changeInfo)=>{if(changeInfo&&("status" in changeInfo||"url" in changeInfo))endIfTabLeft(tabId);});`, replace: `` },
+  { id: "M55", inv: "P17", what: "an unreadable tab URL (activeTab withdrawn by a cross-site navigation) counts as the same website", file: "src/background.js",
+    find: `let now=null;try{now=tab?.url?new URL(tab.url).origin:null;}catch{}`, replace: `let now=origin;try{now=tab?.url?new URL(tab.url).origin:origin;}catch{}` },
+  { id: "M56", inv: "P17", what: "closing the guided tab does not end the guide", file: "src/background.js",
+    find: `chrome.tabs.onRemoved?.addListener(tabId=>{if(agentState.running&&tabId===agentState.tabId)stopAgent("TAB_CLOSED","error");});`, replace: `` },
+  { id: "M57", inv: "P17", what: "a tab Chrome gives no access to is shown as usable (false Ready)", file: "src/pageAccess.js",
+    find: `return !tab?.url ? "no-access" :`, replace: `return !tab?.url ? "supported" :` },
+  { id: "M58", inv: "P17", what: "the popup chip says Ready without page access", file: "popup-src/components/Header.jsx",
+    find: `page === "no-access" ? ["No page access", " r-chip-attention"]`, replace: `page === "no-access" ? ["Ready", ""]` },
+  { id: "M59", inv: "P17", what: "a side panel that gave up stays Not connected while the worker answers again", file: "sidepanel/sidepanel.js",
+    find: `function revive() { if (connected`, replace: `function revive() { return; if (connected` },
+  { id: "M60", inv: "P17", what: "messages from page scripts make the side panel reconnect", file: "sidepanel/sidepanel.js",
+    find: `if (sender?.id === chrome.runtime.id && !sender.tab) revive();`, replace: `revive();` },
+  { id: "M61", inv: "P17", what: "an SSN written with spaces around the hyphens is not hidden", file: "src/redaction.js",
+    find: String.raw`regex: /\b\d{3}( ?)-\1\d{2}\1-\1\d{4}\b/g`, replace: String.raw`regex: /\b\d{3}-\d{2}-\d{4}\b/g` },
+  { id: "M62", inv: "P17", what: "a card number wrapped onto a second line is not hidden", file: "src/redaction.js",
+    find: String.raw`regex: /\b\d(?:(?:[ -]|\r?\n)?\d){12,18}\b/g`, replace: String.raw`regex: /\b\d(?:[ -]?\d){12,18}\b/g` },
+  { id: "M63", inv: "P17", what: "the diagnostics report copies any logged code, so free text could reach a public issue", file: "popup-src/lib/diagnostics.js",
+    find: `&& typeof entry.code === "string" && CODE.test(entry.code) &&`, replace: `&& entry.code &&` },
 ];
 
 const filters = process.argv.slice(2);
 const selected = MUTATIONS.filter(m => !filters.length || filters.some(f => m.id === f || m.inv === f));
 const work = mkdtempSync(join(tmpdir(), "redactron-mutation-"));
 const vitest = join(repo, "node_modules", "vitest", "vitest.mjs");
+
+function anchorPattern(find) {
+  const escape = c => c.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  return new RegExp(find.trim().split(/\s+/).map(token => [...token].map(escape).join("\\s*")).join("\\s+"), "g");
+}
 
 function run() {
   const result = spawnSync(process.execPath, [vitest, "run", ...SUITES, "--reporter=dot", "--testTimeout=8000"], { cwd: work, encoding: "utf8", env: { ...process.env, CI: "1", FORCE_COLOR: "0" }, timeout: 600000 });
@@ -154,9 +199,12 @@ try {
   const rows = [];
   for (const m of selected) {
     const path = join(work, m.file), pristine = readFileSync(join(repo, m.file), "utf8");
-    const occurrences = pristine.split(m.find).length - 1;
-    if (occurrences !== 1) { rows.push({ ...m, status: "STALE", summary: `anchor found ${occurrences}×` }); exitCode = 1; continue; }
-    writeFileSync(path, pristine.replace(m.find, m.replace));
+    // Anchors are matched with any amount of whitespace between their characters (and at least some where the anchor
+    // has a space), so reformatting a file does not make them stale; every character must still appear, in order, exactly once.
+    const occurrences = [...pristine.matchAll(anchorPattern(m.find))];
+    if (occurrences.length !== 1) { rows.push({ ...m, status: "STALE", summary: `anchor found ${occurrences.length}×` }); exitCode = 1; continue; }
+    const at = occurrences[0];
+    writeFileSync(path, pristine.slice(0, at.index) + m.replace + pristine.slice(at.index + at[0].length));
     try { const r = run(); rows.push({ ...m, status: r.failed ? "KILLED" : "SURVIVED", summary: r.summary }); if (!r.failed) exitCode = 1; }
     finally { writeFileSync(path, pristine); }
     const last = rows.at(-1); console.log(`${last.status.padEnd(8)} ${m.id} ${m.inv.padEnd(6)} ${m.what} — ${last.summary}`);

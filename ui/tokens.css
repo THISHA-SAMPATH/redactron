@@ -63,6 +63,9 @@ h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacin
 .r-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius); padding: var(--space); }
 .r-hint { color: var(--muted); font-size: 12px; }
 .r-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+/* Phase 16: the hidden attribute always wins. Without this, a class that sets display (.r-stack, .r-note) showed an
+   element that the script had hidden (the side panel's empty problem box was visible while connected). */
+[hidden] { display: none !important; }
 .r-stack { display: flex; flex-direction: column; gap: 8px; }
 
 /* Status words always carry the meaning; the colour and the dot only repeat it. */
@@ -74,6 +77,8 @@ h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacin
 .r-chip-active::before { background: var(--ok); }
 .r-chip-attention { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 .r-chip-attention::before { background: var(--warn); }
+.r-chip-high { background: var(--high-bg); color: var(--high); border-color: var(--high); }
+.r-chip-high::before { background: var(--high); }
 
 .r-note { border-radius: var(--radius); padding: 8px 10px; font-size: 12px; border: 1px solid var(--hairline); background: var(--card); overflow-wrap: anywhere; }
 .r-note-ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }

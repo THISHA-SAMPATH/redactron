@@ -13,13 +13,18 @@ For a maintainer preparing a release candidate. Every box needs a recorded resul
 
 | Command | Expected | Notes |
 |---|---|---|
+| `npm audit --audit-level=high` | 0 vulnerabilities | CI runs the same |
+| `npm run lint` | no problems | ESLint 10 |
+| `npm run typecheck` | no errors | core decision modules (`tsconfig.json`) |
+| `npm run format:check` | all files formatted | `src/background.js`, `src/background/` |
 | `npm test` | all pass | unit and integration, mocked chrome APIs |
 | `npm run test:e2e` | all pass | Playwright Chromium: real extension, form-submission bypasses, secret fields, accessibility |
 | `npm run test:mutation` | every mutation killed | security mutation suite |
 | `npm run bench:lock` | "33 locked files unchanged" | historical benchmark record |
 | `npm run test:native -- --browser=chrome` | all checks pass | headed; real toolbar popup and native side panel |
 | `npm run test:lifecycle` | all checks pass | headed, about 4 minutes; real idle service-worker termination; check 12 fails if any offscreen document is created |
-| `npm run package` | writes `dist/redactron-chrome-mv3.zip` and its SHA-256 | fails if any runtime or linked file is missing |
+| `npm run package` (twice) | writes `dist/redactron-chrome-mv3.zip` and its SHA-256; both runs give the same SHA-256 | fails if any runtime or linked file, or a module the worker imports, is missing |
+| `node benchmarks/js/phase17_rules.mjs` | report written | only if `src/redaction.js` changed: compare with `--before` and record the change |
 
 ## 3. Package audit
 

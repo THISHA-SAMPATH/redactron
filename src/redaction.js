@@ -22,8 +22,10 @@
     // holder-type code. Page text stays strict: case-insensitive matching flagged booking codes.
     { type: "PAN", regex: /\b[A-Za-z]{5}[0-9]{4}[A-Za-z]\b/g, validate: panCheck },
     { type: "AADHAAR", regex: /\b[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}\b/g, validate: verhoeffCheck },
-    { type: "SSN", regex: /\b\d{3}-\d{2}-\d{4}\b/g },
-    { type: "CREDIT_CARD", regex: /\b\d(?:[ -]?\d){12,18}\b/g, validate: luhnCheck },
+    // Phase 17: also "123 - 45 - 6789" (the same spacing on both sides of both hyphens; a backreference keeps it consistent).
+    { type: "SSN", regex: /\b\d{3}( ?)-\1\d{2}\1-\1\d{4}\b/g },
+    // Phase 17: a card number may be wrapped onto a second line ("5369 6146\n9288 0497"); still 13–19 digits and Luhn-checked.
+    { type: "CREDIT_CARD", regex: /\b\d(?:(?:[ -]|\r?\n)?\d){12,18}\b/g, validate: luhnCheck },
     // IBAN: any case, compact or in groups of 4, and only if the ISO 13616 country length and
     // ISO 7064 mod-97 checksum both hold (part numbers and booking codes rarely pass).
     { type: "IBAN", regex: /\b[A-Za-z]{2}\d{2}(?: ?[A-Za-z0-9]{4}){2,7}(?: ?[A-Za-z0-9]{1,4})?\b/g, validate: ibanCheck },

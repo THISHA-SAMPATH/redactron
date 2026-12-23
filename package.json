@@ -8,6 +8,9 @@
     "build:popup": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic --metafile=dist/meta/popup.json",
     "build:workers": "esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js --metafile=dist/meta/nerWorker.json",
     "test": "vitest run --exclude \"tests/e2e/**\"",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "format:check": "npx --yes prettier@3.3.3 --check src/background.js src/background",
     "test:e2e": "npm run build && playwright test --config tests/e2e/playwright.config.js",
     "test:native": "npm run build && node scripts/native/verify-native-chrome.mjs",
     "test:native:chrome": "npm run build && node scripts/native/verify-native-chrome.mjs --browser=chrome",
@@ -29,8 +32,12 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
     "esbuild": "^0.28.2",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
+    "typescript": "6.0.3",
     "vitest": "4.1.12"
   }
 }

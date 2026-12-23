@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { collectSensitiveTokens, deterministicPlan, decomposeGoal, hydrateGoalValue, redactText as goalRedact } from "../src/agentLoop.js";
+import { workerSource } from "./workerSource.js";
 import { createPendingConfirmation, createPendingChoice, evaluateDecision, evaluateChoice, panelView, sanitizeSummary } from "../src/confirmationBroker.js";
 
 const root = new URL("../", import.meta.url);
@@ -116,12 +117,12 @@ async function loadPage() {
   let listener;
   const chrome = { runtime: { id: "ext", onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async message => { sent.push(message); return {}; },
     connect: () => { const port = { posted: [], onDisconnect: { addListener(fn) { port.drop = fn; } }, postMessage(message) { port.posted.push(message); }, disconnect() { port.closed = true; } }; ports.push(port); return port; } } };
-  const context = { window, document, chrome, crypto: globalThis.crypto, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, MutationObserver: function () {}, setTimeout, clearTimeout, setInterval, clearInterval };
+  const context = { window, document, chrome, crypto: globalThis.crypto, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, removeEventListener() {} /* the submit guard disarms itself 1.5 s after a click (Phase 15) */, MutationObserver: function () {}, setTimeout, clearTimeout, setInterval, clearInterval };
   for (const file of ["src/tokenVault.js", "src/actionGrounder.js"]) runInNewContext(await source(file), context);
   window.Redactron.resolveElement = () => target;
   window.Redactron.extractSnapshot = async () => ({ snapshot: { elements } });
   runInNewContext(await source("src/content.js"), context);
-  const call = message => new Promise(resolve => { if (listener(message, { id: "ext" }, resolve) === false) {} });
+  const call = message => new Promise(resolve => { if (listener(message, { id: "ext" }, resolve) === false) { /* answered synchronously */ } });
   return { created, sent, ports, target, call, window };
 }
 
@@ -250,7 +251,7 @@ describe("service worker confirmation flow", () => {
     const noAnswer = (msg, sender) => Promise.race([env.message(msg, sender), new Promise(resolve => setTimeout(() => resolve("no handler"), 50))]);
     for (const sender of [POPUP, { id: "ext", tab: { id: 7 }, url: "https://example.test/compose" }, { id: "ext", url: "chrome-extension://ext/sidepanel/sidepanel.html" }])
       await expect(noAnswer({ type: "AGENT_CANDIDATE_SELECTED", sessionId: "x", rid: "r1" }, sender)).resolves.toBe("no handler");
-    const background = await source("src/background.js"), app = await source("popup-src/App.jsx"), log = await source("popup-src/components/ActivityLog.jsx");
+    const background = await workerSource(), app = await source("popup-src/App.jsx"), log = await source("popup-src/components/ActivityLog.jsx");
     expect(background).not.toContain("AGENT_CANDIDATE_SELECTED");
     expect(background).not.toMatch(/entry\.candidates=/);
     expect(app + log).not.toMatch(/AGENT_CANDIDATE_SELECTED|onChooseCandidate|chooseCandidate/);

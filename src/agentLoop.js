@@ -105,7 +105,7 @@ function milestoneBoost(goal,snapshot,element,sequence){
   return 0;
 }
 
-function validateDisambiguation(proposal,snapshot,goal=""){
+function validateDisambiguation(proposal,snapshot,_goal=""){
   if(proposal?.action!=="disambiguate"||!Array.isArray(proposal.candidates)||proposal.candidates.length<2||proposal.candidates.length>3)return{action:"unclear",reason:"Invalid candidate choice."};
   const seen=new Set(),candidates=[];
   for(const candidate of proposal.candidates){

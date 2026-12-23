@@ -26,3 +26,4 @@ main { margin-top: 10px; }
 .sp-last:not(:empty) { padding: 8px 10px; border: 1px solid var(--hairline); background: var(--card); color: var(--ink); }
 .sp-last-done { color: var(--ok) !important; background: var(--ok-bg) !important; border-color: var(--ok) !important; }
 .sp-last-blocked, .sp-last-error { color: var(--high) !important; background: var(--high-bg) !important; border-color: var(--high) !important; }
+.sp-tagline { font-size: 11px; margin-top: 1px; }

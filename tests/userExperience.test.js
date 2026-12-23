@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
+import { workerSource } from "./workerSource.js";
 import { MESSAGES, PAGE_REASONS, userMessage, describePlaceholder, RISK_TEXT } from "../src/userMessages.js";
 
 const root = new URL("../", import.meta.url);
@@ -15,12 +16,13 @@ const EMAIL = "alice.secret@example.test"; // synthetic
 
 describe("message catalogue", () => {
   it("has text for every code the service worker logs, puts in the panel or returns to the popup", async () => {
-    const bg = await source("src/background.js");
+    const bg = await workerSource();
     const codes = new Set([
-      ...[...bg.matchAll(/log\("[a-z]+","([A-Z_]+)"/g)].map(m => m[1]),
-      ...[...bg.matchAll(/panelEvent\("[a-z]+","([A-Z_]+)"/g)].map(m => m[1]),
-      ...[...bg.matchAll(/fail\("([A-Z_]+)"\)/g)].map(m => m[1]),
-      ...[...bg.matchAll(/code:"([A-Z_]+)"/g)].map(m => m[1]),
+      // Whitespace-tolerant: src/background.js is formatted (Phase 17), the minified layout before matched without spaces.
+      ...[...bg.matchAll(/log\(\s*"[a-z]+",\s*"([A-Z_]+)"/g)].map(m => m[1]),
+      ...[...bg.matchAll(/panelEvent\(\s*"[a-z]+",\s*"([A-Z_]+)"/g)].map(m => m[1]),
+      ...[...bg.matchAll(/fail\(\s*"([A-Z_]+)"\s*\)/g)].map(m => m[1]),
+      ...[...bg.matchAll(/code:\s*"([A-Z_]+)"/g)].map(m => m[1]),
     ]);
     for (const code of ["MODEL_NOT_INSTALLED", "UNAUTHORIZED_CALLER", "PAGE_UNAVAILABLE"]) expect(codes.has(code)).toBe(true); // the scan worked
     const missing = [...codes].filter(code => !Object.hasOwn(MESSAGES, code));
@@ -270,7 +272,7 @@ async function loadPanel() {
   const document = fakeDocument();
   const posted = []; let onMessage;
   const port = { postMessage: m => posted.push(m), onMessage: { addListener: fn => { onMessage = fn; } }, onDisconnect: { addListener() {} } };
-  const chrome = { runtime: { connect: () => port } };
+  const chrome = { runtime: { id: "unit-extension", connect: () => port } };
   runInNewContext(await source("sidepanel/sidepanel.js"), { document, chrome, setTimeout, clearTimeout, setInterval, clearInterval, Date, Number, Object, String, Math });
   const $ = id => document.getElementById(id);
   const buttons = () => { const out = []; const walk = n => n.children.forEach(c => { if (c.tagName === "BUTTON") out.push(c); walk(c); }); walk($("pending")); return out; };
@@ -351,7 +353,7 @@ describe("side panel", () => {
     });
     p.push({ running: false, goal: "", pending: null, last: { kind: "error", code: "CONFIRMATION_EXPIRED", ts: 99 } });
     expect(p.$("last").textContent).toBe("Not done: The approval request expired. Nothing was done on the page.");
-    expect(p.$("status").textContent).toBe("Idle · no guide running");
+    expect(p.$("status").textContent).toBe("Connected · no guide running");
   });
 
   it("counts down and locks the buttons when the request expires", async () => {

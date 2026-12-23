@@ -3,33 +3,63 @@ name: CI
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "17 3 * * *" # nightly: the slow mutation run
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# Third-party actions are pinned to full commit SHAs (the tag each SHA had when pinned is in the comment).
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
       - name: Install Node dependencies
         run: npm ci
+      - name: Dependency audit (high and critical fail the build)
+        run: npm audit --audit-level=high
+      - name: Lint
+        run: npm run lint
+      - name: Type check (core decision modules)
+        run: npm run typecheck
+      - name: Formatting (formatted files only)
+        run: npm run format:check
       - name: Generate deterministic benchmark corpus v2
         run: npm run bench:corpus
       - name: Unit and governance tests
         run: npm test
+      - name: Locked benchmark files are unchanged
+        run: npm run bench:lock
       - name: Build extension bundles
         run: npm run build
+      - name: Package twice; the store zip must be byte-identical (deterministic build)
+        shell: bash
+        run: |
+          npm run package | tee "$RUNNER_TEMP/first.txt"
+          cp dist/redactron-chrome-mv3.zip "$RUNNER_TEMP/first.zip"
+          npm run package | tee "$RUNNER_TEMP/second.txt"
+          cmp "$RUNNER_TEMP/first.zip" dist/redactron-chrome-mv3.zip
+          grep '^SHA-256' "$RUNNER_TEMP/second.txt" | tee dist/redactron-chrome-mv3.zip.sha256
+      - name: Keep the package and its checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: redactron-chrome-mv3
+          path: |
+            dist/redactron-chrome-mv3.zip
+            dist/redactron-chrome-mv3.zip.sha256
+          retention-days: 30
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Install virtual display for extension E2E
@@ -43,3 +73,22 @@ jobs:
         run: |
           python benchmarks/generate_eval_corpus.py --out "$RUNNER_TEMP/redactron-eval-corpus.jsonl" --seed 2027
           python -c 'import json, os; p=os.path.join(os.environ["RUNNER_TEMP"], "redactron-eval-corpus.jsonl"); rows=[json.loads(line) for line in open(p, encoding="utf-8")]; assert len(rows)==160 and len({r["identity_id"] for r in rows})==160, f"unexpected corpus: {len(rows)} rows"; print(f"verified {len(rows)} identity-isolated evaluation records")'
+
+  # Every injected security defect must be caught. About 10 minutes, so nightly and on demand, not on every push.
+  mutation:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Security mutation tests
+        run: npm run test:mutation

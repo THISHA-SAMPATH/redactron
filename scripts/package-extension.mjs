@@ -42,9 +42,24 @@ const packaged = files.filter(path => {
 // Refuse to ship a package that misses anything the extension loads at runtime.
 const names = new Set(packaged.map(path => path.split(sep).join("/")));
 const manifestJson = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
-const background = await readFile(join(root, manifestJson.background.service_worker), "utf8");
-const runtimeNeeds = [manifestJson.background.service_worker, manifestJson.action.default_popup, manifestJson.side_panel.default_path,
-  ...[...background.matchAll(/files:\s*\[([^\]]+)\]/g)].flatMap(m => [...m[1].matchAll(/["']([^"']+)["']/g)].map(f => f[1])),
+// Phase 17: the service worker is split into modules (src/background/). Follow its static imports so every module it
+// loads, and every page script or stylesheet any of them injects, must be in the package.
+const workerModules = [];
+async function followImports(file) {
+  if (workerModules.includes(file)) return;
+  workerModules.push(file);
+  const text = await readFile(join(root, file), "utf8"), dir = file.split("/").slice(0, -1);
+  for (const [, spec] of text.matchAll(/^\s*(?:import|export)\s[^;]*?from\s+["'](\.{1,2}\/[^"']+)["']/gm)) {
+    const parts = [...dir];
+    for (const piece of spec.split("/")) { if (piece === "..") parts.pop(); else if (piece !== ".") parts.push(piece); }
+    await followImports(parts.join("/"));
+  }
+}
+await followImports(manifestJson.background.service_worker);
+const workerText = (await Promise.all(workerModules.map(file => readFile(join(root, file), "utf8")))).join("\n");
+const injected = [...workerText.matchAll(/(?:files:\s*|PAGE_SCRIPTS\s*=\s*)\[([^\]]+)\]/g)].flatMap(m => [...m[1].matchAll(/["']([^"']+)["']/g)].map(f => f[1]));
+if (!injected.includes("src/content.js")) throw new Error("could not find the page scripts the service worker injects");
+const runtimeNeeds = [...workerModules, manifestJson.action.default_popup, manifestJson.side_panel.default_path, ...injected,
   ...(NER_MODEL_BUNDLED ? [...NER_RUNTIME, ...NER_HOST] : [])];
 // Phase 15 (owner decision): the offscreen permission and 'wasm-unsafe-eval' are declared only by a build that bundles a
 // NER model. A rules-only package that asks for either, or a NER package that lacks either, is refused.

@@ -89,7 +89,7 @@ test("unpacked MV3 extension stays local, excludes cloaked fields, approves only
   // the identical extension-origin sender check and runs the identical code.
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/sidepanel/sidepanel.html`);
-  await expect(panel.locator("#status")).toHaveText(/Idle|Guiding/);
+  await expect(panel.locator("#status")).toHaveText(/no guide running|Guiding/); // Phase 16: "Idle" became "Connected · no guide running"
 
   await popup.locator("#goalInput").fill("click Continue");
   await popup.getByRole("button", { name: /start guiding/i }).click();

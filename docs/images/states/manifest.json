@@ -81,12 +81,12 @@
     },
     {
       "file": "docs/images/states/sidepanel-reconnecting.png",
-      "shows": "Right after the service worker was stopped: \"Reconnecting to Redactron…\"",
+      "shows": "Right after the service worker was stopped: \"Reconnecting to Redactron… (attempt 1 of 6)\"",
       "how": "ServiceWorker.stopAllWorkers over CDP."
     },
     {
       "file": "docs/images/states/sidepanel-recovered.png",
-      "shows": "After reconnecting: \"Idle · no guide running\" / \"Not done: Redactron restarted, so the guide was ended. No action was taken. Start again from the Redactron popup.\"",
+      "shows": "After reconnecting: \"Connected · no guide running\" / \"Not done: Redactron restarted, so the guide was ended. No action was taken. Start again from the Redactron popup.\"",
       "how": "Panel reconnected on its own (port retry)."
     },
     {

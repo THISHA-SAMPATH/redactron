@@ -40,13 +40,43 @@
   }
   function closeSessionPort() { clearInterval(pingTimer); pingTimer = null; const port = sessionPort; sessionPort = null; try { port?.disconnect(); } catch {} }
   function endWithNotice(code) {
-    activeSession = null; vault.wipe(); closeSessionPort();
+    activeSession = null; vault.wipe(); closeSessionPort(); unwatchPage();
     window.Redactron.cancelProposal();
     window.Redactron.showEnded(END_NOTICES[code] || END_NOTICES.SESSION_LOST);
   }
 
   async function buildRedactedSnapshot() {
     return window.Redactron.extractSnapshot({maxElements:250,detectSensitive:texts=>chrome.runtime.sendMessage({type:"NER_DETECT",texts}),vault:activeSession?vault:null});
+  }
+
+  /* Phase 16: each guided step read the whole page twice: once for planning (GET_SNAPSHOT) and again, a few
+   * milliseconds later, to ground the proposal. While a session is active, any DOM change, scroll or resize bumps
+   * `pageVersion`; the planning snapshot is reused for the proposal only if nothing changed since it was taken, it
+   * belongs to this session and it is under 2 s old. It is used once. Execution always re-reads the page. Redactron's
+   * own information bar ([data-redactron-ui]) does not count as a change. The observer runs only during a session. */
+  let pageVersion = 0, planningSnapshot = null, pageObserver = null;
+  const bump = () => { pageVersion++; };
+  const ownUi = node => node?.nodeType === 1 && !!node.closest?.("[data-redactron-ui]");
+  // Without a working observer nothing is ever reused (snapshotForProposal requires pageObserver).
+  function watchPage() {
+    if (pageObserver) return;
+    try {
+      const observer = new MutationObserver(records => { if (records.some(r => !ownUi(r.target) && !(r.type === "childList" && [...r.addedNodes, ...r.removedNodes].every(ownUi)))) bump(); });
+      observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+      pageObserver = observer;
+      addEventListener("scroll", bump, { capture: true, passive: true }); addEventListener("resize", bump, { passive: true });
+    } catch { pageObserver = null; }
+  }
+  function unwatchPage() {
+    planningSnapshot = null;
+    if (!pageObserver) return;
+    pageObserver.disconnect(); pageObserver = null;
+    removeEventListener("scroll", bump, { capture: true }); removeEventListener("resize", bump);
+  }
+  function snapshotForProposal(sessionId) {
+    const cached = planningSnapshot; planningSnapshot = null;
+    if (pageObserver && cached && cached.sessionId === sessionId && cached.version === pageVersion && Date.now() - cached.at < 2000) return Promise.resolve(cached.result);
+    return buildRedactedSnapshot();
   }
   // Phase 15: the submit guard (actionGrounder.js) cancelled a form submission that page script started after an
   // approved action had already reported back. Tell the service worker, which ends the guide and says why.
@@ -60,7 +90,10 @@
     switch (msg.type) {
       case "SCAN_PAGE":
       case "GET_SNAPSHOT": {
+        const version = pageVersion, at = Date.now(), forSession = msg.type === "GET_SNAPSHOT" && activeSession && msg.sessionId === activeSession ? activeSession : null;
         buildRedactedSnapshot().then(result => {
+          // Kept only if the page did not change while it was being built.
+          planningSnapshot = pageObserver && forSession && result?.snapshot && version === pageVersion && activeSession === forSession ? { sessionId: forSession, version, at, result } : null;
           sendResponse(result);
         }).catch(() => sendResponse({ ok: false, code: "SCAN_FAILED" }));
         return true;
@@ -68,7 +101,7 @@
 
       case "PROPOSE_ACTION": {
         if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ok:false,reason:"session_mismatch"}); return false; }
-        buildRedactedSnapshot()
+        snapshotForProposal(msg.sessionId)
           .then(({snapshot})=>window.Redactron.proposeAction(msg.action,snapshot.elements,{proposalId:msg.proposalId,expiresAt:Number.isFinite(msg.expiresAt)?msg.expiresAt:undefined,...guideContext(msg)}))
           .then(result=>sendResponse(result),()=>sendResponse({ok:false,reason:"snapshot_unavailable"}));
         return true; // async response
@@ -97,7 +130,7 @@
         if (typeof msg.sessionId !== "string" || !msg.sessionId) { sendResponse({ok:false}); return false; }
         let fresh = false;
         if (activeSession !== msg.sessionId) {
-          vault.wipe(); activeSession = msg.sessionId; openSessionPort(msg.sessionId); fresh = true;
+          vault.wipe(); planningSnapshot = null; activeSession = msg.sessionId; openSessionPort(msg.sessionId); fresh = true; watchPage();
           // Liveness port could not be opened: the session is already ended in this page.
           if (activeSession !== msg.sessionId) { sendResponse({ok:false,code:"SESSION_LOST"}); return false; }
         }
@@ -113,7 +146,7 @@
       case "END_SESSION": {
         if (!msg.sessionId || activeSession === msg.sessionId) {
           if (Object.hasOwn(END_NOTICES, msg.reason) && msg.reason !== "SESSION_LOST") endWithNotice(msg.reason);
-          else { activeSession = null; vault.wipe(); closeSessionPort(); window.Redactron.cancelProposal(); window.Redactron.hideGuide(); }
+          else { activeSession = null; vault.wipe(); closeSessionPort(); unwatchPage(); window.Redactron.cancelProposal(); window.Redactron.hideGuide(); }
         }
         sendResponse({ok:true}); return false;
       }
@@ -135,5 +168,5 @@
   });
 
   function waitForDomSettle(){return new Promise(resolve=>{let quietTimer,finished=false;const observer=new MutationObserver(()=>{clearTimeout(quietTimer);quietTimer=setTimeout(done,450);});function done(){if(finished)return;finished=true;observer.disconnect();clearTimeout(quietTimer);resolve();}observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true});quietTimer=setTimeout(done,450);setTimeout(done,1200);});}
-  addEventListener("pagehide", () => { vault.wipe(); activeSession = null; closeSessionPort(); exposureEntries.clear(); });
+  addEventListener("pagehide", () => { vault.wipe(); activeSession = null; closeSessionPort(); unwatchPage(); exposureEntries.clear(); });
 })();

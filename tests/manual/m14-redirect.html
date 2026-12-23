@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>M14 — page that moves to another site</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem}#left{font-size:2rem;font-weight:700}</style>
+</head>
+<body>
+<h1>M14: this tab moves to a different site</h1>
+<p>Synthetic page for docs/compatibility/MANUAL_CHECKS.md, check M14. Served from <code>http://127.0.0.1:8765</code>, it sends this tab to <code>http://localhost:8765/m11-form.html</code> (a different origin) when the countdown ends. Chrome withdraws Redactron's access at that moment.</p>
+<p>Click the Redactron icon now and keep the popup open.</p>
+<p>Moving in <span id="left">20</span> s. <button type="button" id="go">Move now</button></p>
+<script>
+  const target = `${location.protocol}//localhost:${location.port}/m11-form.html`;
+  let left = 20;
+  const go = () => { location.href = target; };
+  document.getElementById("go").addEventListener("click", go);
+  setInterval(() => { left -= 1; document.getElementById("left").textContent = String(Math.max(0, left)); if (left === 0) go(); }, 1000);
+</script>
+</body>
+</html>

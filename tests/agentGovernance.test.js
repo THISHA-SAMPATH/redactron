@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { createCapability, authorizeCapability, cancelCapability } from "../src/capabilityBroker.js";
@@ -6,6 +6,7 @@ import { appendReceipt, verifyLedger } from "../src/auditLedger.js";
 import { readdir, access } from "node:fs/promises";
 import { collectSensitiveTokens, decomposeGoal, getGuidePhase, deterministicPlan, validateDisambiguation } from "../src/agentLoop.js";
 import { scoreDescriptors } from "../src/semanticFallback.js";
+import { workerSource } from "./workerSource.js";
 import { createGuidingSession, recordCompletedStep, wasStepCompleted } from "../src/guidingSession.js";
 
 const root = new URL("../", import.meta.url);
@@ -89,9 +90,10 @@ describe("Phase 4 governance boundary", () => {
     const csp=manifest.content_security_policy.extension_pages;
     expect(csp).toMatch(/(^|;)\s*connect-src 'self';/);
     expect(csp).not.toMatch(/https?:/);
-    const background=await source("src/background.js");
+    const background=await workerSource();
     expect(background).not.toMatch(/\bfetch\s*\(/);
-    expect(background).toContain("deterministicPlan(phase.planningGoal,planningSnapshot,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic})");
+    const compact=text=>text.replace(/\s+/g,""); // the worker is formatted; the check is on the token sequence
+    expect(compact(background)).toContain("deterministicPlan(phase.planningGoal,planningSnapshot,{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic})");
     expect(background).not.toMatch(/proposalFromScores|buildUserPrompt|requestLlm|LLM_HOST_JOB|LLM_RESULT|PREPARE_LOCAL_MODEL_DOWNLOAD|permissions\.(request|contains)/);
     expect(background).toContain("chrome.storage.session.set");
     expect(background).toContain("WAIT_FOR_SETTLE");
@@ -123,7 +125,7 @@ describe("Phase 4 governance boundary", () => {
     expect(app).toContain("createGuideStarter");expect(app).toContain('userMessage("START_FAILED")');expect(await source("src/userMessages.js")).toMatch(/START_FAILED: "The guide couldn't start\. " \+ NOTHING/);
     // Behaviour of the start sequence itself is covered in tests/sessionLifecycle.test.js.
     expect(app).not.toMatch(/AGENT_CANDIDATE_SELECTED|chooseCandidate/);   // the side panel is the only chooser
-    expect(app).toContain('chrome.runtime.sendMessage({ type: "STOP_AGENT" })');
+    expect(app).toContain('ask({ type: "STOP_AGENT" })');
     // Candidate choice moved out of the page: the grounder has no chooser; stale choices are rejected by the broker.
     expect(grounder).not.toContain("chooseCandidates");expect(grounder).not.toContain("selectCandidate");
     expect(await source("src/confirmationBroker.js")).toContain('"INVALID_CHOICE"');
@@ -292,12 +294,12 @@ describe("Phase 4 governance boundary", () => {
 
   it("generalizes built-in matching; the host and popup offer no model",async()=>{
     expect(deterministicPlan("open confidential billing panel",{elements:[{rid:"r10",tag:"button",role:"button",accessibleName:"Play",disabled:false}]}).action).toBe("unclear");
-    const host=await source("src/nerHost.js"),background=await source("src/background.js"),settings=await source("popup-src/components/SettingsPanel.jsx");
+    const host=await source("src/nerHost.js"),background=await workerSource(),settings=await source("popup-src/components/SettingsPanel.jsx");
     expect(host).toContain('message.type !== "NER_HOST_JOB"');
     expect(host).not.toMatch(/llm|semantic\/|type: "module"/i);
     expect(settings).toContain("Built-in on-device planner (keyword and spelling matching). No model is downloaded or run.");
     expect(settings).not.toMatch(/Download optional|Hugging Face|llmReady/);
-    expect(background).toContain('sendResponse({planner:"built-in",audit})');
+    expect(background.replace(/\s+/g,"")).toContain('sendResponse({planner:"built-in",audit})');
     expect(background).not.toMatch(/\bfetch\s*\(/);
     const scores=scoreDescriptors("open billing overview",["link: Billing Overview (in Admin)","button: Save"]);
     expect(scores[0]).toBeGreaterThan(scores[1]);

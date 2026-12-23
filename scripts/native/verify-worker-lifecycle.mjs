@@ -45,7 +45,7 @@ const manifest = JSON.parse(await readFile(path.join(ext, "manifest.json"), "utf
 await writeFile(path.join(ext, "manifest.json"), JSON.stringify(manifest));
 
 const cdp = launchPipe(exe, [`--user-data-dir=${profile}`, "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "about:blank"]);
-const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1);
+const t0 = Date.now();
 let extId = null; const swLog = [], offscreenLog = [];
 const isSw = info => info.type === "service_worker" && extId && info.url === `chrome-extension://${extId}/src/background.js`;
 const isOffscreen = info => extId && info.url.startsWith(`chrome-extension://${extId}/src/nerHost.html`);
@@ -55,7 +55,6 @@ cdp.on(m => {
   if (m.method === "Target.targetDestroyed") { const i = live.get(m.params.targetId); live.delete(m.params.targetId); if (i && isSw(i)) swLog.push({ event: "stopped", t: Date.now() }); if (i && isOffscreen(i)) offscreenLog.push({ event: "closed", t: Date.now() }); }
 });
 const swAlive = () => [...live.values()].some(isSw);
-const lastSwEvent = () => swLog.at(-1);
 async function waitFor(pred, ms, step = 250) { const end = Date.now() + ms; while (Date.now() < end) { const v = await pred(); if (v) return v; await sleep(step); } return null; }
 async function openTab(url) { const { targetId } = await cdp.send("Target.createTarget", { url }); const s = await cdp.attach(targetId); return { targetId, s }; }
 const closeTab = targetId => cdp.send("Target.closeTarget", { targetId }).catch(() => {});
@@ -110,7 +109,7 @@ try {
   const pending = await waitFor(async () => /\bApprove\b/.test(await pendingText()), 15_000);
   check("7. guide started and an approval is pending", start?.ok === true && !!pending, JSON.stringify(start));
   await closeTab(popup.targetId);
-  const swEventsBefore = swLog.length, holdStart = Date.now();
+  const swEventsBefore = swLog.length;
   await sleep(HOLD_MS);
   const restartsDuringHold = swLog.slice(swEventsBefore).filter(e => e.event === "stopped").length;
   check(`8. worker stays alive for ${HOLD_MS / 1000} s of real idle while an approval is pending (panel + page pings)`, swAlive() && restartsDuringHold === 0, `stops during hold: ${restartsDuringHold}`);
@@ -123,7 +122,7 @@ try {
   const confirmed = await waitFor(() => cdp.evaluate(fixtureTab.s, "location.hash==='#confirmed'"), 10_000);
   const outcome = await waitFor(async () => { const t = await cdp.evaluate(panel.s, `document.querySelector("#last").textContent`); return /^Done:/.test(t) ? t : null; }, 10_000);
   check("10. approval after the idle period executes exactly once and the panel says Done only after it ran", !!confirmed && !!outcome, outcome || "");
-  const ended = await waitFor(async () => /^Idle/.test(await cdp.evaluate(panel.s, `document.querySelector("#status").textContent`)), 20_000);
+  const ended = await waitFor(async () => /no guide running/.test(await cdp.evaluate(panel.s, `document.querySelector("#status").textContent`)), 20_000);
   note("guide end state", `${ended ? "ended" : "still running"}; last="${await cdp.evaluate(panel.s, `document.querySelector("#last").textContent`)}"`);
 
   // ---------- memory while extension pages are open (page heaps only; the worker is not attached yet) ----------

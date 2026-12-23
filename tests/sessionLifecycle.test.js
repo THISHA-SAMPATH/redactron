@@ -29,7 +29,7 @@ describe("popup start sequence", () => {
     const openPanel = vi.fn(async () => true);
     await expect(createGuideStarter({ sendStart: async () => ({ ok: false, code: "PAGE_UNAVAILABLE" }), openPanel })("go")).resolves.toEqual({ started: false, code: "PAGE_UNAVAILABLE" });
     await expect(createGuideStarter({ sendStart: async () => undefined, openPanel })("go")).resolves.toEqual({ started: false, code: "START_FAILED" });
-    await expect(createGuideStarter({ sendStart: async () => { throw new Error("Receiving end does not exist"); }, openPanel })("go")).resolves.toEqual({ started: false, code: "START_FAILED" });
+    await expect(createGuideStarter({ sendStart: async () => { throw new Error("Receiving end does not exist"); }, openPanel })("go")).resolves.toEqual({ started: false, code: "WORKER_UNAVAILABLE" });
     expect(openPanel).not.toHaveBeenCalled();
   });
 
@@ -121,7 +121,7 @@ function makeChrome({ sessionStore = {}, holdPropose = null, injectDelay = null 
   };
   const connectPanel = () => port("redactron-sidepanel", { id: "ext", url: "chrome-extension://ext/sidepanel/sidepanel.html" });
   const connectSession = (tabId = 7, extra = {}) => port("redactron-session", { id: "ext", url: "https://example.test/compose", tab: { id: tabId }, frameId: 0, ...extra });
-  return { chrome, tab, tabMessages, runtimeMessages, session, connectPanel, connectSession, message: (msg, sender) => new Promise(resolve => { if (messageListener(msg, sender, resolve) === false) {} }) };
+  return { chrome, tab, tabMessages, runtimeMessages, session, connectPanel, connectSession, message: (msg, sender) => new Promise(resolve => { if (messageListener(msg, sender, resolve) === false) { /* answered synchronously */ } }) };
 }
 const POPUP = { id: "ext", url: "chrome-extension://ext/popup/popup.html" };
 const latestPending = panel => [...panel.posted].reverse().find(state => state.pending)?.pending;
@@ -151,8 +151,9 @@ describe("service worker session lifecycle", () => {
 
   it("reports a failed start instead of success", async () => {
     const env = await boot();
+    // Phase 16: a tab whose URL Chrome hides is a tab without an activeTab grant, and is reported as exactly that.
     env.chrome.tabs.get = async () => ({ id: 7, url: "" });
-    await expect(env.message({ type: "START_AGENT", goal: "type hello", tabId: 7 }, POPUP)).resolves.toEqual({ ok: false, code: "PAGE_UNAVAILABLE" });
+    await expect(env.message({ type: "START_AGENT", goal: "type hello", tabId: 7 }, POPUP)).resolves.toEqual({ ok: false, code: "NO_PAGE_ACCESS" });
     await expect(env.message({ type: "START_AGENT", goal: "", tabId: 7 }, POPUP)).resolves.toEqual({ ok: false, code: "INVALID_GOAL" });
   });
 

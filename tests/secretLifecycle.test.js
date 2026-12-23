@@ -136,7 +136,7 @@ describe("service worker secret lifecycle", () => {
   }
 
   it("re-protects approved fill values in a document that newly joined the session, and only those", async () => {
-    const env = await boot({ fresh: n => n >= 3 }); // first two BEGIN_SESSIONs: start + first iteration; later = new document
+    const env = await boot({ fresh: n => n >= 2 }); // Phase 16: the first BEGIN_SESSION is the start (the first step no longer repeats it); later = new document
     await approveFirst(env, `type ${EMAIL}`);
     const restore = env.tabMessages.filter(m => m.type === "PROTECT_LITERALS");
     expect(restore).toHaveLength(1);
@@ -192,7 +192,7 @@ describe("service worker secret lifecycle", () => {
   });
 
   it("keeps goal originals out of logs, panel, session storage, ledger and the ledger export", async () => {
-    const env = await boot({ fresh: n => n >= 3 });
+    const env = await boot({ fresh: n => n >= 2 });
     const panel = await approveFirst(env, `type ${EMAIL} ${JWT}`);
     const exported = await env.message({ type: "EXPORT_AUDIT_LEDGER" }, POPUP);
     expect(exported.ok).toBe(true);

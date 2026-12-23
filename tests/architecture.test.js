@@ -94,7 +94,7 @@ describe("rules-only capabilities", () => {
     expect(csp).toBe("script-src 'self'; object-src 'self'; connect-src 'self';");
   });
   it("no shipped extension code uses WebAssembly", async () => {
-    for (const file of ["src/background.js", "src/content.js", "src/actionGrounder.js", "src/pageStateExtractor.js", "src/redaction.js", "src/tokenVault.js", "src/exposureScanner.js", "sidepanel/sidepanel.js", "popup/popup.bundle.js"])
+    for (const file of ["src/background.js", "src/background/migration.js", "src/background/pageScripts.js", "src/background/offscreenHost.js", "src/background/format.js", "src/content.js", "src/actionGrounder.js", "src/pageStateExtractor.js", "src/redaction.js", "src/tokenVault.js", "src/exposureScanner.js", "sidepanel/sidepanel.js", "popup/popup.bundle.js"])
       expect(await source(file), file).not.toMatch(/WebAssembly/);
   });
   it("the package leaves out the offscreen host page and refuses a manifest whose capabilities do not match the build", async () => {

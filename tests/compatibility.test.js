@@ -4,11 +4,12 @@
 // must either raise the minimum or be feature-detected; this test fails until one of those happens.
 // Only Chrome 159 (Stable), Chromium 160 and Edge 159 are actually tested (docs/compatibility/README.md).
 import { describe, expect, it } from "vitest";
+import { workerSource } from "./workerSource.js";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
 const source = path => readFile(new URL(path, root), "utf8");
-const RUNTIME = ["src/background.js", "src/content.js", "src/actionGrounder.js", "src/pageStateExtractor.js", "src/redaction.js", "src/tokenVault.js", "src/exposureScanner.js", "src/agentLoop.js", "src/actionPolicy.js", "src/confirmationBroker.js", "src/capabilityBroker.js", "src/auditLedger.js", "src/guidingSession.js", "src/semanticFallback.js", "src/userMessages.js", "src/nerHost.js", "src/nerRelease.js", "sidepanel/sidepanel.js", "popup/popup.bundle.js"];
+const RUNTIME = ["src/background.js", "src/background/migration.js", "src/background/pageScripts.js", "src/background/offscreenHost.js", "src/background/format.js", "src/content.js", "src/actionGrounder.js", "src/pageStateExtractor.js", "src/redaction.js", "src/tokenVault.js", "src/exposureScanner.js", "src/agentLoop.js", "src/actionPolicy.js", "src/confirmationBroker.js", "src/capabilityBroker.js", "src/auditLedger.js", "src/guidingSession.js", "src/semanticFallback.js", "src/userMessages.js", "src/pageAccess.js", "src/nerHost.js", "src/nerRelease.js", "sidepanel/sidepanel.js", "popup/popup.bundle.js"];
 
 // Feature -> first Chrome version. Only features newer than 116 are listed.
 const NEWER_THAN_116 = {
@@ -38,11 +39,11 @@ describe("browser compatibility contract", () => {
   });
 
   it("APIs that need 116 are used, so the minimum is not set lower by mistake", async () => {
-    const background = await source("src/background.js"), app = await source("popup-src/App.jsx");
+    const background = await workerSource(), app = await source("popup-src/App.jsx");
     expect(background).toContain("chrome.runtime.getContexts");
     expect(app).toContain("chrome.sidePanel.open");
     // ...and both are feature-detected, so an older browser fails safely rather than crashing.
-    expect(background).toContain("chrome.runtime.getContexts?");
+    expect(background.replace(/\s+/g, "")).toContain("chrome.runtime.getContexts?");
     expect(app).toContain("!chrome.sidePanel?.open");
   });
 });

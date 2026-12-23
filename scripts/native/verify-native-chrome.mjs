@@ -20,7 +20,10 @@ const fixture=await readFile(`${ROOT}/tests/e2e/fixture.html`);
 const server=createServer((q,r)=>{r.writeHead(200,{"content-type":"text/html"});r.end(fixture);});await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const base=`http://127.0.0.1:${server.address().port}`;
 const dir=await mkdtemp(path.join(tmpdir(),"rx-native-"));const ext=path.join(dir,"ext"),profile=path.join(dir,"profile");await mkdir(ext,{recursive:true});
-for(const n of ["manifest.json","popup","sidepanel","ui","src","dist","models","icons"])await cp(path.join(ROOT,n),path.join(ext,n),{recursive:true});
+// Phase 16: --from-package=<zip> tests the exact store package (extracted, read-only) instead of the source tree.
+const PACKAGE=(process.argv.find(a=>a.startsWith("--from-package="))||"").split("=").slice(1).join("=");
+if(PACKAGE){(await import("node:child_process")).execFileSync("powershell",["-NoProfile","-Command","Expand-Archive -LiteralPath $env:RX_ZIP -DestinationPath $env:RX_EXT -Force"],{env:{...process.env,RX_ZIP:path.resolve(PACKAGE),RX_EXT:ext},stdio:"inherit"});console.log(`testing package ${PACKAGE}`);}
+else for(const n of ["manifest.json","popup","sidepanel","ui","src","dist","models","icons"])await cp(path.join(ROOT,n),path.join(ext,n),{recursive:true});
 const m=JSON.parse(await readFile(path.join(ext,"manifest.json"),"utf8"));if(!process.argv.includes("--production-permissions"))m.host_permissions=["http://127.0.0.1/*"];await writeFile(path.join(ext,"manifest.json"),JSON.stringify(m));
 const BROWSER=(process.argv.find(a=>a.startsWith("--browser="))||"--browser=chromium").split("=")[1];
 if(!["chromium","chrome","msedge"].includes(BROWSER))throw new Error(`unknown --browser=${BROWSER}`);
@@ -36,7 +39,7 @@ const cdp=await connectBrowser(profile);
 const short=u=>u.replace(/chrome-extension:\/\/[a-z]+/,"ext:");
 const findTarget=async(pred,ms=6000)=>{for(let t=0;t<ms;t+=150){const x=(await cdp.targets()).find(pred);if(x)return x;await sleep(150);}return null;};
 const swContexts=async()=>{const sw=await getSw();return sw.evaluate(async()=>(await chrome.runtime.getContexts({})).map(c=>c.contextType));};
-let swRef;const getSw=async()=>{const live=ctx.serviceWorkers().find(w=>w.url().includes("background.js"));if(live)return live;return ctx.waitForEvent("serviceworker",{timeout:10000});};
+const getSw=async()=>{const live=ctx.serviceWorkers().find(w=>w.url().includes("background.js"));if(live)return live;return ctx.waitForEvent("serviceworker",{timeout:10000});};
 async function clickText(session,selector,regex){const idx=await cdp.evaluate(session,`[...document.querySelectorAll(${JSON.stringify(selector)})].findIndex(e=>${regex}.test(e.textContent))`);if(idx<0)throw new Error(`no ${selector} matching ${regex}`);await cdp.evaluate(session,`document.querySelectorAll(${JSON.stringify(selector)})[${idx}].setAttribute("data-probe","x")`);return cdp.clickSelector(session,`[data-probe="x"]`).finally(()=>cdp.evaluate(session,`document.querySelector('[data-probe="x"]')?.removeAttribute("data-probe")`).catch(()=>{}));}
 // Read the page HUD (closed shadow root) via DOM.getDocument pierce — automation only, page script cannot.
 async function hudText(pageSession){await cdp.send("DOM.enable",{},pageSession).catch(()=>{});const {root}=await cdp.send("DOM.getDocument",{depth:-1,pierce:true},pageSession);let host=null;const walk=n=>{if(n.attributes){const a=n.attributes;for(let i=0;i<a.length;i+=2)if(a[i]==="id"&&a[i+1]==="redactron-quick-guide")host=n;}(n.children||[]).forEach(walk);(n.shadowRoots||[]).forEach(walk);};walk(root);if(!host)return null;const out=[];const text=n=>{if(n.nodeType===3)out.push(n.nodeValue);(n.children||[]).forEach(text);(n.shadowRoots||[]).forEach(text);};text(host);return out.join(" ").replace(/\s+/g," ").trim();}
@@ -87,16 +90,16 @@ try{
   st=await waitPanel(panel2.s,x=>/\nApprove\b/.test(x.pending),"pending approval 2").catch(e=>{throw new Error(e.message+" POPUP="+JSON.stringify(popupText2.slice(-400)));});
   const ackNeeded=await cdp.evaluate(panel2.s,`!!document.querySelector('#pending input[type=checkbox]')`);
   if(ackNeeded)await cdp.clickSelector(panel2.s,'#pending input[type=checkbox]');
-  const beforeClicks=await page.evaluate(()=>document.body.innerText.length);
+  await page.evaluate(()=>document.body.innerText.length);
   await clickText(panel2.s,"button",/^Approve$/);
   await sleep(2500);
-  const ledger=await (await getSw()).evaluate(async()=>((await chrome.storage.local.get("redactronAuditLedger")).redactronAuditLedger||[]).map(e=>e.kind||e.type||e.event||Object.keys(e).join(",")));
+  await (await getSw()).evaluate(async()=>((await chrome.storage.local.get("redactronAuditLedger")).redactronAuditLedger||[]).map(e=>e.kind||e.type||e.event||Object.keys(e).join(",")));
   st=await panelStatus(panel2.s);
   const hashAfterApprove=await page.evaluate(()=>location.hash);const ledgerAfterApprove=await ledgerTypes();
   check("6b. approve executes exactly the approved action",hashAfterApprove==="#confirmed"&&ledgerAfterApprove.filter(e=>e.startsWith("action:")).length===1,`hash=${hashAfterApprove} ledger=${JSON.stringify(ledgerAfterApprove)}`);
   await page.evaluate(()=>{history.replaceState(null,"",location.pathname);});
   // stop any continuing session
-  if(!/Idle|No active/i.test(st.status+st.goal)){await cdp.clickSelector(panel2.s,"#stop").catch(()=>{});await sleep(800);}
+  if(!/Idle|no guide running|No active/i.test(st.status+st.goal)){await cdp.clickSelector(panel2.s,"#stop").catch(()=>{});await sleep(800);}
 
   // ---------- 7-8: close panel while pending, reopen ----------
   await startFromPopup("click Continue");await sleep(300);
@@ -122,7 +125,7 @@ try{
   if(!panelForRestart)throw new Error("no panel for restart test");
   const hudBefore=await hudText(pageS);
   const swT=await findTarget(t=>t.type==="service_worker"&&t.url.includes("background.js"));
-  const swS=await cdp.attach(swT.targetId);
+  await cdp.attach(swT.targetId);
   // Kill the worker the way Chrome would on suspension: terminate its execution context.
   let stopMethod;
   try{await cdp.send("ServiceWorker.enable",{},pageS);}catch{}
@@ -134,7 +137,7 @@ try{
   check("9b. reopened/reconnected panel shows session interrupted, no approve control",!st.error,st.error||`status="${st.status}" last="${st.last}"`);
   // Try to approve anyway via any leftover control / forged DECIDE through a real extension page port.
   const forged=await cdp.evaluate(panelForRestart.s,`new Promise(res=>{const p=chrome.runtime.connect({name:"redactron-sidepanel"});const seen=[];p.onMessage.addListener(m=>seen.push(m));p.postMessage({type:"DECIDE",sessionId:"x",proposalId:"6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",approve:true,acknowledged:true});setTimeout(()=>{p.disconnect();res(seen.at(-1)?.last?.code||null);},800);})`);
-  const contClicked=await page.evaluate(()=>document.querySelector("#result,[data-result]")?.textContent||document.title);
+  await page.evaluate(()=>document.querySelector("#result,[data-result]")?.textContent||document.title);
   check("9c. stale approval after restart is refused",forged==="NO_PENDING_CONFIRMATION",`code=${forged}`);
   const session=await (await getSw()).evaluate(async()=>(await chrome.storage.session.get("redactronGuidingSession")).redactronGuidingSession||null);
   check("9d. orphaned session record cleared after restart",session===null,JSON.stringify(session));

@@ -53,14 +53,34 @@ flowchart TD
 - `dist/nerWorker.bundle.js` packages the NER worker with the stable ONNX Runtime Web 1.31.1 assets in `dist/`. (Until the Phase 13 close-out, a second bundle packaged Transformers.js with a nightly ONNX Runtime 1.22 build in `dist/semantic/`; both were removed with the optional planner model.) Since Phase 8, a rules-only package (`npm run package`) leaves out the NER worker, its ONNX runtime and the `src/workers/` sources: 8.4 MB zipped instead of 12.3 MB. The package script refuses to write a zip that misses any file the extension loads.
 - `manifest.json` grants `activeTab`, `scripting`, `storage` and `sidePanel`. It has no `host_permissions`, no `optional_host_permissions` and no content-script match patterns. Extension CSP is `script-src 'self'; object-src 'self'; connect-src 'self'`: no remote script execution and no remote connections from extension pages or workers. (`src/localNetworkGuard.js`, which guarded the model download, was removed with it.) This does not constrain or certify browser-, OS- or page-owned networking.
 
+## Service worker modules (Phase 17)
+
+`src/background.js` keeps everything that shares mutable session state (the guide, the pending decision, the panel
+and session ports) so no module can change it behind the orchestrator's back. Only code with no session state moved out:
+
+```mermaid
+flowchart LR
+  BG["src/background.js<br/>session state · ports · message handlers · guide loop"]
+  BG --> MIG["background/migration.js<br/>retired-model and legacy-key clean-up"]
+  BG --> PS["background/pageScripts.js<br/>inject once · top-frame messages · re-inject on a dead listener"]
+  BG --> OH["background/offscreenHost.js<br/>NER host queue (never opened in a rules-only build)"]
+  BG --> FMT["background/format.js<br/>counts · panel display lines · reason codes (pure)"]
+  BG --> POL["actionPolicy · capabilityBroker · confirmationBroker"]
+  BG --> LED["auditLedger"]
+  PS --> PA["pageAccess.js<br/>access-error classification"]
+```
+
+The packager follows the worker's static imports, so a module it loads cannot be left out of the zip
+(`scripts/package-extension.mjs`). Source-level tests read the worker and all its modules together (`tests/workerSource.js`).
+
 ## Module boundaries and message catalogue (Phase 8)
 
 | Boundary | Files | Holds | Talks to | Enforced by |
 |---|---|---|---|---|
 | Page-facing code (isolated world) | `src/content.js` (only file that calls `chrome.runtime`), `src/pageStateExtractor.js`, `src/actionGrounder.js`, `src/tokenVault.js`, `src/exposureScanner.js`, `src/redaction.js` | redacted snapshots, the parked proposal, protected literals | service worker only, with the extension's sender ID | `privacyBoundary`, `securityInvariants` INV-2/8 |
-| Extension service worker | `src/background.js` | goal tokens, capability, pending decision, ledger writes | every other component; the sole orchestrator | INV-1…7 |
+| Extension service worker | `src/background.js` (orchestration: session state, side-panel ports, message handlers, the guide loop) and `src/background/` (Phase 17 split: `migration.js` start-up clean-up, `pageScripts.js` injection and top-frame messaging, `offscreenHost.js` the NER host a rules-only build never opens, `format.js` pure count and display helpers) | goal tokens, capability, pending decision, ledger writes | every other component; the sole orchestrator | INV-1…7 |
 | Side panel | `sidepanel/` | nothing durable; renders `panelView` | worker via the `redactron-sidepanel` port | `sidePanelConfirmation`, INV-2 |
-| Popup | `popup-src/` → `popup/popup.bundle.js` | nothing durable | worker via runtime messages (popup-URL sender check) | INV-2 |
+| Popup | `popup-src/` → `popup/popup.bundle.js`; `popup-src/lib/diagnostics.js` builds the copy-only diagnostics report (allow-listed codes, no URLs or values) | nothing durable | worker via runtime messages (popup-URL sender check) | INV-2, `diagnostics.test.js`, M63 |
 | Policy engine | `src/actionPolicy.js`, `src/capabilityBroker.js`, `src/confirmationBroker.js` | pure functions and frozen data | called by the worker | `actionPolicy`, INV-4/6/12 |
 | Detection engine | `src/redaction.js` (rules; the only shipped detector) | pure functions | page scripts, worker, benchmarks (byte-for-byte) | `benchmarkHarness`, `phase7Benchmark`, INV-11 |
 | Token vault | `src/tokenVault.js` | protected literals only, no page mapping | content script | `secretLifecycle`, INV-8/9 |
@@ -118,6 +138,22 @@ Redactron never submits a form. Two layers enforce it:
 
 What this cannot stop, and says so (`docs/KNOWN_LIMITATIONS.md`): `form.submit()` fires no event; a page script that stops propagation in its own earlier window listener; navigation or network requests that page script starts without a form (`location`, `fetch`).
 
+## Connections and recovery (Phase 16)
+
+Path: popup → service worker (`chrome.runtime.sendMessage`) → page scripts (`chrome.scripting.executeScript`, then `chrome.tabs.sendMessage`) → `redactron-session` port back to the worker; side panel ↔ worker over the `redactron-sidepanel` port.
+
+- **Every failure has its own code.** `src/pageAccess.js` (shared by the worker and the popup) maps Chrome's errors to `NO_PAGE_ACCESS` (no activeTab grant), `PAGE_ERROR`, `UNSUPPORTED_PAGE`, `TAB_CLOSED`, `PAGE_NOT_RESPONDING` and, for anything else, `PAGE_UNAVAILABLE`. The popup reports a worker that rejects or does not answer within 5 s as `WORKER_UNAVAILABLE` (`popup-src/lib/worker.js`); before Phase 16 that was reported as "couldn't reach this tab". Read-only requests are retried once after 300 ms; `START_AGENT` is never retried (it gets a 20 s deadline, `START_TIMEOUT`, after which the popup re-reads the worker's state) and storage removal is never retried.
+- **Page scripts that stopped listening are replaced once.** Injection is guarded by `window.__redactronContentLoaded`. If the flag is set but nothing answers (`PAGE_NOT_RESPONDING`), the worker clears the flag, injects again and retries the request once (`withPage`). A second failure is reported, never retried in a loop.
+- **Top frame only.** Every page message is sent with `{frameId: 0}`; injection was already top-frame only.
+- **Ports are scoped to their session.** The worker keeps `port → sessionId`. Ending a session closes only that session's ports, so a late `END_SESSION` from a stopped guide cannot cut the liveness port of the guide that replaced it.
+- **A guide that ends always says why.** When the loop ends without its own panel message (scan failed, origin changed, no safe action, a cancelled or expired choice), the worker sends the last recorded reason to the side panel. The goal is shown only while a guide runs.
+- **The side panel's reconnection is bounded.** It counts as connected only once the worker has sent its state. A port that stays silent for 3 s is a failed attempt. It retries six times (waits of 250 ms doubling to 8 s), then shows "Not connected" with what to do and a Try again button. If the extension itself was reloaded (`chrome.runtime.id` is gone) it says so and does not retry. While disconnected, a pending request's buttons are locked and Stop is disabled; nothing can be approved from a disconnected panel, and an approval that reaches the worker after a reconnect is still checked by the broker (single use, binding, expiry).
+- **One page read per step.** The planning snapshot (`GET_SNAPSHOT`) is reused for the proposal (`PROPOSE_ACTION`) only if a `MutationObserver` saw no page change and no scroll or resize happened, it belongs to the same session, and it is under 2 s old; it is used once. Without an observer nothing is reused. Redactron's own bar is ignored by the observer.
+- **Page access is shown as Chrome grants it (Phase 17).** Without the `tabs` permission, a tab's URL is readable only while the `activeTab` grant lasts: from the icon click until the tab goes to a different website. The popup reads the tab when it opens, again on every `tabs.onUpdated` for that tab, and after any refusal; an unreadable URL is `no-access` (`pageState` in `src/pageAccess.js`): chip "No page access", a note, and the page buttons disabled. Before, the state was read once and the popup kept saying "Ready" after Chrome had withdrawn access, so "Check this page" failed with `NO_PAGE_ACCESS` (the reported failure). The chip says "Ready" only for a usable page; an unsupported page shows "Not available here".
+- **A guide ends when its tab leaves its website or closes (Phase 17).** The worker listens to `tabs.onUpdated` and `tabs.onRemoved` for the guided tab. An unreadable URL (grant withdrawn) or a different origin ends the guide with `ORIGIN_CHANGED`; a closed tab with `TAB_CLOSED`. Before, a pending approval stayed on screen until a decision or expiry (approving it was refused by the execution-time origin check, so nothing ran, but the panel was stale). These listeners can only end a guide.
+- **The side panel is not stuck on "Not connected" (Phase 17).** After its bounded attempts it starts a fresh round when shown or focused, or when any extension context without a tab sends a runtime message (the worker's log broadcast, the popup's requests). Messages from page scripts are ignored. Reconnecting only requests state and grants nothing.
+- **Security is unchanged by recovery.** No recovery path executes anything: approval still happens only in the side panel, the page still re-checks binding and target before acting, and a lost connection ends with nothing run.
+
 ## Runtime and hardware compatibility
 
 Browser support, the evidence per browser and the unverified cases are in `docs/compatibility/README.md` (Phase 10).
@@ -139,11 +175,13 @@ For automation only, the Playwright suite copies the extension to its temporary 
 
 ```powershell
 npm ci
+npm run lint        # ESLint 10, flat config (eslint.config.mjs)
+npm run typecheck   # tsc --checkJs on the core decision modules (tsconfig.json)
 npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 32 defects (24 security, 4 Phase 8, 4 Phase 9) into a temp copy; all must be caught
+npm run test:mutation # injects 61 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```

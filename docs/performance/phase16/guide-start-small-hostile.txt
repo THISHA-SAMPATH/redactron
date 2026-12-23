@@ -1,0 +1,15 @@
+HEAD  small    {"n":15,"p50":116.2,"p95":137.6,"min":73.1,"max":137.6,"failed":0}
+HEAD  large    {"n":0,"failed":15}
+HEAD  hostile  {"n":15,"p50":324.2,"p95":417.8,"min":221.7,"max":417.8,"failed":0}
+===WT
+working tree  small    {"n":15,"p50":92.4,"p95":124.2,"min":56.3,"max":124.2,"failed":0}
+working tree  large    {"n":0,"failed":15}
+working tree  hostile  {"n":15,"p50":237.6,"p95":311.3,"min":163.7,"max":311.3,"failed":0}
+===HEAD2
+HEAD  small    {"n":15,"p50":94.8,"p95":160.3,"min":72.8,"max":160.3,"failed":0}
+HEAD  large    {"n":0,"failed":15}
+HEAD  hostile  {"n":15,"p50":365.7,"p95":485.5,"min":225.8,"max":485.5,"failed":0}
+===WT2
+working tree  small    {"n":15,"p50":91.8,"p95":160.1,"min":62.8,"max":160.1,"failed":0}
+working tree  large    {"n":0,"failed":15}
+working tree  hostile  {"n":15,"p50":239.9,"p95":275.4,"min":168.6,"max":275.4,"failed":0}

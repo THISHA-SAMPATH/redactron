@@ -1,7 +1,7 @@
 import React from "react";
 import { Play, Square, Loader2 } from "lucide-react";
 
-export default function GoalPanel({ goal, setGoal, running, awaitingDecision=false, onStart, onOpenPanel, onStop }) {
+export default function GoalPanel({ goal, setGoal, running, starting=false, blocked=false, awaitingDecision=false, onStart, onOpenPanel, onStop }) {
   return (
     <section className="r-stack" aria-labelledby="goalLabel">
       <label id="goalLabel" className="field-label" htmlFor="goalInput">What are you trying to do on this page?</label>
@@ -17,9 +17,9 @@ export default function GoalPanel({ goal, setGoal, running, awaitingDecision=fal
       />
       <p id="goalHelp" className="r-hint">Sensitive values you type here (emails, card numbers, keys) are hidden before planning and only entered on the page after you approve.</p>
       <div className="r-row">
-        <button type="button" className="r-button r-primary" disabled={running || !goal.trim()} aria-busy={running} onClick={onStart}>
+        <button type="button" className="r-button r-primary" disabled={running || blocked || !goal.trim()} aria-busy={starting} onClick={onStart}>
           {running ? <Loader2 size={14} className="spin" aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-          {running ? "Guiding…" : "Start guiding"}
+          {starting ? "Starting…" : running ? "Guiding…" : "Start guiding"}
         </button>
         <button type="button" className="r-button" disabled={!running} aria-label="Stop guiding" onClick={onStop}>
           <Square size={13} aria-hidden="true" />
@@ -28,6 +28,7 @@ export default function GoalPanel({ goal, setGoal, running, awaitingDecision=fal
         {running && <button type="button" className="r-button r-quiet" onClick={() => onOpenPanel?.()}>open approval side panel</button>}
       </div>
       {running && awaitingDecision && <p className="r-note r-note-warn" role="status">An action is waiting for your approval in the side panel.</p>}
+      {running && !starting && !awaitingDecision && <p className="r-hint" role="status">Guide running. Redactron is reading the page and will ask in the side panel before it does anything.</p>}
       <details className="how-it-works">
         <summary>how guiding works</summary>
         <ol className="r-hint">

@@ -15,7 +15,7 @@ It is regenerated or rechecked with:
 
 ## 1. What ships in the extension package
 
-`npm run package` produces `dist/redactron-chrome-mv3.zip`: **34 files, 0.43 MB uncompressed, 0.16 MB zipped** (Phase 15 after removing `src/nerHost.*` from the rules-only package, measured 2026-12-23; Phase 13 close-out: 33 files, 0.54 MB; Phase 13: 38 files, 24.6 MB). The three extra files are `LICENSE` and `NOTICE` (Apache-2.0 adoption) and `ui/tokens.css` (Phase 15 shared design system). Third-party code reaches the package only through the popup's esbuild bundle and one font. **No ONNX Runtime, WASM, worker bundle or model file ships** in the rules-only release.
+`npm run package` produces `dist/redactron-chrome-mv3.zip`: **35 files, 0.45 MB uncompressed, 0.17 MB zipped** (Phase 16 adds `src/pageAccess.js`, measured 2026-12-23; Phase 15: 34 files, 0.43 MB, 0.16 MB zipped after removing `src/nerHost.*` from the rules-only package, measured 2026-12-23; Phase 13 close-out: 33 files, 0.54 MB; Phase 13: 38 files, 24.6 MB). The three extra files are `LICENSE` and `NOTICE` (Apache-2.0 adoption) and `ui/tokens.css` (Phase 15 shared design system). Third-party code reaches the package only through the popup's esbuild bundle and one font. **No ONNX Runtime, WASM, worker bundle or model file ships** in the rules-only release.
 
 | Component | Version | Licence | Where | Notes |
 |---|---|---|---|---|
@@ -102,6 +102,8 @@ nerWorker:  onnxruntime-web 1.31.1 (built, but packaged and listed only when src
 ## 3. Development, benchmark and research dependencies (not shipped)
 
 - **npm dev dependencies:** esbuild 0.28.2 (MIT), vitest **4.1.12** pinned exactly (MIT; it brings vite 8.4.5 and rolldown 1.5.1), @playwright/test 1.66.0 (Apache-2.0).
+- **Phase 17 lint and type check (dev only, pinned exactly):** eslint 10.16.0, @eslint/js 10.0.1, globals 17.14.0 (all MIT) and typescript 6.0.3 (Apache-2.0). Each was the newest release at least two weeks old when added (2026-12-23). They add 79 packages to the lockfile, all under permissive licences (54 MIT, 13 Apache-2.0, 5 BSD-2-Clause, 1 BSD-3-Clause, 4 ISC, 2 BlueOak-1.0.0); no existing package changed version. None reaches the extension package. `npm audit` still reports 0 vulnerabilities. Prettier 3.3.3 runs through `npx` and is not a dependency.
+- **CI actions** are pinned to full commit SHAs (`actions/checkout`, `setup-node`, `setup-python` and `upload-artifact`, at the SHAs their v4/v5 tags pointed to on 2026-12-23, resolved read-only with `git ls-remote`). Newer majors exist (v7); moving to them is a separate, reviewed change.
 - **npm production dependency built but not shipped:** `onnxruntime-web` 1.31.1 (exact pin) and its dependencies (`protobufjs`, `flatbuffers`, `long`, `guid-typescript`, `platform`), used only by the NER worker.
 - **Whole lockfile:** 129 packages: 94 MIT, 12 MPL-2.0 (lightningcss, dev only), 11 BSD-3-Clause, 7 Apache-2.0, 4 ISC, 1 0BSD.
 - **Python, benchmark:** `presidio-analyzer` / `presidio-anonymizer` 2.2.366 (MIT, reference arm only).

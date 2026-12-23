@@ -4,7 +4,8 @@ body { max-height: 600px; overflow-y: auto; }
 .app { padding: 12px 14px 14px; gap: 14px; }
 .app-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .app-header .r-hint { font-size: 11px; margin-top: 2px; }
-.header-right { flex-wrap: nowrap; gap: 6px; }
+.header-right { flex-wrap: nowrap; gap: 6px; flex: none; }
+.header-right .r-chip { white-space: nowrap; } /* Phase 16: a longer subtitle squeezed the chip into one letter per line */
 .icon-button { min-width: 32px; padding: 6px; }
 .field-label { font-weight: 600; }
 .text-input { width: 100%; min-height: 56px; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius);
@@ -16,6 +17,7 @@ body { max-height: 600px; overflow-y: auto; }
 .settings h2 { margin-top: 4px; }
 .permission-list { margin: 0; padding-left: 18px; }
 .permission-list li + li { margin-top: 4px; }
+.diagnostics { margin: 0; padding: 8px; max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.4 var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
 .inline-icon { vertical-align: -2px; }
 .log-header { justify-content: space-between; }
 .log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }

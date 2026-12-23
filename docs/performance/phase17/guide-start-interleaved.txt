@@ -1,0 +1,20 @@
+===HEAD
+HEAD  small    {"n":15,"p50":196,"p95":228.3,"min":164.8,"max":228.3,"failed":0}
+HEAD  large    {"n":15,"p50":523,"p95":726.1,"min":438.2,"max":726.1,"failed":0}
+HEAD  hostile  {"n":15,"p50":686.2,"p95":751.7,"min":631.9,"max":751.7,"failed":0}
+{"build":"HEAD","browser":"160.0.8195.19","samplesPerPage":15,"metric":"START_AGENT sent (popup) -> first approval request received (side panel port)","results":{"small":{"n":15,"p50":196,"p95":228.3,"min":164.8,"max":228.3,"failed":0},"large":{"n":15,"p50":523,"p95":726.1,"min":438.2,"max":726.1,"failed":0},"hostile":{"n":15,"p50":686.2,"p95":751.7,"min":631.9,"max":751.7,"failed":0}}}
+===WT
+working tree  small    {"n":15,"p50":184.4,"p95":221.1,"min":166.1,"max":221.1,"failed":0}
+working tree  large    {"n":15,"p50":324.8,"p95":383.5,"min":315.5,"max":383.5,"failed":0}
+working tree  hostile  {"n":15,"p50":444.1,"p95":462.4,"min":424,"max":462.4,"failed":0}
+{"build":"working tree","browser":"160.0.8195.19","samplesPerPage":15,"metric":"START_AGENT sent (popup) -> first approval request received (side panel port)","results":{"small":{"n":15,"p50":184.4,"p95":221.1,"min":166.1,"max":221.1,"failed":0},"large":{"n":15,"p50":324.8,"p95":383.5,"min":315.5,"max":383.5,"failed":0},"hostile":{"n":15,"p50":444.1,"p95":462.4,"min":424,"max":462.4,"failed":0}}}
+===HEAD2
+HEAD  small    {"n":15,"p50":203.9,"p95":295.7,"min":173.4,"max":295.7,"failed":0}
+HEAD  large    {"n":15,"p50":492,"p95":641.2,"min":455.4,"max":641.2,"failed":0}
+HEAD  hostile  {"n":15,"p50":690.4,"p95":999.8,"min":597.5,"max":999.8,"failed":0}
+{"build":"HEAD","browser":"160.0.8195.19","samplesPerPage":15,"metric":"START_AGENT sent (popup) -> first approval request received (side panel port)","results":{"small":{"n":15,"p50":203.9,"p95":295.7,"min":173.4,"max":295.7,"failed":0},"large":{"n":15,"p50":492,"p95":641.2,"min":455.4,"max":641.2,"failed":0},"hostile":{"n":15,"p50":690.4,"p95":999.8,"min":597.5,"max":999.8,"failed":0}}}
+===WT2
+working tree  small    {"n":15,"p50":184.3,"p95":231.8,"min":147.6,"max":231.8,"failed":0}
+working tree  large    {"n":15,"p50":349.9,"p95":378.8,"min":315.8,"max":378.8,"failed":0}
+working tree  hostile  {"n":15,"p50":447.9,"p95":477.1,"min":415.1,"max":477.1,"failed":0}
+{"build":"working tree","browser":"160.0.8195.19","samplesPerPage":15,"metric":"START_AGENT sent (popup) -> first approval request received (side panel port)","results":{"small":{"n":15,"p50":184.3,"p95":231.8,"min":147.6,"max":231.8,"failed":0},"large":{"n":15,"p50":349.9,"p95":378.8,"min":315.8,"max":378.8,"failed":0},"hostile":{"n":15,"p50":447.9,"p95":477.1,"min":415.1,"max":477.1,"failed":0}}}

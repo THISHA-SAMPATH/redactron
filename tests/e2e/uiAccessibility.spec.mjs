@@ -19,7 +19,9 @@ const STUB = () => {
       sendMessage: async m => { sent.push(m); if (m.type === "GET_AGENT_STATE") return { running: false }; if (m.type === "GET_GOVERNANCE_STATUS") return { planner: "built-in", audit: { valid: true, count: 3 } }; if (m.type === "GET_DETECTION_STATUS") return { status: "fallback_rules_only" }; if (m.type === "SCAN_EXPOSURE") return { ok: true, count: 2, findings: [{ id: "a", area: "localStorage", entityCounts: { EMAIL: 1 } }, { id: "b", area: "sessionStorage", entityCounts: { PHONE: 1 } }] }; return { ok: true }; },
       onMessage: { addListener() {}, removeListener() {} },
     },
-    tabs: { query: async () => [{ id: 1, windowId: 1 }], get: async () => ({ id: 1, windowId: 1 }) },
+    // Phase 17: a tab Chrome has granted access to (after the icon click) has a readable URL; without one the popup
+    // shows "No page access" instead of "Ready".
+    tabs: { query: async () => [{ id: 1, windowId: 1, url: "https://example.test/" }], get: async () => ({ id: 1, windowId: 1, url: "https://example.test/" }) },
     windows: { getCurrent: async () => ({ id: 1 }) }, sidePanel: { open: async () => {} },
   };
 };
@@ -92,7 +94,7 @@ test("side panel and popup reflow without horizontal scrolling at 320 px and at 
 test("popup: labelled goal field, status chip with a word, storage removal needs a second explicit step", async () => {
   const { page, context } = await open(POPUP);
   await expect(page.getByRole("textbox", { name: "What are you trying to do on this page?" })).toBeVisible();
-  await expect(page.locator(".r-chip")).toHaveText("Idle");
+  await expect(page.locator(".r-chip")).toHaveText("Ready"); // Phase 16: "Idle" became "Ready" (worker answered, nothing running)
   await expect(page.getByRole("log", { name: "Activity" })).toBeVisible();
   await page.getByRole("button", { name: "Check site storage" }).click();
   await expect(page.getByText("2 entries in this site's storage contain sensitive data: email address (1), phone number (1).")).toBeVisible();

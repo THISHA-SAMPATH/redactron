@@ -1,0 +1,2022 @@
+{
+  "generated_by": "benchmarks/js/phase17_rules.mjs",
+  "evidence_class": "synthetic benchmark + manual adversarial (no real-world data)",
+  "detector": {
+    "file": "C:/Users/S.Thisha/AppData/Local/Temp/claude/s/396922811235/scratchpad/redaction.head.js",
+    "sha256": "9728dd60cedcb51bf522261cda522b5055840ba05e477a68fc1b8eeaf42b44d2"
+  },
+  "sets": {
+    "corpus_v2_test": {
+      "rows": 500,
+      "input_sha256": "5cefe4fd07e0779f75c6196d170aae46f465886a6d893c9fc8d3b30cfb9d2c9d",
+      "profiles": {
+        "page": {
+          "rules": {
+            "AADHAAR": {
+              "category": "IN_AADHAAR",
+              "predictions": 34,
+              "tp_overlap": 34,
+              "tp_exact": 34,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "AWS_ACCESS_KEY": {
+              "category": "SECRET",
+              "predictions": 4,
+              "tp_overlap": 4,
+              "tp_exact": 4,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "BEARER_TOKEN": {
+              "category": "SECRET",
+              "predictions": 4,
+              "tp_overlap": 4,
+              "tp_exact": 4,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "CREDIT_CARD": {
+              "category": "CREDIT_CARD",
+              "predictions": 32,
+              "tp_overlap": 31,
+              "tp_exact": 31,
+              "on_hard_negatives": 1,
+              "precision_overlap": 0.9688,
+              "precision_exact": 0.9688
+            },
+            "DATE_OF_BIRTH": {
+              "category": "DATE_OF_BIRTH",
+              "predictions": 28,
+              "tp_overlap": 28,
+              "tp_exact": 28,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "EMAIL": {
+              "category": "EMAIL",
+              "predictions": 30,
+              "tp_overlap": 30,
+              "tp_exact": 30,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "GITHUB_TOKEN": {
+              "category": "SECRET",
+              "predictions": 6,
+              "tp_overlap": 6,
+              "tp_exact": 6,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "GOOGLE_API_KEY": {
+              "category": "SECRET",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IBAN": {
+              "category": "IBAN",
+              "predictions": 36,
+              "tp_overlap": 36,
+              "tp_exact": 36,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IPV4": {
+              "category": "IP_ADDRESS",
+              "predictions": 38,
+              "tp_overlap": 28,
+              "tp_exact": 28,
+              "on_hard_negatives": 10,
+              "precision_overlap": 0.7368,
+              "precision_exact": 0.7368
+            },
+            "JWT": {
+              "category": "SECRET",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PAN": {
+              "category": "IN_PAN",
+              "predictions": 27,
+              "tp_overlap": 27,
+              "tp_exact": 27,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PASSWORD": {
+              "category": "PASSWORD",
+              "predictions": 34,
+              "tp_overlap": 34,
+              "tp_exact": 34,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PHONE": {
+              "category": "PHONE",
+              "predictions": 30,
+              "tp_overlap": 30,
+              "tp_exact": 30,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PRIVATE_KEY": {
+              "category": "SECRET",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "SSN": {
+              "category": "US_SSN",
+              "predictions": 34,
+              "tp_overlap": 34,
+              "tp_exact": 34,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "UUID": {
+              "category": null,
+              "predictions": 10,
+              "tp_overlap": 0,
+              "tp_exact": 0,
+              "on_hard_negatives": 10,
+              "precision_overlap": null,
+              "precision_exact": null
+            },
+            "VENDOR_SECRET_KEY": {
+              "category": "SECRET",
+              "predictions": 8,
+              "tp_overlap": 8,
+              "tp_exact": 8,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            }
+          },
+          "categories": {
+            "ADDRESS": {
+              "gold": 33,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "CREDIT_CARD": {
+              "gold": 31,
+              "found_overlap": 31,
+              "found_exact": 31,
+              "found_by": {
+                "CREDIT_CARD": 31
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "DATE_OF_BIRTH": {
+              "gold": 28,
+              "found_overlap": 28,
+              "found_exact": 28,
+              "found_by": {
+                "DATE_OF_BIRTH": 28
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "EMAIL": {
+              "gold": 30,
+              "found_overlap": 30,
+              "found_exact": 30,
+              "found_by": {
+                "EMAIL": 30
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IBAN": {
+              "gold": 36,
+              "found_overlap": 36,
+              "found_exact": 36,
+              "found_by": {
+                "IBAN": 36
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IN_AADHAAR": {
+              "gold": 34,
+              "found_overlap": 34,
+              "found_exact": 34,
+              "found_by": {
+                "AADHAAR": 34
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IN_PAN": {
+              "gold": 27,
+              "found_overlap": 27,
+              "found_exact": 27,
+              "found_by": {
+                "PAN": 27
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IP_ADDRESS": {
+              "gold": 28,
+              "found_overlap": 28,
+              "found_exact": 28,
+              "found_by": {
+                "IPV4": 28
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PASSWORD": {
+              "gold": 34,
+              "found_overlap": 34,
+              "found_exact": 34,
+              "found_by": {
+                "PASSWORD": 34
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PERSON": {
+              "gold": 35,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "PHONE": {
+              "gold": 30,
+              "found_overlap": 30,
+              "found_exact": 30,
+              "found_by": {
+                "PHONE": 30
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "SECRET": {
+              "gold": 28,
+              "found_overlap": 28,
+              "found_exact": 28,
+              "found_by": {
+                "JWT": 2,
+                "GITHUB_TOKEN": 6,
+                "VENDOR_SECRET_KEY": 8,
+                "BEARER_TOKEN": 4,
+                "AWS_ACCESS_KEY": 4,
+                "GOOGLE_API_KEY": 2,
+                "PRIVATE_KEY": 2
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "US_SSN": {
+              "gold": 34,
+              "found_overlap": 34,
+              "found_exact": 34,
+              "found_by": {
+                "SSN": 34
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            }
+          },
+          "hard_negative_records": 140
+        },
+        "goal": {
+          "rules": {
+            "AADHAAR": {
+              "category": "IN_AADHAAR",
+              "predictions": 34,
+              "tp_overlap": 34,
+              "tp_exact": 34,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "AWS_ACCESS_KEY": {
+              "category": "SECRET",
+              "predictions": 4,
+              "tp_overlap": 4,
+              "tp_exact": 4,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "BEARER_TOKEN": {
+              "category": "SECRET",
+              "predictions": 4,
+              "tp_overlap": 4,
+              "tp_exact": 4,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "CREDIT_CARD": {
+              "category": "CREDIT_CARD",
+              "predictions": 32,
+              "tp_overlap": 31,
+              "tp_exact": 31,
+              "on_hard_negatives": 1,
+              "precision_overlap": 0.9688,
+              "precision_exact": 0.9688
+            },
+            "DATE_OF_BIRTH": {
+              "category": "DATE_OF_BIRTH",
+              "predictions": 28,
+              "tp_overlap": 28,
+              "tp_exact": 28,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "EMAIL": {
+              "category": "EMAIL",
+              "predictions": 30,
+              "tp_overlap": 30,
+              "tp_exact": 30,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "GITHUB_TOKEN": {
+              "category": "SECRET",
+              "predictions": 6,
+              "tp_overlap": 6,
+              "tp_exact": 6,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "GOOGLE_API_KEY": {
+              "category": "SECRET",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IBAN": {
+              "category": "IBAN",
+              "predictions": 36,
+              "tp_overlap": 36,
+              "tp_exact": 36,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IPV4": {
+              "category": "IP_ADDRESS",
+              "predictions": 38,
+              "tp_overlap": 28,
+              "tp_exact": 28,
+              "on_hard_negatives": 10,
+              "precision_overlap": 0.7368,
+              "precision_exact": 0.7368
+            },
+            "JWT": {
+              "category": "SECRET",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PAN": {
+              "category": "IN_PAN",
+              "predictions": 28,
+              "tp_overlap": 27,
+              "tp_exact": 27,
+              "on_hard_negatives": 1,
+              "precision_overlap": 0.9643,
+              "precision_exact": 0.9643
+            },
+            "PASSWORD": {
+              "category": "PASSWORD",
+              "predictions": 34,
+              "tp_overlap": 34,
+              "tp_exact": 34,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PHONE": {
+              "category": "PHONE",
+              "predictions": 30,
+              "tp_overlap": 30,
+              "tp_exact": 30,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PRIVATE_KEY": {
+              "category": "SECRET",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "SSN": {
+              "category": "US_SSN",
+              "predictions": 34,
+              "tp_overlap": 34,
+              "tp_exact": 34,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "UUID": {
+              "category": null,
+              "predictions": 10,
+              "tp_overlap": 0,
+              "tp_exact": 0,
+              "on_hard_negatives": 10,
+              "precision_overlap": null,
+              "precision_exact": null
+            },
+            "VENDOR_SECRET_KEY": {
+              "category": "SECRET",
+              "predictions": 8,
+              "tp_overlap": 8,
+              "tp_exact": 8,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            }
+          },
+          "categories": {
+            "ADDRESS": {
+              "gold": 33,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "CREDIT_CARD": {
+              "gold": 31,
+              "found_overlap": 31,
+              "found_exact": 31,
+              "found_by": {
+                "CREDIT_CARD": 31
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "DATE_OF_BIRTH": {
+              "gold": 28,
+              "found_overlap": 28,
+              "found_exact": 28,
+              "found_by": {
+                "DATE_OF_BIRTH": 28
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "EMAIL": {
+              "gold": 30,
+              "found_overlap": 30,
+              "found_exact": 30,
+              "found_by": {
+                "EMAIL": 30
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IBAN": {
+              "gold": 36,
+              "found_overlap": 36,
+              "found_exact": 36,
+              "found_by": {
+                "IBAN": 36
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IN_AADHAAR": {
+              "gold": 34,
+              "found_overlap": 34,
+              "found_exact": 34,
+              "found_by": {
+                "AADHAAR": 34
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IN_PAN": {
+              "gold": 27,
+              "found_overlap": 27,
+              "found_exact": 27,
+              "found_by": {
+                "PAN": 27
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IP_ADDRESS": {
+              "gold": 28,
+              "found_overlap": 28,
+              "found_exact": 28,
+              "found_by": {
+                "IPV4": 28
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PASSWORD": {
+              "gold": 34,
+              "found_overlap": 34,
+              "found_exact": 34,
+              "found_by": {
+                "PASSWORD": 34
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PERSON": {
+              "gold": 35,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "PHONE": {
+              "gold": 30,
+              "found_overlap": 30,
+              "found_exact": 30,
+              "found_by": {
+                "PHONE": 30
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "SECRET": {
+              "gold": 28,
+              "found_overlap": 28,
+              "found_exact": 28,
+              "found_by": {
+                "JWT": 2,
+                "GITHUB_TOKEN": 6,
+                "VENDOR_SECRET_KEY": 8,
+                "BEARER_TOKEN": 4,
+                "AWS_ACCESS_KEY": 4,
+                "GOOGLE_API_KEY": 2,
+                "PRIVATE_KEY": 2
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "US_SSN": {
+              "gold": 34,
+              "found_overlap": 34,
+              "found_exact": 34,
+              "found_by": {
+                "SSN": 34
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            }
+          },
+          "hard_negative_records": 140
+        }
+      }
+    },
+    "challenge_v1_dev": {
+      "rows": 360,
+      "input_sha256": "8f91d2162cef9d91a2963f0293e3c339a21a5344ead574fc1336226a24616be2",
+      "profiles": {
+        "page": {
+          "rules": {
+            "AADHAAR": {
+              "category": "IN_AADHAAR",
+              "predictions": 25,
+              "tp_overlap": 24,
+              "tp_exact": 24,
+              "on_hard_negatives": 0,
+              "precision_overlap": 0.96,
+              "precision_exact": 0.96
+            },
+            "AWS_ACCESS_KEY": {
+              "category": "SECRET",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "CREDIT_CARD": {
+              "category": "CREDIT_CARD",
+              "predictions": 17,
+              "tp_overlap": 10,
+              "tp_exact": 10,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.5882,
+              "precision_exact": 0.5882
+            },
+            "DATE_OF_BIRTH": {
+              "category": "DATE_OF_BIRTH",
+              "predictions": 7,
+              "tp_overlap": 7,
+              "tp_exact": 7,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "EMAIL": {
+              "category": "EMAIL",
+              "predictions": 74,
+              "tp_overlap": 74,
+              "tp_exact": 74,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "GITHUB_TOKEN": {
+              "category": "SECRET",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IBAN": {
+              "category": "IBAN",
+              "predictions": 8,
+              "tp_overlap": 8,
+              "tp_exact": 8,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IPV4": {
+              "category": "IP_ADDRESS",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PAN": {
+              "category": "IN_PAN",
+              "predictions": 21,
+              "tp_overlap": 14,
+              "tp_exact": 14,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.6667,
+              "precision_exact": 0.6667
+            },
+            "PASSWORD": {
+              "category": "PASSWORD",
+              "predictions": 6,
+              "tp_overlap": 6,
+              "tp_exact": 6,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PHONE": {
+              "category": "PHONE",
+              "predictions": 81,
+              "tp_overlap": 74,
+              "tp_exact": 74,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.9136,
+              "precision_exact": 0.9136
+            }
+          },
+          "categories": {
+            "ADDRESS": {
+              "gold": 40,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "CREDIT_CARD": {
+              "gold": 33,
+              "found_overlap": 10,
+              "found_exact": 10,
+              "found_by": {
+                "CREDIT_CARD": 10
+              },
+              "recall_overlap": 0.303,
+              "recall_exact": 0.303
+            },
+            "DATE_OF_BIRTH": {
+              "gold": 7,
+              "found_overlap": 7,
+              "found_exact": 7,
+              "found_by": {
+                "DATE_OF_BIRTH": 7
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "EMAIL": {
+              "gold": 94,
+              "found_overlap": 74,
+              "found_exact": 74,
+              "found_by": {
+                "EMAIL": 74
+              },
+              "recall_overlap": 0.7872,
+              "recall_exact": 0.7872
+            },
+            "IBAN": {
+              "gold": 10,
+              "found_overlap": 8,
+              "found_exact": 8,
+              "found_by": {
+                "IBAN": 8
+              },
+              "recall_overlap": 0.8,
+              "recall_exact": 0.8
+            },
+            "IN_AADHAAR": {
+              "gold": 24,
+              "found_overlap": 24,
+              "found_exact": 24,
+              "found_by": {
+                "AADHAAR": 24
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IN_PAN": {
+              "gold": 14,
+              "found_overlap": 14,
+              "found_exact": 14,
+              "found_by": {
+                "PAN": 14
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IP_ADDRESS": {
+              "gold": 13,
+              "found_overlap": 13,
+              "found_exact": 13,
+              "found_by": {
+                "IPV4": 13
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PASSWORD": {
+              "gold": 33,
+              "found_overlap": 6,
+              "found_exact": 6,
+              "found_by": {
+                "PASSWORD": 6
+              },
+              "recall_overlap": 0.1818,
+              "recall_exact": 0.1818
+            },
+            "PERSON": {
+              "gold": 91,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "PHONE": {
+              "gold": 84,
+              "found_overlap": 74,
+              "found_exact": 74,
+              "found_by": {
+                "PHONE": 74
+              },
+              "recall_overlap": 0.881,
+              "recall_exact": 0.881
+            },
+            "SECRET": {
+              "gold": 26,
+              "found_overlap": 26,
+              "found_exact": 26,
+              "found_by": {
+                "AWS_ACCESS_KEY": 13,
+                "GITHUB_TOKEN": 13
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "US_SSN": {
+              "gold": 10,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            }
+          },
+          "hard_negative_records": 60
+        },
+        "goal": {
+          "rules": {
+            "AADHAAR": {
+              "category": "IN_AADHAAR",
+              "predictions": 25,
+              "tp_overlap": 24,
+              "tp_exact": 24,
+              "on_hard_negatives": 0,
+              "precision_overlap": 0.96,
+              "precision_exact": 0.96
+            },
+            "AWS_ACCESS_KEY": {
+              "category": "SECRET",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "CREDIT_CARD": {
+              "category": "CREDIT_CARD",
+              "predictions": 17,
+              "tp_overlap": 10,
+              "tp_exact": 10,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.5882,
+              "precision_exact": 0.5882
+            },
+            "DATE_OF_BIRTH": {
+              "category": "DATE_OF_BIRTH",
+              "predictions": 7,
+              "tp_overlap": 7,
+              "tp_exact": 7,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "EMAIL": {
+              "category": "EMAIL",
+              "predictions": 74,
+              "tp_overlap": 74,
+              "tp_exact": 74,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "GITHUB_TOKEN": {
+              "category": "SECRET",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IBAN": {
+              "category": "IBAN",
+              "predictions": 8,
+              "tp_overlap": 8,
+              "tp_exact": 8,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IPV4": {
+              "category": "IP_ADDRESS",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PAN": {
+              "category": "IN_PAN",
+              "predictions": 21,
+              "tp_overlap": 14,
+              "tp_exact": 14,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.6667,
+              "precision_exact": 0.6667
+            },
+            "PASSWORD": {
+              "category": "PASSWORD",
+              "predictions": 6,
+              "tp_overlap": 6,
+              "tp_exact": 6,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PHONE": {
+              "category": "PHONE",
+              "predictions": 81,
+              "tp_overlap": 74,
+              "tp_exact": 74,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.9136,
+              "precision_exact": 0.9136
+            }
+          },
+          "categories": {
+            "ADDRESS": {
+              "gold": 40,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "CREDIT_CARD": {
+              "gold": 33,
+              "found_overlap": 10,
+              "found_exact": 10,
+              "found_by": {
+                "CREDIT_CARD": 10
+              },
+              "recall_overlap": 0.303,
+              "recall_exact": 0.303
+            },
+            "DATE_OF_BIRTH": {
+              "gold": 7,
+              "found_overlap": 7,
+              "found_exact": 7,
+              "found_by": {
+                "DATE_OF_BIRTH": 7
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "EMAIL": {
+              "gold": 94,
+              "found_overlap": 74,
+              "found_exact": 74,
+              "found_by": {
+                "EMAIL": 74
+              },
+              "recall_overlap": 0.7872,
+              "recall_exact": 0.7872
+            },
+            "IBAN": {
+              "gold": 10,
+              "found_overlap": 8,
+              "found_exact": 8,
+              "found_by": {
+                "IBAN": 8
+              },
+              "recall_overlap": 0.8,
+              "recall_exact": 0.8
+            },
+            "IN_AADHAAR": {
+              "gold": 24,
+              "found_overlap": 24,
+              "found_exact": 24,
+              "found_by": {
+                "AADHAAR": 24
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IN_PAN": {
+              "gold": 14,
+              "found_overlap": 14,
+              "found_exact": 14,
+              "found_by": {
+                "PAN": 14
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IP_ADDRESS": {
+              "gold": 13,
+              "found_overlap": 13,
+              "found_exact": 13,
+              "found_by": {
+                "IPV4": 13
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PASSWORD": {
+              "gold": 33,
+              "found_overlap": 6,
+              "found_exact": 6,
+              "found_by": {
+                "PASSWORD": 6
+              },
+              "recall_overlap": 0.1818,
+              "recall_exact": 0.1818
+            },
+            "PERSON": {
+              "gold": 91,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "PHONE": {
+              "gold": 84,
+              "found_overlap": 74,
+              "found_exact": 74,
+              "found_by": {
+                "PHONE": 74
+              },
+              "recall_overlap": 0.881,
+              "recall_exact": 0.881
+            },
+            "SECRET": {
+              "gold": 26,
+              "found_overlap": 26,
+              "found_exact": 26,
+              "found_by": {
+                "AWS_ACCESS_KEY": 13,
+                "GITHUB_TOKEN": 13
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "US_SSN": {
+              "gold": 10,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            }
+          },
+          "hard_negative_records": 60
+        }
+      }
+    },
+    "challenge_v1_test": {
+      "rows": 360,
+      "input_sha256": "69e90a6830e3da537d328d61c40214aa61f0bcd84dfd679c5aa3c69a932a8c04",
+      "profiles": {
+        "page": {
+          "rules": {
+            "AADHAAR": {
+              "category": "IN_AADHAAR",
+              "predictions": 17,
+              "tp_overlap": 10,
+              "tp_exact": 10,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.5882,
+              "precision_exact": 0.5882
+            },
+            "CREDIT_CARD": {
+              "category": "CREDIT_CARD",
+              "predictions": 38,
+              "tp_overlap": 37,
+              "tp_exact": 37,
+              "on_hard_negatives": 0,
+              "precision_overlap": 0.9737,
+              "precision_exact": 0.9737
+            },
+            "DATE_OF_BIRTH": {
+              "category": "DATE_OF_BIRTH",
+              "predictions": 48,
+              "tp_overlap": 48,
+              "tp_exact": 48,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "EMAIL": {
+              "category": "EMAIL",
+              "predictions": 14,
+              "tp_overlap": 14,
+              "tp_exact": 14,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IBAN": {
+              "category": "IBAN",
+              "predictions": 26,
+              "tp_overlap": 26,
+              "tp_exact": 26,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IPV4": {
+              "category": "IP_ADDRESS",
+              "predictions": 17,
+              "tp_overlap": 10,
+              "tp_exact": 10,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.5882,
+              "precision_exact": 0.5882
+            },
+            "NUMERIC_ID": {
+              "category": null,
+              "predictions": 4,
+              "tp_overlap": 0,
+              "tp_exact": 0,
+              "on_hard_negatives": 0,
+              "precision_overlap": null,
+              "precision_exact": null
+            },
+            "PAN": {
+              "category": "IN_PAN",
+              "predictions": 23,
+              "tp_overlap": 23,
+              "tp_exact": 23,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PASSWORD": {
+              "category": "PASSWORD",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PHONE": {
+              "category": "PHONE",
+              "predictions": 41,
+              "tp_overlap": 40,
+              "tp_exact": 40,
+              "on_hard_negatives": 0,
+              "precision_overlap": 0.9756,
+              "precision_exact": 0.9756
+            },
+            "SSN": {
+              "category": "US_SSN",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            }
+          },
+          "categories": {
+            "ADDRESS": {
+              "gold": 67,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "CREDIT_CARD": {
+              "gold": 37,
+              "found_overlap": 37,
+              "found_exact": 37,
+              "found_by": {
+                "CREDIT_CARD": 37
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "DATE_OF_BIRTH": {
+              "gold": 53,
+              "found_overlap": 48,
+              "found_exact": 48,
+              "found_by": {
+                "DATE_OF_BIRTH": 48
+              },
+              "recall_overlap": 0.9057,
+              "recall_exact": 0.9057
+            },
+            "EMAIL": {
+              "gold": 24,
+              "found_overlap": 14,
+              "found_exact": 14,
+              "found_by": {
+                "EMAIL": 14
+              },
+              "recall_overlap": 0.5833,
+              "recall_exact": 0.5833
+            },
+            "IBAN": {
+              "gold": 37,
+              "found_overlap": 26,
+              "found_exact": 26,
+              "found_by": {
+                "IBAN": 26
+              },
+              "recall_overlap": 0.7027,
+              "recall_exact": 0.7027
+            },
+            "IN_AADHAAR": {
+              "gold": 20,
+              "found_overlap": 10,
+              "found_exact": 10,
+              "found_by": {
+                "AADHAAR": 10
+              },
+              "recall_overlap": 0.5,
+              "recall_exact": 0.5
+            },
+            "IN_PAN": {
+              "gold": 23,
+              "found_overlap": 23,
+              "found_exact": 23,
+              "found_by": {
+                "PAN": 23
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IP_ADDRESS": {
+              "gold": 10,
+              "found_overlap": 10,
+              "found_exact": 10,
+              "found_by": {
+                "IPV4": 10
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PASSWORD": {
+              "gold": 13,
+              "found_overlap": 13,
+              "found_exact": 13,
+              "found_by": {
+                "PASSWORD": 13
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PERSON": {
+              "gold": 86,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "PHONE": {
+              "gold": 50,
+              "found_overlap": 40,
+              "found_exact": 40,
+              "found_by": {
+                "PHONE": 40
+              },
+              "recall_overlap": 0.8,
+              "recall_exact": 0.8
+            },
+            "SECRET": {
+              "gold": 6,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "US_SSN": {
+              "gold": 23,
+              "found_overlap": 13,
+              "found_exact": 13,
+              "found_by": {
+                "SSN": 13
+              },
+              "recall_overlap": 0.5652,
+              "recall_exact": 0.5652
+            }
+          },
+          "hard_negative_records": 60
+        },
+        "goal": {
+          "rules": {
+            "AADHAAR": {
+              "category": "IN_AADHAAR",
+              "predictions": 17,
+              "tp_overlap": 10,
+              "tp_exact": 10,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.5882,
+              "precision_exact": 0.5882
+            },
+            "CREDIT_CARD": {
+              "category": "CREDIT_CARD",
+              "predictions": 38,
+              "tp_overlap": 37,
+              "tp_exact": 37,
+              "on_hard_negatives": 0,
+              "precision_overlap": 0.9737,
+              "precision_exact": 0.9737
+            },
+            "DATE_OF_BIRTH": {
+              "category": "DATE_OF_BIRTH",
+              "predictions": 48,
+              "tp_overlap": 48,
+              "tp_exact": 48,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "EMAIL": {
+              "category": "EMAIL",
+              "predictions": 14,
+              "tp_overlap": 14,
+              "tp_exact": 14,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IBAN": {
+              "category": "IBAN",
+              "predictions": 26,
+              "tp_overlap": 26,
+              "tp_exact": 26,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IPV4": {
+              "category": "IP_ADDRESS",
+              "predictions": 17,
+              "tp_overlap": 10,
+              "tp_exact": 10,
+              "on_hard_negatives": 7,
+              "precision_overlap": 0.5882,
+              "precision_exact": 0.5882
+            },
+            "NUMERIC_ID": {
+              "category": null,
+              "predictions": 4,
+              "tp_overlap": 0,
+              "tp_exact": 0,
+              "on_hard_negatives": 0,
+              "precision_overlap": null,
+              "precision_exact": null
+            },
+            "PAN": {
+              "category": "IN_PAN",
+              "predictions": 23,
+              "tp_overlap": 23,
+              "tp_exact": 23,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PASSWORD": {
+              "category": "PASSWORD",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PHONE": {
+              "category": "PHONE",
+              "predictions": 41,
+              "tp_overlap": 40,
+              "tp_exact": 40,
+              "on_hard_negatives": 0,
+              "precision_overlap": 0.9756,
+              "precision_exact": 0.9756
+            },
+            "SSN": {
+              "category": "US_SSN",
+              "predictions": 13,
+              "tp_overlap": 13,
+              "tp_exact": 13,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            }
+          },
+          "categories": {
+            "ADDRESS": {
+              "gold": 67,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "CREDIT_CARD": {
+              "gold": 37,
+              "found_overlap": 37,
+              "found_exact": 37,
+              "found_by": {
+                "CREDIT_CARD": 37
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "DATE_OF_BIRTH": {
+              "gold": 53,
+              "found_overlap": 48,
+              "found_exact": 48,
+              "found_by": {
+                "DATE_OF_BIRTH": 48
+              },
+              "recall_overlap": 0.9057,
+              "recall_exact": 0.9057
+            },
+            "EMAIL": {
+              "gold": 24,
+              "found_overlap": 14,
+              "found_exact": 14,
+              "found_by": {
+                "EMAIL": 14
+              },
+              "recall_overlap": 0.5833,
+              "recall_exact": 0.5833
+            },
+            "IBAN": {
+              "gold": 37,
+              "found_overlap": 26,
+              "found_exact": 26,
+              "found_by": {
+                "IBAN": 26
+              },
+              "recall_overlap": 0.7027,
+              "recall_exact": 0.7027
+            },
+            "IN_AADHAAR": {
+              "gold": 20,
+              "found_overlap": 10,
+              "found_exact": 10,
+              "found_by": {
+                "AADHAAR": 10
+              },
+              "recall_overlap": 0.5,
+              "recall_exact": 0.5
+            },
+            "IN_PAN": {
+              "gold": 23,
+              "found_overlap": 23,
+              "found_exact": 23,
+              "found_by": {
+                "PAN": 23
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IP_ADDRESS": {
+              "gold": 10,
+              "found_overlap": 10,
+              "found_exact": 10,
+              "found_by": {
+                "IPV4": 10
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PASSWORD": {
+              "gold": 13,
+              "found_overlap": 13,
+              "found_exact": 13,
+              "found_by": {
+                "PASSWORD": 13
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "PERSON": {
+              "gold": 86,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "PHONE": {
+              "gold": 50,
+              "found_overlap": 40,
+              "found_exact": 40,
+              "found_by": {
+                "PHONE": 40
+              },
+              "recall_overlap": 0.8,
+              "recall_exact": 0.8
+            },
+            "SECRET": {
+              "gold": 6,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "US_SSN": {
+              "gold": 23,
+              "found_overlap": 13,
+              "found_exact": 13,
+              "found_by": {
+                "SSN": 13
+              },
+              "recall_overlap": 0.5652,
+              "recall_exact": 0.5652
+            }
+          },
+          "hard_negative_records": 60
+        }
+      }
+    },
+    "manual_adversarial_v1": {
+      "rows": 38,
+      "input_sha256": "82bbfb416bd7adac407f777da0e2d1fd2cb3ab4803b596f39b7a201bb72ecba4",
+      "profiles": {
+        "page": {
+          "rules": {
+            "AWS_ACCESS_KEY": {
+              "category": "SECRET",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "BEARER_TOKEN": {
+              "category": "SECRET",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 0,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 0
+            },
+            "CREDIT_CARD": {
+              "category": "CREDIT_CARD",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "DATE_OF_BIRTH": {
+              "category": "DATE_OF_BIRTH",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "EMAIL": {
+              "category": "EMAIL",
+              "predictions": 6,
+              "tp_overlap": 5,
+              "tp_exact": 4,
+              "on_hard_negatives": 0,
+              "precision_overlap": 0.8333,
+              "precision_exact": 0.6667
+            },
+            "GITHUB_TOKEN": {
+              "category": "SECRET",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IBAN": {
+              "category": "IBAN",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IPV4": {
+              "category": "IP_ADDRESS",
+              "predictions": 2,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 1,
+              "precision_overlap": 0.5,
+              "precision_exact": 0.5
+            },
+            "PAN": {
+              "category": "IN_PAN",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PASSWORD": {
+              "category": "PASSWORD",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PHONE": {
+              "category": "PHONE",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PRIVATE_KEY": {
+              "category": "SECRET",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            }
+          },
+          "categories": {
+            "ADDRESS": {
+              "gold": 1,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "CREDIT_CARD": {
+              "gold": 3,
+              "found_overlap": 2,
+              "found_exact": 2,
+              "found_by": {
+                "CREDIT_CARD": 2
+              },
+              "recall_overlap": 0.6667,
+              "recall_exact": 0.6667
+            },
+            "DATE_OF_BIRTH": {
+              "gold": 2,
+              "found_overlap": 1,
+              "found_exact": 1,
+              "found_by": {
+                "DATE_OF_BIRTH": 1
+              },
+              "recall_overlap": 0.5,
+              "recall_exact": 0.5
+            },
+            "EMAIL": {
+              "gold": 5,
+              "found_overlap": 5,
+              "found_exact": 4,
+              "found_by": {
+                "EMAIL": 5
+              },
+              "recall_overlap": 1,
+              "recall_exact": 0.8
+            },
+            "IBAN": {
+              "gold": 1,
+              "found_overlap": 1,
+              "found_exact": 1,
+              "found_by": {
+                "IBAN": 1
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IN_PAN": {
+              "gold": 2,
+              "found_overlap": 2,
+              "found_exact": 2,
+              "found_by": {
+                "PAN": 2
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IP_ADDRESS": {
+              "gold": 2,
+              "found_overlap": 1,
+              "found_exact": 1,
+              "found_by": {
+                "IPV4": 1
+              },
+              "recall_overlap": 0.5,
+              "recall_exact": 0.5
+            },
+            "PASSWORD": {
+              "gold": 2,
+              "found_overlap": 1,
+              "found_exact": 1,
+              "found_by": {
+                "PASSWORD": 1
+              },
+              "recall_overlap": 0.5,
+              "recall_exact": 0.5
+            },
+            "PERSON": {
+              "gold": 3,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "PHONE": {
+              "gold": 3,
+              "found_overlap": 2,
+              "found_exact": 2,
+              "found_by": {
+                "PHONE": 2
+              },
+              "recall_overlap": 0.6667,
+              "recall_exact": 0.6667
+            },
+            "SECRET": {
+              "gold": 4,
+              "found_overlap": 4,
+              "found_exact": 3,
+              "found_by": {
+                "BEARER_TOKEN": 1,
+                "GITHUB_TOKEN": 1,
+                "AWS_ACCESS_KEY": 1,
+                "PRIVATE_KEY": 1
+              },
+              "recall_overlap": 1,
+              "recall_exact": 0.75
+            },
+            "US_SSN": {
+              "gold": 1,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            }
+          },
+          "hard_negative_records": 9
+        },
+        "goal": {
+          "rules": {
+            "AWS_ACCESS_KEY": {
+              "category": "SECRET",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "BEARER_TOKEN": {
+              "category": "SECRET",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 0,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 0
+            },
+            "CREDIT_CARD": {
+              "category": "CREDIT_CARD",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "DATE_OF_BIRTH": {
+              "category": "DATE_OF_BIRTH",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "EMAIL": {
+              "category": "EMAIL",
+              "predictions": 6,
+              "tp_overlap": 5,
+              "tp_exact": 4,
+              "on_hard_negatives": 0,
+              "precision_overlap": 0.8333,
+              "precision_exact": 0.6667
+            },
+            "GITHUB_TOKEN": {
+              "category": "SECRET",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IBAN": {
+              "category": "IBAN",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "IPV4": {
+              "category": "IP_ADDRESS",
+              "predictions": 2,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 1,
+              "precision_overlap": 0.5,
+              "precision_exact": 0.5
+            },
+            "PAN": {
+              "category": "IN_PAN",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PASSWORD": {
+              "category": "PASSWORD",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PHONE": {
+              "category": "PHONE",
+              "predictions": 2,
+              "tp_overlap": 2,
+              "tp_exact": 2,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            },
+            "PRIVATE_KEY": {
+              "category": "SECRET",
+              "predictions": 1,
+              "tp_overlap": 1,
+              "tp_exact": 1,
+              "on_hard_negatives": 0,
+              "precision_overlap": 1,
+              "precision_exact": 1
+            }
+          },
+          "categories": {
+            "ADDRESS": {
+              "gold": 1,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "CREDIT_CARD": {
+              "gold": 3,
+              "found_overlap": 2,
+              "found_exact": 2,
+              "found_by": {
+                "CREDIT_CARD": 2
+              },
+              "recall_overlap": 0.6667,
+              "recall_exact": 0.6667
+            },
+            "DATE_OF_BIRTH": {
+              "gold": 2,
+              "found_overlap": 1,
+              "found_exact": 1,
+              "found_by": {
+                "DATE_OF_BIRTH": 1
+              },
+              "recall_overlap": 0.5,
+              "recall_exact": 0.5
+            },
+            "EMAIL": {
+              "gold": 5,
+              "found_overlap": 5,
+              "found_exact": 4,
+              "found_by": {
+                "EMAIL": 5
+              },
+              "recall_overlap": 1,
+              "recall_exact": 0.8
+            },
+            "IBAN": {
+              "gold": 1,
+              "found_overlap": 1,
+              "found_exact": 1,
+              "found_by": {
+                "IBAN": 1
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IN_PAN": {
+              "gold": 2,
+              "found_overlap": 2,
+              "found_exact": 2,
+              "found_by": {
+                "PAN": 2
+              },
+              "recall_overlap": 1,
+              "recall_exact": 1
+            },
+            "IP_ADDRESS": {
+              "gold": 2,
+              "found_overlap": 1,
+              "found_exact": 1,
+              "found_by": {
+                "IPV4": 1
+              },
+              "recall_overlap": 0.5,
+              "recall_exact": 0.5
+            },
+            "PASSWORD": {
+              "gold": 2,
+              "found_overlap": 1,
+              "found_exact": 1,
+              "found_by": {
+                "PASSWORD": 1
+              },
+              "recall_overlap": 0.5,
+              "recall_exact": 0.5
+            },
+            "PERSON": {
+              "gold": 3,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            },
+            "PHONE": {
+              "gold": 3,
+              "found_overlap": 2,
+              "found_exact": 2,
+              "found_by": {
+                "PHONE": 2
+              },
+              "recall_overlap": 0.6667,
+              "recall_exact": 0.6667
+            },
+            "SECRET": {
+              "gold": 4,
+              "found_overlap": 4,
+              "found_exact": 3,
+              "found_by": {
+                "BEARER_TOKEN": 1,
+                "GITHUB_TOKEN": 1,
+                "AWS_ACCESS_KEY": 1,
+                "PRIVATE_KEY": 1
+              },
+              "recall_overlap": 1,
+              "recall_exact": 0.75
+            },
+            "US_SSN": {
+              "gold": 1,
+              "found_overlap": 0,
+              "found_exact": 0,
+              "found_by": {},
+              "recall_overlap": 0,
+              "recall_exact": 0
+            }
+          },
+          "hard_negative_records": 9
+        }
+      }
+    }
+  }
+}

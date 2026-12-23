@@ -3,16 +3,17 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Redactron approvals</title>
+<title>Redactron — Privacy-First Page Guide</title>
 <link rel="stylesheet" href="../ui/tokens.css" />
 <link rel="stylesheet" href="sidepanel.css" />
 </head>
 <body>
   <header class="sp-header">
-    <div class="r-brand"><img src="../icons/icon48.png" alt="" /><h1 class="r-wordmark">Redactron</h1></div>
+    <div class="r-brand"><img src="../icons/icon48.png" alt="" /><div><h1 class="r-wordmark">Redactron</h1><p class="r-hint sp-tagline">Privacy-first page guide · approvals</p></div></div>
     <span id="status" class="r-chip" role="status" aria-live="polite">Connecting…</span>
   </header>
   <main class="r-stack">
+    <div id="problem" class="r-note r-note-high r-stack" role="alert" hidden><p id="problem-text"></p><div><button id="retry" class="r-button" type="button">Try again</button></div></div>
     <p class="r-hint">Redactron never acts on a page without your approval here. Each approval covers one action on this page, and expires. Detection runs on this device and can miss sensitive values.</p>
     <section class="r-card r-stack" aria-labelledby="goal-heading">
       <h2 id="goal-heading">Your goal (sensitive values hidden)</h2>

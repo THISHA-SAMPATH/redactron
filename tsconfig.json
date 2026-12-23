@@ -1,0 +1,29 @@
+{
+  // Phase 17: type-check (no emit) the core modules that hold the security decisions and use no chrome.* API.
+  // Plain JavaScript with inference; not strict. A type error here fails `npm run typecheck` and CI.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM"],
+    "strict": false,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "files": [
+    "src/pageAccess.js",
+    "src/userMessages.js",
+    "src/capabilityBroker.js",
+    "src/confirmationBroker.js",
+    "src/actionPolicy.js",
+    "src/auditLedger.js",
+    "src/guidingSession.js",
+    "src/background/format.js",
+    "popup-src/lib/worker.js",
+    "popup-src/lib/startGuide.js",
+    "popup-src/lib/diagnostics.js"
+  ]
+}

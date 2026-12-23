@@ -49,7 +49,7 @@ function originOf(value) {
  * @param sessionOrigin   the origin the capability is bound to
  * @param pageRequiresAcknowledgement  the content script's own request
  */
-export function evaluateActionPolicy({ planned, proposed, summary, allowedActions = [], sessionOrigin, pageRequiresAcknowledgement = true } = {}) {
+export function evaluateActionPolicy(/** @type {{planned?: any, proposed?: any, summary?: any, allowedActions?: string[], sessionOrigin?: string, pageRequiresAcknowledgement?: boolean}} */ { planned, proposed, summary, allowedActions = [], sessionOrigin, pageRequiresAcknowledgement = true } = {}) {
   const fired = new Set(), flags = summary?.flags || {};
   const action = planned?.action;
   if (!ACTIONS.includes(action) || summary?.action === "unknown") fired.add("ACTION_UNKNOWN");

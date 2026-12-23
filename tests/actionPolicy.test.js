@@ -15,7 +15,7 @@ const BINDING = "0123456789abcdef0123456789abcdef";
 
 // ---------------- helpers ----------------
 const flags = (on = {}) => ({ crossOrigin: false, highRisk: false, navigation: false, formSubmission: false, sensitiveField: false, sensitiveValue: false, unknownEffect: false, targetSubstituted: false, ...on });
-const summary = (over = {}) => ({ action: "click", label: "Continue", value: "", target: "", targetOrigin: "", risk: "LOW", flags: flags(), blockedReason: null, ...over, flags: flags(over.flags) });
+const summary = (over = {}) => ({ action: "click", label: "Continue", value: "", target: "", targetOrigin: "", risk: "LOW", blockedReason: null, ...over, flags: flags(over.flags) }); // flags always merged over the defaults
 const clean = (over = {}) => ({
   planned: { action: "click", rid: "r1" },
   proposed: { action: "click", value: "", groundedRid: "r1" },

@@ -9,6 +9,7 @@ export const MAX_RECEIPTS = 500;
 export const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const GENESIS = "0".repeat(64);
 export const AUDIT_STORAGE_KEYS = Object.freeze([STORAGE_KEY, ANCHOR_KEY]);
+/** @type {Promise<unknown>} Serialises ledger writes; each link resolves to that write's result. */
 let writeQueue = Promise.resolve();
 const digest = async text => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map(x => x.toString(16).padStart(2, "0")).join("");
 

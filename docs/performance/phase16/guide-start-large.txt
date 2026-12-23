@@ -1,0 +1,4 @@
+HEAD  large    {"n":15,"p50":120.6,"p95":277.2,"min":98.2,"max":277.2,"failed":0}
+working tree  large    {"n":15,"p50":88.5,"p95":119.4,"min":81.8,"max":119.4,"failed":0}
+HEAD  large    {"n":15,"p50":108.1,"p95":132.6,"min":97.5,"max":132.6,"failed":0}
+working tree  large    {"n":15,"p50":94,"p95":159.1,"min":79,"max":159.1,"failed":0}
