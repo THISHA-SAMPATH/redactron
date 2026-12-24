@@ -170,7 +170,11 @@
         } catch { sendResponse({ok:false,code:"EXPOSURE_SCAN_FAILED"}); } return false;
       }
       case "SCRUB_EXPOSURE": {
-        try { const entries = (Array.isArray(msg.ids)?msg.ids:[]).map(id=>exposureEntries.get(id)).filter(Boolean);
+        // Phase 22: the IDs must all come from this document's last scan. After a reload or another scan they do not, and
+        // removing "0 entries" was reported as success while the exposed values stayed. Refuse instead; nothing is removed.
+        const ids = Array.isArray(msg.ids) ? msg.ids : [];
+        if (!ids.length || ids.some(id => !exposureEntries.has(id))) { sendResponse({ok:false,code:"EXPOSURE_SCAN_STALE"}); return false; }
+        try { const entries = ids.map(id=>exposureEntries.get(id)).filter(Boolean);
           const removed = window.Redactron.scrubExposedStorage(window,entries); exposureEntries.clear(); sendResponse({ok:true,removed});
         } catch { exposureEntries.clear(); sendResponse({ok:false,code:"EXPOSURE_SCRUB_FAILED"}); } return false;
       }

@@ -98,6 +98,8 @@ export const MESSAGES = Object.freeze({
   TARGET_REJECTED: "The control changed or disappeared before the action ran. " + NOTHING,
   TARGET_REGROUND:
     "The control changed on the page before it could be shown to you. Redactron read the page again to find it. Nothing was done.",
+  GOAL_VALUE_FORGOTTEN:
+    "This step types a sensitive value from your goal. Redactron forgets such values when a guide pauses, so it can't type it now. Nothing was done. Start the task again from the popup, or type it yourself.",
   PLACEHOLDER_UNRESOLVED:
     "The value to enter isn't one you typed in your goal, so Redactron won't enter it. " + NOTHING,
   EXECUTION_MISMATCH: "The page reported something different from what you approved, so the guide stopped.",
@@ -110,6 +112,7 @@ export const MESSAGES = Object.freeze({
   SCAN_CLEAN:
     "No sensitive values in the on-screen controls Redactron reads (buttons, links, fields, headings). Body text and anything scrolled out of view are not scanned. Rules can miss names and addresses.",
   STORAGE_SCAN_FAILED: "Couldn't check this page's local storage. Nothing was changed.",
+  EXPOSURE_SCAN_STALE: "The page changed since the storage check, so nothing was removed. Run the check again.",
   STORAGE_SCRUB_FAILED: "Couldn't remove the storage entries. Nothing was changed.",
   MODEL_NOT_INSTALLED: "Detection is running with on-device rules.",
   NER_BUSY: "Detection is busy, so this scan used on-device rules only.",

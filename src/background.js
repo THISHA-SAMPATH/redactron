@@ -627,7 +627,9 @@ async function relayScan(tabId) {
 // Phase 18: resume a paused task from its current step, in a new session with a new capability. Its earlier approvals
 // are gone; every action still needs its own approval. The page that the task was on must still be on the same site.
 function resumeTask() {
-  if (agentState.running) return;
+  // A start already under way (a second Resume press, or a popup start) is not doubled: two startAgent calls racing
+  // through their awaits both created a session for the same tab, and the first one's loop kept running alongside.
+  if (agentState.running || startInFlight) return;
   if (!currentTask || currentTask.state !== "PAUSED") {
     panelEvent("error", "TASK_NOT_PAUSED");
     return;
@@ -639,15 +641,23 @@ function resumeTask() {
     return;
   }
   const task = currentTask;
+  startInFlight = true;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    startInFlight = false;
+  };
   startAgent(
     task.goal,
     task.tabId,
     result => {
+      release();
       if (result?.ok) panelEvent("executing", "TASK_RESUMED");
       else panelEvent("error", result?.code || "START_FAILED");
     },
     task
-  );
+  ).then(release, release);
 }
 const capitalize = text =>
   String(text || "")
@@ -1313,6 +1323,19 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         })
       ) {
         log("error", "CAPABILITY_REJECTED");
+        break;
+      }
+      // Phase 22: a resumed task no longer has its goal's sensitive values (the stored goal is the redacted one), so a
+      // fill of one can never run. Before, the user was asked to approve it and only then told "not one you typed".
+      // Every other unresolved placeholder still goes through the policy, which refuses and records it.
+      if (
+        resume &&
+        action.action === "fill" &&
+        /\[GOAL_[A-Z0-9_]+_\d+\]/.test(hydrateGoalValue(String(action.value ?? ""), goalTokens))
+      ) {
+        setTask(failStep(currentTask, "FAILED", userMessage("GOAL_VALUE_FORGOTTEN")));
+        log("error", "GOAL_VALUE_FORGOTTEN");
+        panelEvent("error", "GOAL_VALUE_FORGOTTEN");
         break;
       }
       log("step", "PLAN_MATCH", undefined, undefined, action.reason);

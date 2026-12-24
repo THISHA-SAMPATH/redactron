@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — Phase 22: full repository scan, three faults fixed
+
+**Method.** Mechanical checks first: no TODO, FIXME or HACK markers, no dead exports, no tracked build output. Then the worker, content scripts, brokers, policy, ledger, side panel and popup were read. Each suspected fault was reproduced with a failing test before it was fixed. Every fix is pinned by `tests/robustness.test.js` and a mutation (M115–M117).
+
+**Faults fixed.**
+- **Two Resume presses started two sessions on one tab** (`src/background.js`). `resumeTask` had no start-in-flight guard, so two quick presses (or a Resume racing a popup start) both created a session, and the first one's loop kept running alongside the second. Resume now shares the guard with popup starts.
+- **A resumed task asked for an approval that could never run.** The stored goal is the redacted one, so after a pause Redactron no longer has a sensitive value the goal contained. A resumed fill of such a value was still offered for approval, and only after "Approve" did it fail with "not one you typed". It now stops before asking and says why (GOAL_VALUE_FORGOTTEN). Other unresolved placeholders still go through the policy, which refuses and records them as before.
+- **Storage removal could report false success.** If the page reloaded, or the active tab changed, between "check storage" and "remove", the removal matched none of the scanned entries and the popup said "Removed 0 entries" as a success while the values stayed. The content script now refuses IDs that do not come from its own last scan (EXPOSURE_SCAN_STALE), removes nothing, and the popup asks for a new check.
+
+**Looked at and left as is.**
+- `STOP_GUIDING_FROM_PAGE` has no frame check, but page scripts run only in the top frame, and Stop only reduces capability.
+- `scrubExposure` does not pre-check unsupported pages. Injection fails there and the error is classified.
+- The disambiguation exits without their own message are covered by the final-state message.
+- The audit ledger serializes appends and clears.
+- The rule redactor stays under 80 ms on 5,000-character adversarial strings.
+- The build prints Node's MODULE_TYPELESS_PACKAGE_JSON warning for `src/nerRelease.js`. Adding `"type": "module"` would change how the CommonJS build scripts load, so it was not changed.
+
+**Results.** npm test 511/511 · e2e 37/37 · mutations 115/115 killed (the full run was stopped by the system for low memory after 57 kills and finished in group batches; nothing survived) · lint, typecheck, format and diff-check clean · package 41 files, SHA-256 `9f92d8aa…8c2df2`, identical when built twice · native 16/16 · lifecycle 12/12 · bench:lock 33 unchanged · npm audit 0. No permission, host permission, CSP or manifest change.
+
 ## Unreleased — Phase 21: measured guidance reliability, and the root causes it found
 
 **Method.** Before changing anything, a frozen evaluation was written (`benchmarks/guidance/`, `tests/guidanceEval.test.js`). It covers 47 goals for understanding, 27 pages for target choice (including hard negatives where no control fits) and 23 whole tasks. The tasks run through the real service worker over mocked multi-page sites. A held-out set of 20 goals and 12 pages was written after the fixes and scored once, untuned. Each result below is a measured root cause, not a guess.

@@ -175,6 +175,7 @@ export default function App() {
     // Not retried: a removal is not repeated without the user seeing the result.
     const result = await ask({type:"SCRUB_EXPOSURE",ids:exposureFindings.map(x=>x.id),tabId:await targetTabId()},{retry:false});
     if (result?.ok) { setExposureFindings([]); addLocalEntry({type:"success",text:result.removed===1?"Removed 1 exposed storage entry.":`Removed ${result.removed} exposed storage entries.`}); }
+    else if (result?.code === "EXPOSURE_SCAN_STALE") { setExposureFindings([]); addLocalEntry({type:"error",text:userMessage("EXPOSURE_SCAN_STALE")}); }
     else addLocalEntry({type:"error",text:userMessage("STORAGE_SCRUB_FAILED")});
   };
 

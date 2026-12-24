@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -277,6 +277,13 @@ const MUTATIONS = [
     find: "if(placed.length===1){", replace: "if(false){" },
   { id: "M114", inv: "P21", what: "before any action, a same-meaning title counts as reached (a 'Team' page passes for 'members')", file: "src/taskEngine.js",
     find: "const byMeaning = effectiveLabels.length > 0;", replace: "const byMeaning = true;" },
+  // Phase 22: faults found by the full repository scan.
+  { id: "M115", inv: "P22", what: "a second Resume press starts a second session (two loops on one tab)", file: "src/background.js",
+    find: "if (agentState.running || startInFlight) return;", replace: "if (agentState.running) return;" },
+  { id: "M116", inv: "P22", what: "a fill whose goal value is gone (after a pause) is still offered for approval", file: "src/background.js",
+    find: "resume && action.action === \"fill\" &&", replace: "false &&" },
+  { id: "M117", inv: "P22", what: "storage removal with IDs from another document's scan reports 'removed 0' as success", file: "src/content.js",
+    find: "if (!ids.length || ids.some(id => !exposureEntries.has(id)))", replace: "if (false)" },
 ];
 
 const filters = process.argv.slice(2);
