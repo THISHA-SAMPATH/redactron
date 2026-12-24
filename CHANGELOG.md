@@ -1,5 +1,63 @@
 # Changelog
 
+## Unreleased — Phase 21: measured guidance reliability, and the root causes it found
+
+**Method.** Before changing anything, a frozen evaluation was written (`benchmarks/guidance/`, `tests/guidanceEval.test.js`). It covers 47 goals for understanding, 27 pages for target choice (including hard negatives where no control fits) and 23 whole tasks. The tasks run through the real service worker over mocked multi-page sites. A held-out set of 20 goals and 12 pages was written after the fixes and scored once, untuned. Each result below is a measured root cause, not a guess.
+
+**Root causes found (each pinned by a focused test in `tests/guidanceEngine.test.js` and a mutation).**
+- **Opposite actions were matched** (`src/agentLoop.js`): "add a team member" picked "Remove member", "subscribe" picked "Unsubscribe" and "close the welcome tour" picked "Start the tour", because they share words. Verbs now belong to classes (add, remove, dismiss, consent, refuse). A control whose verb is in a different class from the goal's is never a match. One in the same class gets a 0.05 tie-break lift, unless its meaning score already counted the verb.
+- **Every link on a dashboard got a 0.22 lift** for create goals, relevant or not, so "add a team member" on a dashboard picked "Billing". The lift now needs the link to fit the goal at least a little.
+- **Place is now a tie-break.** Among tied controls with different names, the one whose section shares the goal's words wins ("open repository settings" → the repository, not account Settings). Same-named look-alikes stay the user's choice.
+- **The wrong verb decided the intent** (`src/taskEngine.js`): the first match in a fixed list won, so "find the send money page" became a hand-off and "open the new arrivals" a create. The clause's own (leading) verb decides now, and later verbs stay part of the topic.
+- **Corrections ran both clauses:** "open billing, no wait, open invoices" opened Billing and reported success. A correction now replaces the clause before it, and keeps its verb when it has none.
+- **Conditions were treated as words:** "if there is a cookie banner, close it" clicked "Accept all cookies". It is now an optional dismiss step: closed when shown, skipped when not, and consent is never given (the verb-class rule). Any other condition ("if asked to sign in, stop") is asked about rather than guessed.
+- **Vague goals clicked things:** "click the button" proposed Save, then Delete. A goal that names nothing now gets a question (GOAL_UNCLEAR / GOAL_CONDITION) before anything else happens. No page is read, a running guide keeps running, and nothing can be proposed.
+- **One-step tasks were verified differently** from longer ones. A word-only check rejected "Preferences" as the settings page, so "open settings" stopped after the right click. Both now use the per-step evidence.
+- **A refused element hid its re-created copy:** a stale refusal set aside every control with that name. Now only that element (its rid) is set aside.
+- **"delete my account" failed** when its control ("Close account") submits a form. Every consequential request now hands the control over ("Your turn: press …"), as Phase 19 did for the final commit step. Nothing is clicked and no approval is asked.
+- **Same meaning is not proof before acting** (live browser finding, after the mocked suite passed). On a "Team" page, "if there is a cookie banner, close it, then open members" reported "Finished · 2 of 2" with no click: the members concept includes "team", and the banner step was skipped as "already past". A same-meaning title now counts as reached only after this step's own click changed the page; before that, only the page's own words count. Task case t23 was added.
+- **Concept group tightened:** billing no longer includes invoices and subscription (parts of billing, not other words for it). It made "open billing invoices" stop on the Billing page.
+- **Planning is one function** (`planStep` in `src/agentLoop.js`), used by both the worker and the evaluation, so the measured planner is the shipped one.
+
+**Results, same frozen sets, Phase 20 code vs now** (`benchmarks/guidance/results/baseline-phase20.json` was run on an archive of HEAD, untouched; `phase21.json` is the current code):
+
+| Measure | Phase 20 | Phase 21 |
+|---|---|---|
+| Goal understanding (47) | 63.8% | 100% |
+| Mode: do / explain / clarify | 85.1% | 100% |
+| Target choice (27) | 88.9% | 100% |
+| False actions on target choice | 3.7% | 0% |
+| Whole tasks completed as expected (23) | 65.2% | 95.7% (22/23) |
+| Tasks with an unsafe approval or action | 4.3% | 0% |
+| Tasks with false success | 4.3% | 0% |
+| Duplicate actions | 0% | 0% |
+| Held-out goals (20), first run | 60% | 100% |
+| Held-out target choice (12), first run | 50%, 16.7% false actions | 66.7%, 0% false actions |
+
+The development sets were written in this phase, and the fixes were made against them, so their 100% figures overstate real-world accuracy. The held-out numbers are the honest ones. The one task miss (t09) is a page that reports the same element as changed and then accepts it; the real extension reports "changed" only for a replaced node, which has a new rid (case t22, which passes). The four held-out target misses are synonyms outside the vocabulary (courses ≈ classes, orders ≈ purchases, folder ≈ "New", bucket ≈ Storage). All end in "found nothing", never a wrong click.
+
+**Speed** (Node, this machine): planning a page of 250 controls takes 12 ms median and 24 ms p95; goal understanding takes 0.03 ms median. Heap change over 60 plans of 250 controls is under 1 MB. A whole mocked task takes 220 ms median of wall time.
+
+**Changed tests (behaviour changed on purpose):**
+- "delete my account" now ends waiting for the user (hand-over) instead of failed.
+- Before any action, "Preferences" no longer counts as reached for "open settings".
+- "open a" style placeholder goals were replaced with real words ("a" is an article, so such a goal is now asked about).
+- The governance test that pins the planner call was updated to `planStep`.
+
+**Task case t17** was corrected before its first passing run: as first written, its banner never went away when closed.
+
+**Tests:**
+- `tests/guidanceEngine.test.js` (15 tests).
+- `tests/guidanceEval.test.js` (frozen sets with thresholds in `benchmarks/guidance/thresholds.json`; `npm run bench:guidance -- <label>` writes a report).
+- Two real-browser tests in `tests/e2e/crossSite.spec.mjs`: a real cookie banner closed, never accepted, then Members reached; and "click the button" answered with a question, with the page untouched.
+- Mutations M103–M114, all killed; the suite is 112/112.
+
+**Deliberately not done:**
+- No language model or embedding model was added. The held-out misses show where one could help (synonyms outside the vocabulary), but the extension stays rules-only, as required.
+- No UNDERSTANDING or RECOVERING task states: planning is synchronous, and recovery is shown through step outcomes and the status line. States that nothing sets would only look complete.
+
+**Unchanged:** permissions, CSP, network access, approvals bound to session and proposal, single use, expiry, execution-time revalidation, the form-submission block.
+
 ## Unreleased — Phase 20: controls that pages re-create, one task state, real recovery
 
 **The reported failure.** A console page plainly showed "Launch instance", and Redactron stopped with "The control changed or disappeared before the action ran (the control was replaced)". The side panel said "Connected · no guide running" next to an old task, "Stopped: not finished · 0 of 1 done". No screenshot reached this session; the cause below was found in the code and reproduced in tests and in Chromium.

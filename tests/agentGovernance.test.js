@@ -95,8 +95,10 @@ describe("Phase 4 governance boundary", () => {
     const compact=text=>text.replace(/\s+/g,""); // the worker is formatted; the check is on the token sequence
     // Phase 17: one planner call, wrapped so the guide can plan again after looking further down the page.
     // Phase 18: the planner sees the current step's controls minus the ones this step already set aside.
-    expect(compact(background)).toContain("deterministicPlan(planningGoal,filterCompletedTargets(withoutExcluded(snapshot,forStep,stepPath),agentState.guidingSession.completedSteps,currentTab.url),{...sequenceContext,targetTopic:agentState.guidingSession.targetTopic})");
-    expect(compact(background).match(/deterministicPlan\(/g)).toHaveLength(1);
+    // Phase 21: the worker plans only through planStep (src/agentLoop.js), which calls only the deterministic ranker.
+    expect(compact(background)).toContain("planStep(filterCompletedTargets(withoutExcluded(snapshot,forStep,stepPath),agentState.guidingSession.completedSteps,currentTab.url),");
+    expect(compact(background).match(/planStep\(/g)).toHaveLength(1);
+    expect(background).not.toMatch(/deterministicPlan\(/);
     expect(background).not.toMatch(/proposalFromScores|buildUserPrompt|requestLlm|LLM_HOST_JOB|LLM_RESULT|PREPARE_LOCAL_MODEL_DOWNLOAD|permissions\.(request|contains)/);
     expect(background).toContain("chrome.storage.session.set");
     expect(background).toContain("WAIT_FOR_SETTLE");

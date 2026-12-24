@@ -262,7 +262,10 @@ describe("one engine across different websites (real worker, mocked sites)", { t
     const { panel } = await start(world, "delete my account");
     const { final } = await drive(world, panel);
     expect(world.log.executed).toEqual([]);
-    expect(final.last.kind).not.toBe("done");
+    // Phase 21: the control is found and it is a form submission, so pressing it is the user's: the task waits for
+    // them (it used to fail). Nothing was clicked and no approval was asked for.
+    expect(final.task.state).toBe("WAITING_FOR_USER");
+    expect(final.task.steps[0].outcome).toMatch(/Your turn: press “Close account” yourself/);
   });
 
   it("the planner splits one sentence into dependent steps without knowing the site", () => {
@@ -279,7 +282,11 @@ describe("one engine across different websites (real worker, mocked sites)", { t
     const at = (title, heading, url) => ({ url, title, headings: [heading], elements: [] });
     expect(openStepReached({ intent: "open", topic: "tutorial" }, at("Python 3.15.3 documentation", "Python 3.15.3 documentation", "https://docs.example.test/3/"))).toBe(false);
     expect(openStepReached({ intent: "open", topic: "guide" }, at("MDN Web Docs", "Resources for Developers, by Developers", "https://dev.example.test/en-US/"))).toBe(false);
-    expect(openStepReached({ intent: "open", topic: "settings" }, at("Preferences", "Preferences", "https://app.example.test/p"))).toBe(true);
+    // Phase 21: the same meaning ("Preferences" for settings) counts once this step's click changed the page; before
+    // any action only the page's own words do (a "Team" page is not proof that "members" is open: live finding).
+    expect(openStepReached({ intent: "open", topic: "settings", actions: [{ label: "Preferences", effect: true }] }, at("Preferences", "Preferences", "https://app.example.test/p"))).toBe(true);
+    expect(openStepReached({ intent: "open", topic: "settings" }, at("Preferences", "Preferences", "https://app.example.test/p"))).toBe(false);
+    expect(openStepReached({ intent: "open", topic: "members" }, at("Team", "Team", "https://app.example.test/team/"))).toBe(false);
   });
 
   it("src/ holds no site-specific workflow: no site or product names in the guide code", () => {

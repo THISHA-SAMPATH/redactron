@@ -1,7 +1,8 @@
 import {
   validateDisambiguation,
   collectSensitiveTokens,
-  deterministicPlan,
+  planStep,
+  isStrongFor,
   redactText,
   decomposeGoal,
   getGuidePhase,
@@ -44,6 +45,7 @@ import {
   retryStep,
   excludeTarget,
   withoutExcluded,
+  excludeElement,
   failStep,
   handOff,
   interrupt,
@@ -60,7 +62,7 @@ import {
   skipTo,
   markStep
 } from "./taskEngine.js";
-import { isMenuControl, fullMeaning } from "./semanticConcepts.js";
+import { isMenuControl } from "./semanticConcepts.js";
 import { unsupportedPage, classifyAccessError } from "./pageAccess.js";
 import { migration } from "./background/migration.js";
 import { inject, toPage, withPage } from "./background/pageScripts.js";
@@ -652,6 +654,14 @@ const capitalize = text =>
     .charAt(0)
     .toLocaleUpperCase() + String(text || "").slice(1);
 // Phase 20: proposal refusals that mean "the control was re-created, moved or is ambiguous", never "unsafe".
+const HANDED_OVER_INTENTS = new Set(["commit", "delete", "edit", "create", "handoff"]);
+const STALE_REASONS = new Set([
+  "stale_element",
+  "stale_or_modified_target",
+  "target_gone",
+  "target_ambiguous",
+  "element_not_visible"
+]);
 const REGROUNDABLE = new Set(["stale_element", "target_gone", "target_ambiguous", "element_not_visible"]);
 /** The planned control's identity as the planner saw it (redacted snapshot fields only). */
 function plannedIdentity(snapshot, rid) {
@@ -673,6 +683,18 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
     log("error", "INVALID_GOAL");
     onStarted({ ok: false, code: "INVALID_GOAL" });
     return;
+  }
+  // Phase 21: a goal that names nothing to act on ("click the button", "do it"), or that sets a condition Redactron
+  // cannot follow, is answered with a question before anything else happens: no page is read, a running guide keeps
+  // running, and nothing can be proposed.
+  if (!resume) {
+    const understood = planTask(redactText(goal));
+    if (understood.mode === "clarify") {
+      const code = understood.unclear === "condition" ? "GOAL_CONDITION" : "GOAL_UNCLEAR";
+      log("warn", code);
+      onStarted({ ok: false, code, message: userMessage(code) });
+      return;
+    }
   }
   if (agentState.running) await stopAgent();
   const fail = code => {
@@ -1022,7 +1044,9 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       // Phase 18: per step. Only this step's actions that changed the page count as evidence, never earlier steps'.
       const evidence = agentState.guidingSession.completedSteps;
       // A task of several steps uses the stricter per-step check (title, main heading, address, open dialog).
-      if (multi ? stepReached(step, response.snapshot) : openGoalReached(stepGoal, response.snapshot, evidence)) {
+      // Phase 21: one-step tasks are checked by the same per-step evidence as longer ones (it knows that "Preferences"
+      // is the settings page); the Phase 17 check still applies to them as well.
+      if (stepReached(step, response.snapshot) || (!multi && openGoalReached(stepGoal, response.snapshot, evidence))) {
         if (!multi) {
           await completeGuide();
           break;
@@ -1033,36 +1057,23 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       }
       // Phase 13 close-out: planning is always the built-in deterministic ranker; no model is consulted.
       // Phase 19: one planner call; the look-ahead below asks it about the next step with that step's own phase.
-      const planOnce = (snapshot, planningGoal, forStep) =>
-        deterministicPlan(
-          planningGoal,
+      // Phase 21: planning itself is one pure function (planStep, src/agentLoop.js); the worker only filters the page
+      // (controls this step set aside, targets already used) and supplies the step.
+      const planWith = (snapshot, goalPhase = phase, forStep = step) =>
+        planStep(
           filterCompletedTargets(
             withoutExcluded(snapshot, forStep, stepPath),
             agentState.guidingSession.completedSteps,
             currentTab.url
           ),
-          { ...sequenceContext, targetTopic: agentState.guidingSession.targetTopic }
+          {
+            phase: goalPhase,
+            objective: forStep.objective,
+            optional: !!forStep.optional,
+            sequence: { ...sequenceContext, targetTopic: agentState.guidingSession.targetTopic }
+          }
         );
-      // Phase 19: while the page does not mention the goal's topic ("discovery"), the planner looks only for the topic
-      // ("ec2"), so a control for the whole step already on the page ("Launch instance") was never considered. When the
-      // topic search is weak, the step's own objective is tried too, and used only if it is a strong match itself.
-      const planWith = (snapshot, goalPhase = phase, forStep = step) => {
-        const first = planOnce(snapshot, goalPhase.planningGoal, forStep);
-        // An optional "reach the area" step only navigates; the next step's control is that step's (look-ahead below).
-        if (
-          goalPhase.phase !== "discovery" ||
-          planStrength(first) >= STRONG_MATCH ||
-          !forStep.objective ||
-          forStep.optional
-        )
-          return first;
-        const direct = planOnce(snapshot, forStep.objective, forStep);
-        return strongFor(direct, forStep) ? direct : first;
-      };
-      // Strong: a clear word match, or a click on a control that means all of what the step means.
-      const strongFor = (candidate, forStep) =>
-        planStrength(candidate) >= STRONG_MATCH ||
-        (candidate?.action === "click" && fullMeaning(forStep.objective, candidate.targetName));
+      const strongFor = (candidate, forStep) => isStrongFor(candidate, forStep.objective);
       const plan = snapshot => planWith(snapshot);
       // Phase 19: the page may already be past this step: a later "open" step's page is showing. Jump there.
       if (multi) {
@@ -1109,6 +1120,13 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         );
       }
       if (!agentState.running) break;
+      // Phase 21: "if there is a cookie banner, close it": nothing like it on this page, so there is nothing to close.
+      if (multi && step.intent === "dismiss" && step.optional && !strongFor(action, step)) {
+        setTask(skipTo(currentTask, currentTask.current + 1, "Not shown on this page, so nothing to close."));
+        syncStep();
+        joined = true;
+        continue;
+      }
       // Phase 19: nothing strong for an optional "reach the area" step, but the next step's control is right here (the
       // console already shows "Launch instance"): this step is not needed on this site.
       if (multi && step.intent === "open" && planStrength(action) < STRONG_MATCH) {
@@ -1396,7 +1414,9 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         await cancelInPage();
         // Phase 19: the last step of a create or change request turned out to be a form submission, which Redactron
         // never performs. The page is ready, so the step is the user's: hand it over rather than fail the task.
-        if (multi && step.intent === "commit" && policy.rules.includes("FORM_SUBMISSION")) {
+        // Phase 21: the same for any step whose own request is consequential ("delete my account" finds "Close
+        // account", a form submission): the control is found, and pressing it is the user's.
+        if (HANDED_OVER_INTENTS.has(step.intent) && policy.rules.includes("FORM_SUBMISSION")) {
           setTask({
             ...handOff(currentTask),
             steps: handOff(currentTask).steps.map((item, index) =>
@@ -1593,7 +1613,20 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         const refused = result && result.executed === false;
         const retry =
           refused && step.risk !== "consequential"
-            ? retryStep(excludeTarget(currentTask, action.targetName, stepPath), "The control changed before it ran.")
+            ? retryStep(
+                // Phase 21: only the element that refused is set aside (by rid). Setting aside every control with its
+                // name hid the copy the page had re-created, so the retry found nothing. Other refusals still set
+                // aside the name.
+                STALE_REASONS.has(String(result?.reason || ""))
+                  ? excludeElement(
+                      currentTask,
+                      proposed.proposal.groundedRid || action.rid,
+                      action.targetName,
+                      stepPath
+                    )
+                  : excludeTarget(currentTask, action.targetName, stepPath),
+                "The control changed before it ran."
+              )
             : null;
         if (retry) {
           setTask(transition(retry, "RUNNING", "retry"));

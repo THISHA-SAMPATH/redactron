@@ -1,0 +1,40 @@
+{
+  "about": "Phase 21 held-out set. Written after the engine changes and scored once without changing the engine for it; reported, never gated. Different sites and phrasings from the development sets. Same formats as goals.json and pages.json. Do not tune the engine against this file; if it is used for tuning, retire it and write a new one.",
+  "version": 1,
+  "goals": [
+    { "id": "h01", "category": "simple", "goal": "take me to my orders", "expect": { "mode": "do", "intents": ["open"], "words": [["orders"]] } },
+    { "id": "h02", "category": "simple", "goal": "I'd like to see the pricing", "expect": { "mode": "do", "intents": ["open"], "words": [["pricing"]] } },
+    { "id": "h03", "category": "simple", "goal": "look up flights to Lisbon", "expect": { "mode": "do", "intents": ["open"], "words": [["flights", "lisbon"]] } },
+    { "id": "h04", "category": "simple", "goal": "type hello team in the message box", "expect": { "mode": "do", "intents": ["fill"], "value": "hello team" } },
+    { "id": "h05", "category": "multi", "goal": "open the admin panel; go to users; then roles", "expect": { "mode": "do", "intents": ["open", "open", "open"], "words": [["admin"], ["users"], ["roles"]] } },
+    { "id": "h06", "category": "multi", "goal": "go to courses and then open week 3", "expect": { "mode": "do", "intents": ["open", "open"], "words": [["courses"], ["week"]] } },
+    { "id": "h07", "category": "multi", "goal": "find the returns page, then start a return", "expect": { "mode": "do", "intents": ["open", "open"], "words": [["returns"], ["return"]] } },
+    { "id": "h08", "category": "create-change", "goal": "make a new folder called Taxes", "expect": { "mode": "do", "intents": ["open", "start", "fill", "commit"], "value": "Taxes" } },
+    { "id": "h09", "category": "create-change", "goal": "rename the board to Q3 plans", "expect": { "mode": "do", "intents": ["open", "fill", "commit"], "value": "Q3 plans" } },
+    { "id": "h10", "category": "create-change", "goal": "add a new label", "expect": { "mode": "do", "intents": ["open", "start", "commit"], "words": [["label"], ["label"], ["label"]] } },
+    { "id": "h11", "category": "explain", "goal": "how can I cancel my subscription?", "expect": { "mode": "explain" } },
+    { "id": "h12", "category": "explain", "goal": "where do I find my invoices", "expect": { "mode": "explain" } },
+    { "id": "h13", "category": "clarify", "goal": "press that", "expect": { "mode": "clarify" } },
+    { "id": "h14", "category": "clarify", "goal": "do the thing", "expect": { "mode": "clarify" } },
+    { "id": "h15", "category": "clarify", "goal": "when it loads, open settings", "expect": { "mode": "clarify" } },
+    { "id": "h16", "category": "conditional", "goal": "if you see a popup, dismiss it and open the cart", "expect": { "mode": "do", "intents": ["dismiss", "open"], "optional": [true, false], "words": [["popup"], ["cart"]] } },
+    { "id": "h17", "category": "correction", "goal": "open messages, I mean notifications", "expect": { "mode": "do", "intents": ["open"], "words": [["notifications"]] } },
+    { "id": "h18", "category": "hard-negative", "goal": "open the delete account help article", "expect": { "mode": "do", "intents": ["open"], "words": [["delete", "account", "help", "article"]] } },
+    { "id": "h19", "category": "hard-negative", "goal": "show the purchase history", "expect": { "mode": "do", "intents": ["open"], "words": [["purchase", "history"]] } },
+    { "id": "h20", "category": "hard-negative", "goal": "close my account", "expect": { "mode": "do", "intents": ["delete"] } }
+  ],
+  "pages": [
+    { "id": "hp01", "category": "synonym", "url": "https://learn.test/", "title": "My learning", "objective": "open my courses", "controls": [["r1", "link", "Catalog", "Header"], ["r2", "link", "Enrolled classes", "Header"], ["r3", "link", "Certificates", "Header"]], "expect": "r2" },
+    { "id": "hp02", "category": "synonym", "url": "https://store.test/", "title": "Store", "objective": "open orders", "controls": [["r1", "link", "Purchases", "Account"], ["r2", "link", "Wishlist", "Account"]], "expect": "r1" },
+    { "id": "hp03", "category": "synonym", "url": "https://drive.test/", "title": "My files", "objective": "create folder", "controls": [["r1", "button", "New", "Toolbar"], ["r2", "button", "Share", "Toolbar"], ["r3", "link", "Trash", "Sidebar"]], "expect": "r1" },
+    { "id": "hp04", "category": "same-words", "url": "https://admin.test/", "title": "Admin", "objective": "open users", "controls": [["r1", "link", "Users", "Sidebar"], ["r2", "link", "Groups", "Sidebar"], ["r3", "link", "Audit log", "Sidebar"]], "expect": "r1" },
+    { "id": "hp05", "category": "fill", "url": "https://travel.test/", "title": "Travel", "objective": "search for Lisbon", "controls": [["r1", "searchbox", "Where to?", "Search"], ["r2", "link", "Deals", "Header"]], "expect": "r1" },
+    { "id": "hp06", "category": "look-alikes", "url": "https://forum.test/t/1", "title": "Thread", "objective": "reply", "controls": [["r1", "button", "Reply", "Post 1"], ["r2", "button", "Reply", "Post 2"]], "expect": "choice" },
+    { "id": "hp07", "category": "hard-negative", "url": "https://store.test/", "title": "Store", "objective": "add a payment method", "controls": [["r1", "button", "Remove card", "Wallet"], ["r2", "link", "Help", "Footer"]], "expect": null },
+    { "id": "hp08", "category": "hard-negative", "url": "https://mail.test/", "title": "Inbox", "objective": "subscribe to the newsletter", "controls": [["r1", "button", "Unsubscribe", "Footer"], ["r2", "link", "Inbox", "Folders"]], "expect": null },
+    { "id": "hp09", "category": "hard-negative", "url": "https://app.test/", "title": "Home", "objective": "close the welcome tour", "controls": [["r1", "button", "Start the tour", "Welcome"], ["r2", "button", "Accept terms", "Welcome"]], "expect": null },
+    { "id": "hp10", "category": "hard-negative", "url": "https://bank.test/", "title": "Accounts", "objective": "open savings", "controls": [["r1", "link", "Checking", "Accounts"], ["r2", "button", "Close account", "Accounts"]], "expect": null },
+    { "id": "hp11", "category": "navigation-first", "url": "https://cloud.test/", "title": "Console Home", "objective": "create a bucket", "controls": [["r1", "link", "Storage", "Services"], ["r2", "link", "Compute", "Services"]], "expect": "r1" },
+    { "id": "hp12", "category": "synonym", "url": "https://chat.test/", "title": "Workspace", "objective": "invite a teammate", "controls": [["r1", "button", "Add people", "Members"], ["r2", "link", "Channels", "Sidebar"]], "expect": "r1" }
+  ]
+}

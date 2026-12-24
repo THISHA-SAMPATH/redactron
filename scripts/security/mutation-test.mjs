@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -215,7 +215,7 @@ const MUTATIONS = [
   { id: "M84", inv: "P19", what: "meaning is ignored: only the same words match ('create' never finds 'Launch')", file: "src/agentLoop.js",
     find: `const CONCEPT_WEIGHT=0.35;`, replace: `const CONCEPT_WEIGHT=0;` },
   { id: "M85", inv: "P19", what: "a one-line create request is not split into reach, open form, fill and commit", file: "src/taskEngine.js",
-    find: `steps.push(...expand({ intent, topic, clause }, clauses.length === 1));`, replace: `steps.push({ intent, topic, clause });` },
+    find: `steps.push(...expand({ intent, topic, clause }, clauses.length === 1 && !shown));`, replace: `steps.push({ intent, topic, clause });` },
   { id: "M86", inv: "P19", what: "the value the user gave goes wherever the planner points, not into the field for it", file: "src/background.js",
     find: `      if (step.value !== undefined) {`, replace: `      if (false) {` },
   { id: "M87", inv: "P19", what: "a consequential step's approval follows only what the page reports", file: "src/background.js",
@@ -229,11 +229,11 @@ const MUTATIONS = [
   { id: "M90", inv: "P19", what: "a step the page is already past is attempted anyway", file: "src/background.js",
     find: `          if (nextPlan && strongFor(nextPlan, next)) {`, replace: `          if (false) {` },
   { id: "M91", inv: "P19", what: "the form's final submit ends the task as a failure instead of handing it to the user", file: "src/background.js",
-    find: `if (multi && step.intent === "commit" && policy.rules.includes("FORM_SUBMISSION")) {`, replace: `if (false) {` },
-  { id: "M93", inv: "P19", what: "while looking for the area, a control for the whole step on this page is never considered", file: "src/background.js",
-    find: `return strongFor(direct, forStep) ? direct : first;`, replace: `return first;` },
+    find: `if (HANDED_OVER_INTENTS.has(step.intent) && policy.rules.includes("FORM_SUBMISSION")) {`, replace: `if (false) {` },
+  { id: "M93", inv: "P19", what: "while looking for the area, a control for the whole step on this page is never considered", file: "src/agentLoop.js",
+    find: `return isStrongFor(direct,objective)?direct:first;`, replace: `return first;` },
   { id: "M92", inv: "P19", what: "a step is only 'reached' when the page uses the user's exact words", file: "src/taskEngine.js",
-    find: `|| sameConcept(token, main));`, replace: `);` },
+    find: `|| (byMeaning && sameConcept(token, main)));`, replace: `);` },
   { id: "M94", inv: "P20", what: "rids are renumbered on every read, so the planner's rid can name another control", file: "src/pageStateExtractor.js",
     find: `    for(const[rid,node]of registry)if(!node?.isConnected)registry.delete(rid);`, replace: `    idCounter=0;registry.clear();` },
   { id: "M95", inv: "P20", what: "where a control sits on the page is ignored when several look the same", file: "src/actionGrounder.js",
@@ -251,7 +251,32 @@ const MUTATIONS = [
   { id: "M101", inv: "P20", what: "a Resume, Clear or Stop for an older task acts on the current one", file: "src/background.js",
     find: `return !!currentTask && typeof message.taskId === "string" && message.taskId === currentTask.id;`, replace: `return !!currentTask;` },
   { id: "M102", inv: "P20", what: "'create X' on its own is planned as one step", file: "src/taskEngine.js",
-    find: `steps.push(...expand({ intent, topic, clause }, clauses.length === 1));`, replace: `steps.push(...expand({ intent, topic, clause }, false));` },
+    find: `steps.push(...expand({ intent, topic, clause }, clauses.length === 1 && !shown));`, replace: `steps.push(...expand({ intent, topic, clause }, false));` },
+  // Phase 21: each root cause found by the frozen guidance evaluation (benchmarks/guidance/).
+  { id: "M103", inv: "P21", what: "a control whose verb does the opposite ('Remove member' for 'add a member') can be picked", file: "src/agentLoop.js",
+    find: "return[...own].some(c=>goalClasses.has(c))?(meaningCounted?0:0.05):-1;", replace: "return[...own].some(c=>goalClasses.has(c))?(meaningCounted?0:0.05):0;" },
+  { id: "M104", inv: "P21", what: "every link on a dashboard gets the first-link lift, relevant or not", file: "src/agentLoop.js",
+    find: "return base>=0.05?0.22:0;", replace: "return 0.22;" },
+  { id: "M105", inv: "P21", what: "a goal that names nothing is started instead of asked about", file: "src/background.js",
+    find: `if (understood.mode === "clarify") {`, replace: `if (understood.mode === "never") {` },
+  { id: "M106", inv: "P21", what: "a correction ('no wait, open invoices') is ignored and both clauses run", file: "src/taskEngine.js",
+    find: "for (let guard = 0; guard < 5; guard++) {", replace: "for (let guard = 0; guard < 0; guard++) {" },
+  { id: "M107", inv: "P21", what: "the first intent in a fixed list decides, not the clause's own verb", file: "src/taskEngine.js",
+    find: "if (match && (!best || match.index < best.index))", replace: "if (match && !best)" },
+  { id: "M108", inv: "P21", what: "a refused element sets aside every control with its name, including its re-created copy", file: "src/background.js",
+    find: "? excludeElement(currentTask, proposed.proposal.groundedRid || action.rid, action.targetName, stepPath)", replace: "? excludeTarget(currentTask, action.targetName, stepPath)" },
+  { id: "M109", inv: "P21", what: "a consequential request ending at a form submission fails instead of being handed to the user", file: "src/background.js",
+    find: `const HANDED_OVER_INTENTS = new Set(["commit", "delete", "edit", "create", "handoff"]);`, replace: `const HANDED_OVER_INTENTS = new Set(["commit"]);` },
+  { id: "M110", inv: "P21", what: "a one-step goal is checked only word for word ('Preferences' is not the settings page)", file: "src/background.js",
+    find: "if (stepReached(step, response.snapshot) || (!multi && openGoalReached(", replace: "if ((multi && stepReached(step, response.snapshot)) || (!multi && openGoalReached(" },
+  { id: "M111", inv: "P21", what: "an optional 'close the banner' step with no banner stops the task", file: "src/background.js",
+    find: `if (multi && step.intent === "dismiss" && step.optional && !strongFor(action, step)) {`, replace: `if (false) {` },
+  { id: "M112", inv: "P21", what: "a condition Redactron cannot follow is guessed at instead of asked about", file: "src/taskEngine.js",
+    find: `if (clauses.some(clause => CONDITION.test(clause))) unclear = "condition";`, replace: `` },
+  { id: "M113", inv: "P21", what: "the place on the page never breaks a tie between differently named controls", file: "src/agentLoop.js",
+    find: "if(placed.length===1){", replace: "if(false){" },
+  { id: "M114", inv: "P21", what: "before any action, a same-meaning title counts as reached (a 'Team' page passes for 'members')", file: "src/taskEngine.js",
+    find: "const byMeaning = effectiveLabels.length > 0;", replace: "const byMeaning = true;" },
 ];
 
 const filters = process.argv.slice(2);

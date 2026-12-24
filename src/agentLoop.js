@@ -1,5 +1,5 @@
 import { inferModality, scoreDescriptors } from "./semanticFallback.js";
-import { conceptOverlap } from "./semanticConcepts.js";
+import { conceptOverlap, fullMeaning } from "./semanticConcepts.js";
 
 import "./redaction.js";
 
@@ -75,6 +75,24 @@ function getAgentCandidates(goal,snapshot){
 // to this much (src/semanticConcepts.js). A control keeps the higher of its word score and its meaning score, so a
 // meaning match rescues a control whose words differ but never outranks one that names the goal.
 const CONCEPT_WEIGHT=0.35;
+// Phase 21: what a verb does. A control whose verb does something else than the goal's ("Remove member" for "add a
+// team member", "Accept all cookies" for "close the cookie banner") is never a match, however many words it shares;
+// one whose verb does the same thing gets a small lift (a tie-breaker, never more than a navigation lift) over a control that only shares the topic. "close" both
+// removes and dismisses. Goals without such a verb ("open settings") are not affected.
+const ACTION_CLASSES=Object.freeze({
+  add:"add create new invite make generate build launch start join subscribe follow enable connect install upload register",
+  remove:"remove delete erase destroy close cancel unsubscribe leave unfollow disable disconnect uninstall revoke deactivate terminate",
+  dismiss:"close dismiss hide skip",
+  consent:"accept agree allow consent",
+  refuse:"reject decline deny refuse"
+});
+const CLASS_OF=new Map();for(const[name,words]of Object.entries(ACTION_CLASSES))for(const word of words.split(" "))CLASS_OF.set(word,[...(CLASS_OF.get(word)||[]),name]);
+export function actionClasses(text){const found=new Set();for(const word of String(text||"").toLocaleLowerCase().match(/\p{L}+/gu)||[])for(const name of CLASS_OF.get(word)||CLASS_OF.get(word.replace(/(?:s|es|ing|ed)$/u,""))||[])found.add(name);return found;}
+// The lift is skipped when the control's score already came from its meaning (the concept match counts the verb).
+function verbFit(goalClasses,name,meaningCounted=false){if(!goalClasses.size)return 0;const own=actionClasses(name);if(!own.size)return 0;return[...own].some(c=>goalClasses.has(c))?(meaningCounted?0:0.05):-1;}
+// Phase 21: among controls that tie, a different-named one whose place on the page ("in Repositories") shares the
+// goal's words is the one meant. Same-named look-alikes are still the user's choice.
+const placeWords=element=>new Set((placeOf(element).toLocaleLowerCase().match(/\p{L}{4,}/gu)||[]).map(w=>w.slice(0,5)));
 function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=inferModality(safeGoal),action=modality.action;
   const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action));
@@ -84,10 +102,14 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   // match unrelated labels that contain the same number ("Unrelated control 1").
   const scoringGoal=safeGoal.replace(GOAL_TOKEN,token=>` ${token.slice(6,-1).replace(/_\d+$/,"").replace(/_/g," ").toLowerCase()} `);
   const scores=scoreDescriptors(scoringGoal.slice(0,1200),candidates.map(item=>item.descriptor));
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],CONCEPT_WEIGHT*conceptOverlap(scoringGoal,candidates[index].descriptor)))+milestoneBoost(safeGoal,snapshot,controls[index],sequence)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const goalClasses=action==="click"?actionClasses(redactText(String(sequence.actionText||safeGoal))):new Set();
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],CONCEPT_WEIGHT*conceptOverlap(scoringGoal,candidates[index].descriptor)))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",CONCEPT_WEIGHT*conceptOverlap(scoringGoal,candidates[index].descriptor)>=scores[index])+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   const top=ranked[0],same=ranked.filter(row=>row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase());
+  const tied=ranked.filter(row=>row.score>=threshold&&top.score-row.score<0.025);
+  if(tied.length>1&&new Set(tied.map(row=>row.name.toLocaleLowerCase())).size===tied.length){const goalWords=new Set((scoringGoal.toLocaleLowerCase().match(/\p{L}{4,}/gu)||[]).map(w=>w.slice(0,5)));const placed=tied.filter(row=>[...placeWords(row.element)].some(w=>goalWords.has(w)));if(placed.length===1){placed[0].score=top.score+0.03;ranked.sort((a,b)=>b.score-a.score);}}
+  if(ranked[0]!==top)return deterministicPick(ranked,action,modality,snapshot);
   if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"disambiguate",score:Number(top.score.toFixed(4)),candidates:withPlaces(ranked.filter(row=>top.score-row.score<0.025).slice(0,3).map(row=>candidateChoice(row.element,action,modality.value)),snapshot),reason:"Choose the control that best matches your goal."};
   let winner=top;
   // Phase 15: among same-named controls, one in the active layer (an open dialog) wins first; a control behind the
@@ -95,6 +117,7 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   if(same.length>1){winner=[...same].sort((a,b)=>Number(!!b.element.inActiveLayer)-Number(!!a.element.inActiveLayer)||Number(b.element.inMain)-Number(a.element.inMain)||b.area-a.area||a.element.rid.localeCompare(b.element.rid))[0];}
   return{action,score:Number(top.score.toFixed(4)),rid:winner.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),targetName:redactText(String(winner.element.accessibleName||"")).slice(0,120),targetRole:String(winner.element.role||"").slice(0,40),reason:`Matched '${redactText(winner.name||"control").slice(0,80)}'`};
 }
+function deterministicPick(ranked,action,modality){const winner=ranked[0];return{action,score:Number(winner.score.toFixed(4)),rid:winner.element.rid,...(modality.value!==undefined?{value:modality.value}:{}),targetName:redactText(String(winner.element.accessibleName||"")).slice(0,120),targetRole:String(winner.element.role||"").slice(0,40),reason:`Matched '${redactText(winner.name||"control").slice(0,80)}' (its place on the page fits)`};}
 // Phase 15: "type VALUE into NAME" / "fill NAME with VALUE". The text after the verb used to be typed whole (so the
 // field's name ended up in the field). A field phrase is split off only when it names exactly one or more real
 // fields on this page, so "type meet me in Paris" still types all of it. Same-named fields: the active layer
@@ -123,12 +146,14 @@ function withPlaces(choices,snapshot){
   return choices.map(c=>{if(counts.get(c.label)<2)return c;const place=placeOf((snapshot?.elements||[]).find(item=>item.rid===c.rid));return place?{...c,place}:c;});
 }
 function candidateChoice(element,action,value){return{rid:element.rid,action,...(value!==undefined?{value}:{}),label:redactText(String(element.accessibleName||element.label||element.text||element.placeholder||"control")).slice(0,100),targetName:redactText(String(element.accessibleName||"")).slice(0,120),targetRole:String(element.role||"").slice(0,40)};}
-function milestoneBoost(goal,snapshot,element,sequence){
+// Phase 21: the lift for a first link on a dashboard goes only to a link that already fits the goal a little; it used
+// to go to every link, so "add a team member" on a dashboard picked "Billing" (evaluation case p45).
+function milestoneBoost(goal,snapshot,element,sequence,base=1){
   if(!/\b(create|set\s+up|configure|build|launch)\b/i.test(goal||""))return 0;
   const role=String(element.role||"").toLowerCase(),tag=String(element.tag||"").toLowerCase(),label=String(element.accessibleName||element.label||element.text||"");
   const path=String(sequence.pathname||snapshot?.url||"");
   const dashboard=/\/$|dashboard|console|home/i.test(path)||/dashboard|console|home/i.test(snapshot?.title||"");
-  if(!(sequence.completedSteps||[]).length&&dashboard&&(role==="link"||tag==="a"))return 0.22;
+  if(!(sequence.completedSteps||[]).length&&dashboard&&(role==="link"||tag==="a"))return base>=0.05?0.22:0;
   if((sequence.completedSteps||[]).length&&["button","menuitem"].includes(role)&&/\b(create|launch|submit|continue|next)\b/i.test(label))return 0.12;
   return 0;
 }
@@ -171,5 +196,18 @@ function alreadyCompleted(element,steps,pathname){const label=String(element.acc
 // live pages (python.org, docs.python.org, MDN, nodejs.org, Wikipedia, GitHub): correct picks scored 0.40 to 0.70, the
 // wrong pick made while the real target was below the fold scored 0.30.
 export const STRONG_MATCH=0.4;
+// Phase 21: the one way a step is planned (the service worker and the evaluation suite both call this).
+// Strong: a clear word match, or a click on a control that means all of what the step means.
+export function isStrongFor(plan,objective){return planStrength(plan)>=STRONG_MATCH||(plan?.action==="click"&&fullMeaning(objective,plan.targetName));}
+// While the page does not mention the step's topic ("discovery"), the planner looks for the topic alone; a control for
+// the whole step already on the page ("Launch instance") is then tried too, and used only if it is strong itself.
+// An optional "reach the area" step only navigates. The snapshot is already filtered by the caller.
+export function planStep(snapshot,{phase,objective="",optional=false,sequence={}}){
+  sequence={...sequence,actionText:objective||phase.planningGoal};
+  const first=deterministicPlan(phase.planningGoal,snapshot,sequence);
+  if(phase.phase!=="discovery"||planStrength(first)>=STRONG_MATCH||!objective||optional)return first;
+  const direct=deterministicPlan(objective,snapshot,sequence);
+  return isStrongFor(direct,objective)?direct:first;
+}
 export function planStrength(action){return action?.action==="click"||action?.action==="fill"||action?.action==="focus"||action?.action==="disambiguate"?(Number.isFinite(action.score)?action.score:1):-1;}
 export {hydrateGoalValue,goalLiteralsFor,validateDisambiguation,redactText,collectSensitiveTokens,deterministicPlan};

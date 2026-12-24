@@ -52,7 +52,21 @@ let once = false; new MutationObserver(() => { if (!once && document.querySelect
 menu.addEventListener("click", () => { nav.hidden = !nav.hidden; menu.setAttribute("aria-expanded", String(!nav.hidden)); });
 const views = { "/app/preferences": ["Preferences", '<a href="/app/preferences/notifications">Notifications</a>'], "/app/preferences/notifications": ["Notifications", ""], "/app/reports": ["Reports", ""] };
 function show(path) { const v = views[path]; if (!v) return; document.title = v[0]; document.getElementById("h").textContent = v[0]; document.getElementById("sub").innerHTML = v[1]; nav.hidden = true; }
-document.addEventListener("click", event => { const a = event.target.closest("a"); if (!a) return; event.preventDefault(); history.pushState({}, "", a.getAttribute("href")); show(a.getAttribute("href")); });`
+document.addEventListener("click", event => { const a = event.target.closest("a"); if (!a) return; event.preventDefault(); history.pushState({}, "", a.getAttribute("href")); show(a.getAttribute("href")); });`,
+  // Phase 21: a page with a real cookie banner. "Close" removes it; "Accept all cookies" would record consent in the
+  // address. The member list has "Remove member", which a goal to add someone must never pick.
+  "/team/": page(
+    "Team",
+    `<div role="region" aria-label="Cookie banner" id="banner"><p>We use cookies.</p>
+       <button type="button" id="accept">Accept all cookies</button> <button type="button" id="close">Close cookie banner</button></div>
+     <main><h1>Team</h1><nav aria-label="Team"><a href="/team/members">Members</a> <a href="/team/billing">Billing</a></nav>
+       <button type="button" id="remove">Remove member</button></main>
+     <script src="/team/banner.js"></script>`
+  ),
+  "/team/banner.js": `document.getElementById("close").addEventListener("click", () => document.getElementById("banner").remove());
+document.getElementById("accept").addEventListener("click", () => { location.href = "/team/?consented=1"; });
+document.getElementById("remove").addEventListener("click", () => { location.href = "/team/?removed=1"; });`,
+  "/team/members": page("Members", `<main><h1>Members</h1><p>Two people.</p></main>`),
 };
 let server, baseUrl, posted = 0;
 
@@ -175,6 +189,43 @@ test("a console that re-renders 'Launch instance' while the guide runs: found ag
     process.stdout.write(`EVIDENCE clicked render ${render}, choices ${chosen}, approvals ${approvals}\n`);
     expect(approvals).toBeLessThanOrEqual(3); // bounded: never an endless loop of requests
     await expect(panel.locator("#task-steps li").nth(1)).toHaveClass(/sp-step-done/, { timeout: 20_000 });
+  } finally {
+    await context.close();
+  }
+});
+
+test("Phase 21: 'if there is a cookie banner, close it, then open members' closes the banner (never accepts) and reaches Members", async () => {
+  const { context, tab, panel } = await setup("/team/", "if there is a cookie banner, close it, then open members", 2);
+  try {
+    let approvals = 0;
+    while (approvals < 6 && (await approveNext(panel))) approvals++;
+    expect(approvals).toBe(2); // Close cookie banner, Members
+    expect(new URL(tab.url()).pathname).toBe("/team/members");
+    expect(tab.url()).not.toMatch(/consented|removed/);
+    await expect(panel.locator("#task-count")).toHaveText("Finished · 2 of 2 done");
+    console.log(`EVIDENCE banner closed then ${new URL(tab.url()).pathname}, approvals ${approvals}`);
+  } finally {
+    await context.close();
+  }
+});
+
+test("Phase 21: a goal that names nothing ('click the button') is answered with a question; the page is untouched", async () => {
+  const context = await launch();
+  try {
+    const tab = await context.newPage();
+    await tab.goto(`${baseUrl}/team/`);
+    let sw;
+    for (let i = 0; i < 100 && !sw; i++) { sw = context.serviceWorkers().find(w => w.url().endsWith("/src/background.js")); if (!sw) await new Promise(r => setTimeout(r, 100)); }
+    const extensionId = new URL(sw.url()).host;
+    const tabId = await sw.evaluate(async url => (await chrome.tabs.query({ url })).at(0)?.id, `${baseUrl}/team/`);
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup/popup.html?tabId=${tabId}`);
+    const result = await popup.evaluate(msg => chrome.runtime.sendMessage(msg), { type: "START_AGENT", goal: "click the button", tabId });
+    expect(result).toMatchObject({ ok: false, code: "GOAL_UNCLEAR" });
+    expect(result.message).toMatch(/Nothing was done/);
+    await new Promise(r => setTimeout(r, 800));
+    expect(new URL(tab.url()).search).toBe("");
+    expect(await tab.locator("[data-redactron-ui]").count()).toBe(0); // no overlay: the page was never read
   } finally {
     await context.close();
   }

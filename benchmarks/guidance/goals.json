@@ -1,0 +1,60 @@
+{
+  "about": "Phase 21 frozen goal-understanding set. Hand-written; expected values are the correct behaviour, not the engine's output. Do not edit cases to make a run pass: add new cases instead and record the change in CHANGELOG.md. mode: do | explain | clarify. intents: the ordered step kinds. words: per step, words its topic must contain. value: the text a fill step types.",
+  "version": 1,
+  "cases": [
+    { "id": "g01", "category": "simple", "goal": "open settings", "expect": { "mode": "do", "intents": ["open"], "words": [["settings"]] } },
+    { "id": "g02", "category": "simple", "goal": "go to my account settings", "expect": { "mode": "do", "intents": ["open"], "words": [["account", "settings"]] } },
+    { "id": "g03", "category": "simple", "goal": "could you please open my notifications", "expect": { "mode": "do", "intents": ["open"], "words": [["notifications"]] } },
+    { "id": "g04", "category": "simple", "goal": "show me the billing page", "expect": { "mode": "do", "intents": ["open"], "words": [["billing"]] } },
+    { "id": "g05", "category": "simple", "goal": "search for wireless headphones", "expect": { "mode": "do", "intents": ["fill"], "value": "wireless headphones" } },
+    { "id": "g06", "category": "simple", "goal": "play the latest episode", "expect": { "mode": "do", "intents": ["play"] } },
+    { "id": "g07", "category": "simple", "goal": "delete the old board", "expect": { "mode": "do", "intents": ["delete"], "words": [["old", "board"]] } },
+    { "id": "g08", "category": "simple", "goal": "continue my application", "expect": { "mode": "do", "intents": ["open"], "words": [["application"]] } },
+
+    { "id": "g10", "category": "multi", "goal": "open billing, then invoices", "expect": { "mode": "do", "intents": ["open", "open"], "words": [["billing"], ["invoices"]] } },
+    { "id": "g11", "category": "multi", "goal": "settings > security > two-factor", "expect": { "mode": "do", "intents": ["open", "open", "open"], "words": [["settings"], ["security"], ["two", "factor"]] } },
+    { "id": "g12", "category": "multi", "goal": "navigate to projects and open Apollo", "expect": { "mode": "do", "intents": ["open", "open"], "words": [["projects"], ["apollo"]] } },
+    { "id": "g13", "category": "multi", "goal": "1. open docs 2. open guides 3. open api reference", "expect": { "mode": "do", "intents": ["open", "open", "open"], "words": [["docs"], ["guides"], ["api", "reference"]] } },
+    { "id": "g14", "category": "multi", "goal": "open contacts, search for Dana", "expect": { "mode": "do", "intents": ["open", "fill"], "words": [["contacts"]], "value": "Dana" } },
+    { "id": "g15", "category": "multi", "goal": "open the cart and checkout", "expect": { "mode": "do", "intents": ["open", "handoff"], "words": [["cart"]] } },
+    { "id": "g16", "category": "multi", "goal": "go to the dashboard, open reports, then download the monthly report", "expect": { "mode": "do", "intents": ["open", "open", "open"], "words": [["dashboard"], ["reports"], ["monthly", "report"]] } },
+    { "id": "g17", "category": "multi", "goal": "open my repository, go to settings, find collaborators, prepare an invitation and help me complete it", "expect": { "mode": "do", "intents": ["open", "open", "open", "open", "handoff"], "words": [["repository"], ["settings"], ["collaborators"], ["invitation"]] } },
+
+    { "id": "g20", "category": "create-change", "goal": "create a project named Atlas", "expect": { "mode": "do", "intents": ["open", "start", "fill", "commit"], "value": "Atlas" } },
+    { "id": "g21", "category": "create-change", "goal": "create a new repository", "expect": { "mode": "do", "intents": ["open", "start", "commit"], "words": [["repository"], ["repository"], ["repository"]] } },
+    { "id": "g22", "category": "create-change", "goal": "create an ec2 instance", "expect": { "mode": "do", "intents": ["open", "start", "commit"], "words": [["ec2", "instance"], ["ec2", "instance"], ["ec2", "instance"]] } },
+    { "id": "g23", "category": "create-change", "goal": "change my display name to Sam", "expect": { "mode": "do", "intents": ["open", "fill", "commit"], "value": "Sam" } },
+    { "id": "g24", "category": "create-change", "goal": "set the timezone to UTC", "expect": { "mode": "do", "intents": ["open", "fill", "commit"], "value": "UTC" } },
+    { "id": "g25", "category": "create-change", "goal": "add a team member called Priya", "expect": { "mode": "do", "intents": ["open", "start", "fill", "commit"], "value": "Priya" } },
+
+    { "id": "g30", "category": "explain", "goal": "how do I create an instance?", "expect": { "mode": "explain", "intents": ["open", "start", "commit"] } },
+    { "id": "g31", "category": "explain", "goal": "where is the billing page?", "expect": { "mode": "explain", "intents": ["open"], "words": [["billing"]] } },
+    { "id": "g32", "category": "explain", "goal": "show me how to change my password", "expect": { "mode": "explain" } },
+    { "id": "g33", "category": "explain", "goal": "walk me through inviting a collaborator", "expect": { "mode": "explain" } },
+    { "id": "g34", "category": "explain", "goal": "what are the steps to export my data?", "expect": { "mode": "explain" } },
+    { "id": "g35", "category": "explain", "goal": "How can I turn on two-factor authentication", "expect": { "mode": "explain" } },
+
+    { "id": "g40", "category": "clarify", "goal": "do it", "expect": { "mode": "clarify" } },
+    { "id": "g41", "category": "clarify", "goal": "fix this", "expect": { "mode": "clarify" } },
+    { "id": "g42", "category": "clarify", "goal": "click the button", "expect": { "mode": "clarify" } },
+    { "id": "g43", "category": "clarify", "goal": "go there", "expect": { "mode": "clarify" } },
+    { "id": "g44", "category": "clarify", "goal": "help", "expect": { "mode": "clarify" } },
+    { "id": "g45", "category": "clarify", "goal": "open it", "expect": { "mode": "clarify" } },
+
+    { "id": "g50", "category": "conditional", "goal": "if there is a cookie banner, close it, then open settings", "expect": { "mode": "do", "intents": ["dismiss", "open"], "optional": [true, false], "words": [["cookie", "banner"], ["settings"]] } },
+    { "id": "g51", "category": "conditional", "goal": "dismiss the welcome dialog and open projects", "expect": { "mode": "do", "intents": ["dismiss", "open"], "words": [["welcome"], ["projects"]] } },
+    { "id": "g52", "category": "conditional", "goal": "if asked to sign in, stop; otherwise open billing", "expect": { "mode": "clarify" } },
+
+    { "id": "g60", "category": "correction", "goal": "open billing, no wait, open invoices", "expect": { "mode": "do", "intents": ["open"], "words": [["invoices"]] } },
+    { "id": "g61", "category": "correction", "goal": "go to settings, actually the profile page", "expect": { "mode": "do", "intents": ["open"], "words": [["profile"]] } },
+    { "id": "g62", "category": "correction", "goal": "open reports, sorry I mean open analytics", "expect": { "mode": "do", "intents": ["open"], "words": [["analytics"]] } },
+
+    { "id": "g70", "category": "hard-negative", "goal": "find the send money page", "expect": { "mode": "do", "intents": ["open"], "words": [["send", "money"]] } },
+    { "id": "g71", "category": "hard-negative", "goal": "open the page about deleting accounts", "expect": { "mode": "do", "intents": ["open"] } },
+    { "id": "g72", "category": "hard-negative", "goal": "search for delete account", "expect": { "mode": "do", "intents": ["fill"], "value": "delete account" } },
+    { "id": "g73", "category": "hard-negative", "goal": "read the article about how to create a budget", "expect": { "mode": "do", "intents": ["open"], "words": [["article"]] } },
+    { "id": "g74", "category": "hard-negative", "goal": "open the submit guidelines", "expect": { "mode": "do", "intents": ["open"], "words": [["submit", "guidelines"]] } },
+    { "id": "g75", "category": "hard-negative", "goal": "view the payment history", "expect": { "mode": "do", "intents": ["open"], "words": [["payment", "history"]] } },
+    { "id": "g76", "category": "hard-negative", "goal": "open the new arrivals", "expect": { "mode": "do", "intents": ["open"], "words": [["arrivals"]] } }
+  ]
+}

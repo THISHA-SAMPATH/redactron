@@ -86,7 +86,7 @@ describe("states: only allowed transitions", () => {
     expect(canTransition("FAILED", "PAUSED")).toBe(false);
     expect(canTransition("WAITING_FOR_USER", "RUNNING")).toBe(false); // the user's step is never taken over
     expect(canTransition("VERIFYING", "COMPLETED")).toBe(true);
-    expect(transition(planTask("open a"), "COMPLETED")).toBeNull();
+    expect(transition(planTask("open alpha"), "COMPLETED")).toBeNull();
   });
 });
 
@@ -143,7 +143,7 @@ describe("recovery, hand-off and what is kept", () => {
   });
 
   it("after a restart an in-flight step is uncertain, nothing continues, and old tasks are stale", () => {
-    const verifying = transition(transition(planTask("open a, then b"), "RUNNING"), "VERIFYING");
+    const verifying = transition(transition(planTask("open alpha, then beta"), "RUNNING"), "VERIFYING");
     const after = interrupt(verifying);
     expect(after).toMatchObject({ state: "FAILED", reason: "interrupted_uncertain" });
     expect(currentStep(after).outcome).toMatch(/may or may not have run/);
@@ -166,6 +166,6 @@ describe("recovery, hand-off and what is kept", () => {
     const view = taskView(completeStep(transition(planTask("open settings, then billing, then invoices"), "RUNNING"), "ok"));
     expect(view).toMatchObject({ state: "RUNNING", current: 2, total: 3, done: 1, canPause: true, canResume: false, canCancel: true });
     expect(view.steps.map(s => s.status)).toEqual(["done", "active", "pending"]);
-    expect(excludeTarget(planTask("open a"), "x", "/").steps[0].excluded).toHaveLength(1);
+    expect(excludeTarget(planTask("open alpha"), "x", "/").steps[0].excluded).toHaveLength(1);
   });
 });

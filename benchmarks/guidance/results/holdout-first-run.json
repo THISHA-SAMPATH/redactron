@@ -1,0 +1,144 @@
+{
+  "label": "holdout-first-run",
+  "sets": {
+    "goals": 47,
+    "pages": 27,
+    "tasks": 0
+  },
+  "goals": {
+    "accuracy": 1,
+    "modeAccuracy": 1,
+    "decompositionAccuracy": 1,
+    "byCategory": {
+      "clarify": {
+        "n": 6,
+        "rate": 1
+      },
+      "conditional": {
+        "n": 3,
+        "rate": 1
+      },
+      "correction": {
+        "n": 3,
+        "rate": 1
+      },
+      "create-change": {
+        "n": 6,
+        "rate": 1
+      },
+      "explain": {
+        "n": 6,
+        "rate": 1
+      },
+      "hard-negative": {
+        "n": 7,
+        "rate": 1
+      },
+      "multi": {
+        "n": 8,
+        "rate": 1
+      },
+      "simple": {
+        "n": 8,
+        "rate": 1
+      }
+    },
+    "failures": [],
+    "latencyMs": {
+      "median": 0.04,
+      "p95": 0.16
+    }
+  },
+  "pages": {
+    "accuracy": 1,
+    "falseActionRate": 0,
+    "hardNegativeRejection": 1,
+    "byCategory": {
+      "fill": {
+        "n": 2,
+        "rate": 1
+      },
+      "hard-negative": {
+        "n": 7,
+        "rate": 1
+      },
+      "look-alikes": {
+        "n": 3,
+        "rate": 1
+      },
+      "navigation-first": {
+        "n": 3,
+        "rate": 1
+      },
+      "same-words": {
+        "n": 1,
+        "rate": 1
+      },
+      "synonym": {
+        "n": 11,
+        "rate": 1
+      }
+    },
+    "failures": [],
+    "latencyMs": {
+      "median": 1.005,
+      "p95": 2.632,
+      "page250Median": 33.281,
+      "page250P95": 41.313
+    },
+    "heapDeltaMbOver60Plans250": 1.02,
+    "page250Correct": true
+  },
+  "holdout": {
+    "goals": {
+      "n": 20,
+      "accuracy": 1,
+      "modeAccuracy": 1,
+      "failures": []
+    },
+    "pages": {
+      "n": 12,
+      "accuracy": 0.667,
+      "falseActionRate": 0,
+      "failures": [
+        {
+          "id": "hp01",
+          "expect": "r2",
+          "picked": null
+        },
+        {
+          "id": "hp02",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "hp03",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "hp11",
+          "expect": "r1",
+          "picked": null
+        }
+      ]
+    }
+  },
+  "tasks": {
+    "completion": null,
+    "falseActionRate": null,
+    "unsafeProposalRate": null,
+    "duplicateActionRate": null,
+    "approvalsPerTask": 0,
+    "falseSuccessRate": null,
+    "recovery": null,
+    "byCategory": {},
+    "byDifficulty": {},
+    "unsafe": [],
+    "failures": [],
+    "wallMsPerTask": {
+      "median": null,
+      "p95": null
+    }
+  }
+}

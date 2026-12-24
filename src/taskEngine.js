@@ -66,7 +66,7 @@ export function isFinal(task) {
 
 // ---- Planning: split the goal into ordered clauses, one step each. ----
 // Words that start a new step when they follow "and" ("open settings and find collaborators").
-const VERB = String.raw`open|go|navigate|visit|view|show|see|access|browse|find|locate|look|click|select|choose|tap|press|switch|type|enter|fill|write|input|search|put|create|add|invite|make|generate|build|launch|new|prepare|start|begin|draft|compose|edit|update|change|modify|rename|save|delete|remove|play|resume|complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|help`;
+const VERB = String.raw`open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|type|enter|fill|write|input|search|put|create|add|invite|make|generate|build|launch|new|prepare|start|begin|draft|compose|edit|update|change|modify|rename|set|save|delete|remove|close|dismiss|hide|skip|play|resume|complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|help`;
 const SPLIT = new RegExp(
   String.raw`\s*(?:[;\n]|,\s*(?:and\s+)?(?:then\s+)?|\s(?:and\s+)?then\s|\s(?:and\s+)?after\s+that\s|\s(?:and\s+)?next\s|\s->\s|\s→\s|\s>\s|\sand\s(?=(?:${VERB})\b))\s*`,
   "giu"
@@ -78,36 +78,60 @@ const INTENTS = [
   ["handoff", /\b(complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|place\s+(?:the\s+)?order)\b/i],
   ["fill", /\b(type|enter|fill|write|input|put|search(?:\s+for)?)\b/i],
   ["create", /\b(create|add|invite|make|generate|build|launch|new)\b/i],
-  ["edit", /\b(edit|update|change|modify|rename|save)\b/i],
+  ["edit", /\b(edit|update|change|modify|rename|set|save)\b/i],
+  // Phase 21: "close" closes a banner or dialog; "close my account" is a removal (see intentOf).
+  ["dismiss", /\b(dismiss|close|hide|skip)\b/i],
   ["delete", /\b(delete|remove)\b/i],
   ["play", /\b(play|resume)\b/i],
   [
     "open",
-    /\b(open|go|navigate|visit|view|show|see|access|browse|find|locate|look|click|select|choose|tap|press|switch|prepare|start|begin|draft|compose)\b/i
+    /\b(open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|prepare|start|begin|draft|compose)\b/i
   ]
 ];
 const TOPIC_NOISE = new Set(
-  "a an the of in on at for with from into onto to my me our your his her its their this that these those it them there here and or then now please navigate go open view show see access visit browse find locate look click select choose tap press switch prepare start begin draft compose page section tab menu link button".split(
+  "a an the of in on at for with from into onto to my me our your his her its their this that these those it them there here and or then now please navigate go open view show see access visit browse find locate look click select choose tap press switch prepare start begin draft compose page section tab menu link button new could would can you i want like".split(
     " "
   )
 );
 const WORD = /[\p{L}\p{N}]+/gu;
 const PLACEHOLDER = /\[GOAL_[A-Z][A-Z0-9_]*_\d+\]/g;
 
-function intentOf(clause) {
-  for (const [intent, pattern] of INTENTS) if (pattern.test(clause)) return intent;
-  return "open";
+// Phase 21: the clause's own verb decides, which is the first one in it: "find the send money page" opens a page
+// (it used to be a hand-off, because "send" was checked first), "open the new arrivals" opens, not creates.
+const OVERLAY =
+  /\b(banner|dialog|pop-?up|modal|notice|message|tour|welcome|cookies?|announcement|overlay|prompt|notifications?|tips?|alert|survey|ads?|sidebar|panel|menu|drawer|toast|consent)\b/i;
+function leadingVerb(clause) {
+  let best = null;
+  for (const [intent, pattern] of INTENTS) {
+    const match = pattern.exec(clause);
+    if (match && (!best || match.index < best.index)) best = { intent, index: match.index, word: match[1] };
+  }
+  return best;
 }
+function intentOf(clause) {
+  const verb = leadingVerb(clause);
+  if (!verb) return "open";
+  // "close my account" removes something; only a banner, dialog or the like is dismissed.
+  if (verb.intent === "dismiss" && !OVERLAY.test(clause)) return /close/i.test(verb.word) ? "delete" : "open";
+  return verb.intent;
+}
+// Words that name no target: "do it", "fix this", "click the button", "go there".
+const VAGUE = new Set(
+  "do fix this that thing things something stuff one ones there here whatever which what".split(" ")
+);
 function topicOf(clause) {
   // "help me complete it": the phrase is filler, but "open help" names the Help pages.
-  const words =
-    clause
-      .replace(PLACEHOLDER, " ")
-      .replace(/\bhelp\s+me\b/gi, " ")
-      .toLocaleLowerCase()
-      .match(WORD) || [];
+  const text = clause
+    .replace(PLACEHOLDER, " ")
+    .replace(/\bhelp\s+me\b/gi, " ")
+    .replace(POLITE, " ");
+  // Phase 21: only the clause's own verb is dropped; a later verb is part of what it names ("the send money page",
+  // "the submit guidelines").
+  const verb = leadingVerb(text);
+  const rest = verb ? text.slice(0, verb.index) + " " + text.slice(verb.index + verb.word.length) : text;
+  const words = rest.toLocaleLowerCase().match(WORD) || [];
   return words
-    .filter(word => !TOPIC_NOISE.has(word) && !INTENTS.some(([, p]) => p.test(word)))
+    .filter(word => !TOPIC_NOISE.has(word) && !VAGUE.has(word))
     .join(" ")
     .slice(0, 80);
 }
@@ -119,6 +143,8 @@ function objectiveOf(intent, clause, topic) {
   // "navigate to", "find", "go to" all mean open; the other verbs are kept, since the planner reads them
   // ("add people" looks for an Add control, "type V into F" names the value and the field).
   if (intent === "open") return `open ${topic}`.trim().slice(0, 160);
+  // "dismiss" is a verb only of closing, so the planner never takes "Accept all cookies" or "Delete" for it.
+  if (intent === "dismiss") return `dismiss ${topic}`.trim().slice(0, 160);
   return tidy(clause).slice(0, 160);
 }
 const EXPECTED = {
@@ -128,6 +154,7 @@ const EXPECTED = {
   edit: topic => `The change to “${topic}” is applied`,
   delete: topic => `“${topic}” is removed, or its confirmation is shown`,
   play: topic => `“${topic || "the item"}” is playing`,
+  dismiss: topic => `“${topic}” is closed, or was not shown`,
   handoff: () => "You review the result and finish it yourself",
   start: topic => `The form or dialog to create “${topic}” is open`,
   commit: topic => `“${topic}” is created or saved, and the page shows the result`
@@ -135,6 +162,7 @@ const EXPECTED = {
 const RISK = {
   open: "low",
   play: "low",
+  dismiss: "low",
   fill: "medium",
   create: "consequential",
   edit: "consequential",
@@ -151,6 +179,37 @@ const EXPLAIN =
 export function goalMode(goal) {
   return EXPLAIN.test(String(goal || "")) ? "explain" : "do";
 }
+// Phase 21: "open billing, no wait, open invoices", "go to settings, actually the profile page": the words after the
+// correction replace the clause before it (and keep its verb when they have none).
+const CORRECTION =
+  /\s*[,;.]\s*(?:no,?\s+)?(?:wait,?\s+)?(?:no\s+wait|actually|sorry,?\s+i\s+meant?|i\s+meant?|scratch\s+that|correction:?|i\s+mean|instead)\s*,?\s*/i;
+const CLAUSES = text =>
+  text
+    .replace(NUMBERED, "; ")
+    .split(SPLIT)
+    .map(part => part.replace(/^(?:and|then|also|finally|lastly)\s+/i, "").trim())
+    .filter(part => part && /[\p{L}\p{N}\]]/u.test(part));
+function applyCorrections(text) {
+  let work = text;
+  for (let guard = 0; guard < 5; guard++) {
+    const match = CORRECTION.exec(work);
+    if (!match || !match.index) break;
+    const before = CLAUSES(work.slice(0, match.index)),
+      replaced = before.pop() || "",
+      after = work.slice(match.index + match[0].length).trim();
+    if (!after) break;
+    const verb = leadingVerb(replaced);
+    const fixed = leadingVerb(after) || !verb ? after : `${verb.word} ${after}`;
+    work = [...before, fixed].join("; ");
+  }
+  return work;
+}
+// Phase 21: the one condition Redactron follows is whether something is shown: "if there is a cookie banner, close
+// it". It becomes an optional step (skipped when nothing like it is on the page). Any other condition ("if asked to
+// sign in, stop") is not guessed at: the user is asked to say the steps instead.
+const IF_SHOWN =
+  /^\s*if\s+(?:there\s+(?:is|are)|there's|you\s+see|it\s+shows)?\s*(?:an?\s+|the\s+|any\s+)?(.+?)\s*(?:is\s+(?:shown|open|there)\s*)?(?:,\s*|\s+then\s+)(close|dismiss|hide|skip)\s+(?:it|them|that)\b[\s,;]*(?:and\s+)?(?:then\s+)?/i;
+const CONDITION = /^(?:if|unless|otherwise|when|whenever|in\s+case|only\s+if)\b/i;
 // "named web-1", "called Apollo", "with the name X", "titled X".
 const NAMED =
   /\s*\b(?:named|called|titled|with\s+(?:the\s+|a\s+)?(?:name|title)(?:\s+of)?)\s+("[^"]+"|'[^']+'|\[GOAL_[A-Z0-9_]+\]|[^\s,;]+)/i;
@@ -232,26 +291,42 @@ export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now()
       .replace(EXPLAIN, "")
       .replace(/\?+\s*$/, "")
       .trim() || goal;
-  const clauses = work
-    .replace(NUMBERED, "; ")
-    .split(SPLIT)
-    .map(part => part.replace(/^(?:and|then|also|finally|lastly)\s+/i, "").trim())
-    .filter(part => part && /[\p{L}\p{N}\]]/u.test(part));
   const steps = [];
+  let unclear = "";
+  let rest = applyCorrections(work);
+  const shown = IF_SHOWN.exec(rest);
+  if (shown) {
+    const topic = topicOf(shown[1]);
+    if (topic) steps.push({ intent: "dismiss", topic, clause: `dismiss ${topic}`, optional: true });
+    rest = rest.slice(shown[0].length);
+  }
+  const clauses = CLAUSES(rest);
+  if (clauses.some(clause => CONDITION.test(clause))) unclear = "condition";
   for (const clause of clauses) {
     const intent = intentOf(clause);
     let topic = topicOf(clause);
     // "open it", "complete it": a step with no topic of its own continues the previous one.
     if (!topic && intent !== "handoff" && intent !== "fill" && steps.length) topic = steps.at(-1).topic;
+    // A clause that names nothing is skipped; if nothing at all is left, the user is asked (below).
     if (!topic && intent !== "handoff" && intent !== "fill" && intent !== "play") continue;
     // A repeated clause adds nothing: "open settings, settings".
     if (steps.some(step => step.intent === intent && step.topic === topic && intent !== "fill")) continue;
-    steps.push(...expand({ intent, topic, clause }, clauses.length === 1));
+    steps.push(...expand({ intent, topic, clause }, clauses.length === 1 && !shown));
+  }
+  // A goal that is only "help" names nothing to do.
+  if (/^\s*(?:help|help\s+me|\?+)\s*[.!?]*\s*$/i.test(goal)) unclear = "target";
+  if (unclear || !steps.length || (steps.every(step => step.intent === "handoff") && !topicOf(rest))) {
+    // Phase 21: nothing here says what to act on. Redactron asks instead of guessing (it used to click whatever
+    // matched "the button"). Nothing is planned, so nothing can be proposed.
+    task.mode = "clarify";
+    task.unclear = unclear || "target";
+    task.steps = [];
+    return transition(task, "FAILED", "unclear", now);
   }
   // A goal that is only a hand-off ("complete it") or that yields nothing becomes one step of the whole goal.
   if (!steps.length || steps.every(step => step.intent === "handoff"))
     steps.splice(0, steps.length, {
-      intent: intentOf(goal) === "handoff" ? "open" : intentOf(goal),
+      intent: intentOf(goal) === "handoff" || intentOf(goal) === "dismiss" ? "open" : intentOf(goal),
       topic: topicOf(work),
       clause: work
     });
@@ -263,7 +338,7 @@ export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now()
     topic: step.topic,
     // A single-clause goal keeps its own words, so a one-step task plans exactly as the guide always did.
     objective:
-      capped.length === 1 && clauses.length === 1 && step.intent !== "handoff"
+      capped.length === 1 && clauses.length === 1 && !shown && step.intent !== "handoff" && step.intent !== "dismiss"
         ? work
         : objectiveOf(
             step.intent === "start" || step.intent === "commit" ? "create" : step.intent,
@@ -293,7 +368,7 @@ export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now()
   return transition(task, "READY", task.steps.length > 1 ? "planned" : "single", now);
 }
 const capital = text => text.charAt(0).toLocaleUpperCase() + text.slice(1);
-function describeStep({ intent, topic, clause }) {
+function describeStep({ intent, topic, clause, optional }) {
   const t = topic || "it";
   const text = {
     open: `Open ${t}`,
@@ -302,6 +377,7 @@ function describeStep({ intent, topic, clause }) {
     edit: `Change ${t}`,
     delete: `Delete ${t}`,
     play: `Play ${t}`,
+    dismiss: optional ? `If “${t}” is shown, close it` : `Close ${t}`,
     handoff: `Your turn: ${tidy(clause)}`,
     start: `Open the form to create ${t}`,
     commit: capital(tidy(clause)).replace(/^Save /, "Save the change to ")
@@ -364,7 +440,11 @@ export function topicShown(topic, snapshot, effectiveLabels = []) {
   // Phase 19: the same meaning in the title or main heading counts ("invitation" is shown by "Add people to …",
   // "settings" by "Preferences"). Only there: a word deeper in the page is not where the user is.
   const main = mainText(snapshot);
-  return tokens.every(token => words.has(token) || stems.has(stem(token)) || sameConcept(token, main));
+  // Phase 21: a same-meaning word counts only once this step's own action changed the page. Before that, only the
+  // page's own words show the user is already there: a "Team" page is not proof that "members" is open (live
+  // browser finding: the task reported done without a click), though after clicking "Members" it may well say "Team".
+  const byMeaning = effectiveLabels.length > 0;
+  return tokens.every(token => words.has(token) || stems.has(stem(token)) || (byMeaning && sameConcept(token, main)));
 }
 /** A short fingerprint of where the page is, to tell whether an action had any visible effect. */
 export function pageFingerprint(snapshot) {
@@ -408,6 +488,8 @@ export function stepReached(step, snapshot) {
   if (!step) return false;
   if (step.intent === "open") return openStepReached(step, snapshot);
   const last = step.actions?.at(-1);
+  // Phase 21: a banner or dialog is closed when the click on its close control changed the page.
+  if (step.intent === "dismiss") return !!last && last.effect === true;
   if (step.intent === "start") {
     // A form for it is already open, or this step's click opened one.
     if (last) return last.effect === true && hasForm(snapshot);
@@ -521,6 +603,24 @@ export function excludeTarget(task, label, pathname, now = Date.now()) {
     now
   );
 }
+/**
+ * Phase 21: set aside one element (by its rid), not every control with its name. Used when the page refused to run
+ * an action on it: a control the page re-created has a new rid and stays eligible, and a look-alike stays too.
+ */
+export function excludeElement(task, rid, label, pathname, now = Date.now()) {
+  const step = currentStep(task);
+  if (!step || !/^r\d{1,8}$/.test(String(rid || ""))) return task;
+  return withStep(
+    task,
+    {
+      excluded: [
+        ...step.excluded,
+        { rid: String(rid), label: String(label || "").slice(0, 120), pathname: String(pathname || "") }
+      ].slice(-12)
+    },
+    now
+  );
+}
 /** Drop controls this step already tried without effect (or that the user declined) from what the planner sees. */
 export function withoutExcluded(snapshot, step, pathname) {
   const out = step?.excluded || [];
@@ -533,7 +633,9 @@ export function withoutExcluded(snapshot, step, pathname) {
   const elements = (snapshot?.elements || []).filter(
     el =>
       !out.some(
-        item => item.pathname === pathname && norm(item.label) === norm(el.accessibleName || el.label || el.text)
+        item =>
+          item.pathname === pathname &&
+          (item.rid ? item.rid === el.rid : norm(item.label) === norm(el.accessibleName || el.label || el.text))
       )
   );
   return { ...snapshot, elements };

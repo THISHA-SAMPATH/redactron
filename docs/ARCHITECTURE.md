@@ -182,7 +182,7 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 100 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
+npm run test:mutation # injects 112 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```
 
@@ -222,3 +222,14 @@ Meaning only ranks and verifies. It never grants, widens or skips an approval, a
 ## Target identity and re-created controls (Phase 20)
 
 A rid names one live node for as long as that node is connected (`src/pageStateExtractor.js`). When the planned node is gone by the time the proposal is grounded, `resolveGroundedTarget` (`src/actionGrounder.js`) looks for the same intended control on the fresh read: same role, element kind, type, accessible name, destination and layer, and, among look-alikes, the same place on the page. Exactly one → substitute (flagged; the policy requires the acknowledgement box). Several → `target_ambiguous`. None → `target_gone`. The worker then reads the page again and plans again (bounded: two per step), or pauses the task with the reason. Approval is always for the grounded node; execution re-checks that node and refuses if it was replaced, so an approval never moves to another control.
+
+## Measured guidance (Phase 21)
+
+- **One planner:** `planStep(snapshot, { phase, objective, optional, sequence })` in `src/agentLoop.js` is the only way a step is planned. The service worker calls it on the filtered page (controls set aside for this step, targets already used), and `tests/guidanceEval.test.js` calls it unchanged, so the measured planner is the shipped one.
+- **Goal understanding** (`planTask`, `src/taskEngine.js`) returns a task in one of three modes. *do* means ordered steps. *explain* means the steps are described, never proposed. *clarify* means the task is FAILED with no steps and `unclear: "target" | "condition"`. The worker answers a clarify task at START_AGENT with GOAL_UNCLEAR or GOAL_CONDITION before it reads a page or stops a running guide.
+- **Preprocessing,** in order: an explain prefix is removed; corrections replace the clause before them; a leading "if X is shown, close it" becomes an optional *dismiss* step. The rest is split into clauses, and each clause's leading verb gives its intent.
+- **Ranking** for click actions adds two signals to the word and concept scores. The verb-class fit is -1 (a veto) for an opposite verb and +0.05 for the same class. The place tie-break applies among tied controls with different names. The dashboard first-link lift (0.22) needs a base score of at least 0.05.
+- **Evidence a step is reached:** an *open* step compares the title, main heading, path and open dialog with the step's topic; same-meaning words count only after this step's own click changed the page. A *dismiss* step needs its click to have changed the page. *start* and *commit* steps are unchanged from Phase 19.
+- **Refusals:** a page refusal that says the element changed sets aside only that element (by rid). Other refusals set aside the label. The retry budget is unchanged (one retry for low-risk steps; consequential steps pause).
+- **Hand-over:** a consequential step (create, edit, delete, commit, hand-off) whose control is a form submission ends with the task waiting for the user. Nothing is clicked and no approval is asked.
+- **Evaluation:** `benchmarks/guidance/` holds the development sets (goals, pages, tasks), the held-out set, thresholds, and results by label. Safety measures (false actions, unsafe approvals, false success, duplicate actions) must be zero; the accuracy floors are in `thresholds.json`.

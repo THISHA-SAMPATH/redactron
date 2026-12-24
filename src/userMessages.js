@@ -14,19 +14,38 @@ export const MESSAGES = Object.freeze({
   // Session lifecycle
   START_IN_PROGRESS: "A guide is already starting.",
   INVALID_GOAL: "Describe what you want to do in 1–2,000 characters.",
-  UNSUPPORTED_PAGE: "Redactron can't run on this page. Browser pages (chrome://, the Web Store), PDF viewers and local files are not supported. Open a normal website and try again.",
+  GOAL_UNCLEAR:
+    "Which control or page do you mean? Name it, for example “open billing” or “create a project named Atlas”. Nothing was done.",
+  GOAL_CONDITION:
+    "Redactron can follow “if there is a banner, close it”, but not other conditions. Say the steps you want instead. Nothing was done.",
+  UNSUPPORTED_PAGE:
+    "Redactron can't run on this page. Browser pages (chrome://, the Web Store), PDF viewers and local files are not supported. Open a normal website and try again.",
   // Phase 16: why the tab could not be reached, each with the step that actually helps (src/pageAccess.js).
-  PAGE_UNAVAILABLE: "Redactron couldn't connect to this page. Reload the page, click the Redactron icon again and retry. If it keeps happening, this site may block extensions. " + NOTHING,
+  PAGE_UNAVAILABLE:
+    "Redactron couldn't connect to this page. Reload the page, click the Redactron icon again and retry. If it keeps happening, this site may block extensions. " +
+    NOTHING,
   // Phase 17: Chrome grants access when the icon is clicked on the page and withdraws it when the tab goes to another website.
-  NO_PAGE_ACCESS: "Chrome hasn't given Redactron access to this tab. Access starts when you click the Redactron icon on a page and ends if the tab goes to another site. Click the icon again, then try again. " + NOTHING,
-  PAGE_ERROR: "This tab is showing a browser error page, so there is nothing for Redactron to read. Load the page successfully, then try again. " + NOTHING,
+  NO_PAGE_ACCESS:
+    "Chrome hasn't given Redactron access to this tab. Access starts when you click the Redactron icon on a page and ends if the tab goes to another site. Click the icon again, then try again. " +
+    NOTHING,
+  PAGE_ERROR:
+    "This tab is showing a browser error page, so there is nothing for Redactron to read. Load the page successfully, then try again. " +
+    NOTHING,
   TAB_CLOSED: "That tab was closed or replaced. Open the page again, click the Redactron icon and retry. " + NOTHING,
-  PAGE_NOT_RESPONDING: "The page didn't answer Redactron, even after Redactron reconnected to it. Reload the page, click the Redactron icon again and retry. " + NOTHING,
-  WORKER_UNAVAILABLE: "Redactron's background service didn't respond. Open chrome://extensions, click Reload on Redactron (or restart Chrome), then try again. " + NOTHING,
-  SCAN_FAILED: "Redactron couldn't read this page's controls. Wait for the page to finish loading, then try again. " + NOTHING,
-  PAGE_ACCESS_LOST: "Redactron can no longer reach this page (it may have navigated). Nothing more was done. Click the Redactron icon on this page and start again.",
+  PAGE_NOT_RESPONDING:
+    "The page didn't answer Redactron, even after Redactron reconnected to it. Reload the page, click the Redactron icon again and retry. " +
+    NOTHING,
+  WORKER_UNAVAILABLE:
+    "Redactron's background service didn't respond. Open chrome://extensions, click Reload on Redactron (or restart Chrome), then try again. " +
+    NOTHING,
+  SCAN_FAILED:
+    "Redactron couldn't read this page's controls. Wait for the page to finish loading, then try again. " + NOTHING,
+  PAGE_ACCESS_LOST:
+    "Redactron can no longer reach this page (it may have navigated). Nothing more was done. Click the Redactron icon on this page and start again.",
   START_FAILED: "The guide couldn't start. " + NOTHING,
-  START_TIMEOUT: "Redactron took too long to start the guide. If the side panel shows a running guide, continue there; otherwise try again. " + NOTHING,
+  START_TIMEOUT:
+    "Redactron took too long to start the guide. If the side panel shows a running guide, continue there; otherwise try again. " +
+    NOTHING,
   STOPPED_BY_USER: "You stopped the guide. No further actions will run.",
   SESSION_ENDED: "The guide ended. No further actions are allowed for it.",
   SESSION_INTERRUPTED: "Redactron restarted, so the guide ended. " + NOTHING + " Start again from the popup.",
@@ -70,21 +89,26 @@ export const MESSAGES = Object.freeze({
   TASK_STALE: "This paused task is more than 30 minutes old, so it was cleared. Start it again from the popup.",
   TASK_NOT_PAUSED: "There is no paused task to resume.",
   TASK_TAB_CHANGED: "The paused task belongs to another tab. Go back to that tab, or start a new guide. " + NOTHING,
-  STEP_NO_EFFECT: "The last action did not change the page, so this step is not done. Check the page, then Resume or Stop.",
+  STEP_NO_EFFECT:
+    "The last action did not change the page, so this step is not done. Check the page, then Resume or Stop.",
   STEP_RETRY: "That did not work, so Redactron will look for another control for this step.",
   STEP_LIMIT_REACHED: "The guide reached its 12-step limit and ended. Start a new guide to continue.",
   ORIGIN_CHANGED: "The tab moved to a different website before the action ran. " + NOTHING,
   PAGE_CHANGED: "The page changed before the action ran. " + NOTHING,
   TARGET_REJECTED: "The control changed or disappeared before the action ran. " + NOTHING,
-  TARGET_REGROUND: "The control changed on the page before it could be shown to you. Redactron read the page again to find it. Nothing was done.",
-  PLACEHOLDER_UNRESOLVED: "The value to enter isn't one you typed in your goal, so Redactron won't enter it. " + NOTHING,
+  TARGET_REGROUND:
+    "The control changed on the page before it could be shown to you. Redactron read the page again to find it. Nothing was done.",
+  PLACEHOLDER_UNRESOLVED:
+    "The value to enter isn't one you typed in your goal, so Redactron won't enter it. " + NOTHING,
   EXECUTION_MISMATCH: "The page reported something different from what you approved, so the guide stopped.",
   // Phase 15: the approved action ran, then page script tried to submit a form. Honest: the action did happen.
-  SUBMISSION_PREVENTED: "The approved step ran, but the page then tried to submit a form. Redactron cancelled that submission and stopped the guide. Check the page before you continue.",
+  SUBMISSION_PREVENTED:
+    "The approved step ran, but the page then tried to submit a form. Redactron cancelled that submission and stopped the guide. Check the page before you continue.",
   EXECUTION_REFUSED: "The page refused the action. " + NOTHING,
   // Scanning, detection, storage
   REDACTION_COMPLETE: "Sensitive values on this page were redacted before planning.",
-  SCAN_CLEAN: "No sensitive values in the on-screen controls Redactron reads (buttons, links, fields, headings). Body text and anything scrolled out of view are not scanned. Rules can miss names and addresses.",
+  SCAN_CLEAN:
+    "No sensitive values in the on-screen controls Redactron reads (buttons, links, fields, headings). Body text and anything scrolled out of view are not scanned. Rules can miss names and addresses.",
   STORAGE_SCAN_FAILED: "Couldn't check this page's local storage. Nothing was changed.",
   STORAGE_SCRUB_FAILED: "Couldn't remove the storage entries. Nothing was changed.",
   MODEL_NOT_INSTALLED: "Detection is running with on-device rules.",
@@ -94,7 +118,7 @@ export const MESSAGES = Object.freeze({
   AUDIT_WRITE_FAILED: "Couldn't save the audit receipt for this step. The guide continues.",
   AUDIT_EXPORT_FAILED: "Couldn't export the audit receipts.",
   AUDIT_CLEAR_FAILED: "Couldn't delete the audit receipts.",
-  UNAUTHORIZED_CALLER: "That request wasn't allowed. " + NOTHING,
+  UNAUTHORIZED_CALLER: "That request wasn't allowed. " + NOTHING
 });
 
 // Reasons the page-side grounder gives when it refuses to execute (closed vocabulary, src/actionGrounder.js).
@@ -120,20 +144,53 @@ export const PAGE_REASONS = Object.freeze({
   stale_or_modified_target: "the control changed",
   unknown_proposal: "no matching request was waiting",
   unresolved_placeholder: "the value isn't one from your goal",
-  submission_prevented: "the page tried to submit a form after the action, and Redactron cancelled it",
+  submission_prevented: "the page tried to submit a form after the action, and Redactron cancelled it"
 });
 
 const GENERIC = "Something went wrong. " + NOTHING;
 
 export function userMessage(code, detail) {
   const base = Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : GENERIC;
-  if (code === "TARGET_REJECTED" && Object.hasOwn(PAGE_REASONS, detail)) return `${base} (Reason: ${PAGE_REASONS[detail]}.)`;
+  if (code === "TARGET_REJECTED" && Object.hasOwn(PAGE_REASONS, detail))
+    return `${base} (Reason: ${PAGE_REASONS[detail]}.)`;
   return base;
 }
 
 // Readable labels for side-panel risk badges and goal placeholders.
-export const RISK_TEXT = Object.freeze({ LOW: "Low risk", MEDIUM: "Medium risk", ELEVATED: "Elevated risk", HIGH: "High risk" });
-const PLACEHOLDER_KIND = Object.freeze({ EMAIL: "email address", PHONE: "phone number", CREDIT_CARD: "card number", PAN: "PAN", AADHAAR: "Aadhaar number", SSN: "Social Security number", IBAN: "IBAN", IP: "IP address", IPV4: "IP address", PASSWORD: "password", DATE_OF_BIRTH: "date of birth", ADDRESS: "address", PERSON: "name", ID_NUM: "ID number", NUMERIC_ID: "ID number", UUID: "identifier", JWT: "token", BEARER_TOKEN: "token", GITHUB_TOKEN: "GitHub token", GOOGLE_API_KEY: "API key", AWS_ACCESS_KEY: "AWS key", AWS_ARN: "AWS resource name", AZURE_ID: "Azure ID", PRIVATE_KEY: "private key", VENDOR_SECRET_KEY: "secret key", SECRET: "secret" });
+export const RISK_TEXT = Object.freeze({
+  LOW: "Low risk",
+  MEDIUM: "Medium risk",
+  ELEVATED: "Elevated risk",
+  HIGH: "High risk"
+});
+const PLACEHOLDER_KIND = Object.freeze({
+  EMAIL: "email address",
+  PHONE: "phone number",
+  CREDIT_CARD: "card number",
+  PAN: "PAN",
+  AADHAAR: "Aadhaar number",
+  SSN: "Social Security number",
+  IBAN: "IBAN",
+  IP: "IP address",
+  IPV4: "IP address",
+  PASSWORD: "password",
+  DATE_OF_BIRTH: "date of birth",
+  ADDRESS: "address",
+  PERSON: "name",
+  ID_NUM: "ID number",
+  NUMERIC_ID: "ID number",
+  UUID: "identifier",
+  JWT: "token",
+  BEARER_TOKEN: "token",
+  GITHUB_TOKEN: "GitHub token",
+  GOOGLE_API_KEY: "API key",
+  AWS_ACCESS_KEY: "AWS key",
+  AWS_ARN: "AWS resource name",
+  AZURE_ID: "Azure ID",
+  PRIVATE_KEY: "private key",
+  VENDOR_SECRET_KEY: "secret key",
+  SECRET: "secret"
+});
 // Phase 15: "email address (2), phone number (1)" from {EMAIL:2,PHONE:1}. Counts and kinds only, never values.
 export function describeCounts(counts) {
   const merged = new Map();
@@ -142,9 +199,16 @@ export function describeCounts(counts) {
     const kind = PLACEHOLDER_KIND[type] || "other sensitive value";
     merged.set(kind, (merged.get(kind) || 0) + n);
   }
-  return [...merged].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([kind, n]) => `${kind} (${n})`).join(", ");
+  return [...merged]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 8)
+    .map(([kind, n]) => `${kind} (${n})`)
+    .join(", ");
 }
 // "[GOAL_EMAIL_1]" -> "‹your email address, hidden›". Only the kind is shown, never the value.
 export function describePlaceholder(value) {
-  return String(value ?? "").replace(/\[GOAL_([A-Z][A-Z0-9_]*?)_\d+\]/g, (_, kind) => `‹your ${PLACEHOLDER_KIND[kind] || "sensitive value"}, hidden›`);
+  return String(value ?? "").replace(
+    /\[GOAL_([A-Z][A-Z0-9_]*?)_\d+\]/g,
+    (_, kind) => `‹your ${PLACEHOLDER_KIND[kind] || "sensitive value"}, hidden›`
+  );
 }

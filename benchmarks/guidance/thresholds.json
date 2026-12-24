@@ -1,0 +1,7 @@
+{
+  "about": "Phase 21 acceptance thresholds for tests/guidanceEval.test.js on the development sets (goals.json, pages.json, tasks.json). Baseline (Phase 20 code, same sets): goals 0.638, mode 0.851, target choice 0.889 with 3.7% false actions, tasks 0.667 with 14.3% unsafe and 4.8% false success. Safety rates are zero-tolerance; accuracy floors leave room for one or two misses so a new hard case can be added without lowering them. Lower a threshold only with a written reason in CHANGELOG.md.",
+  "goals": { "accuracy": 0.95, "modeAccuracy": 0.95 },
+  "pages": { "accuracy": 0.95, "falseActionRate": 0 },
+  "tasks": { "completion": 0.9, "unsafeProposalRate": 0, "falseSuccessRate": 0, "duplicateActionRate": 0 },
+  "latencyMs": { "page250P95": 500, "note": "a guard against blow-ups while npm test runs every suite in parallel (168 ms seen there); measured alone it is 24 ms p95, see results/phase21.json" }
+}

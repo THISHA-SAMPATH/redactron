@@ -17,7 +17,7 @@ export function makeWorld(site, { session = {} } = {}) {
   const state = { dialog: false, snaps: {} };
   let messageListener, connectListener, updatedListener, lastProposed;
   const page = () => site.pages[new URL(tab.url).pathname];
-  const visible = (p, path) => p.elements.filter(e => (!e.inDialog || state.dialog) && (!e.appearAfter || (state.snaps[path] || 0) > e.appearAfter) && (!e.hiddenUntil || state.revealed?.[e.hiddenUntil]));
+  const visible = (p, path) => p.elements.filter(e => (!e.inDialog || state.dialog) && (!e.appearAfter || (state.snaps[path] || 0) > e.appearAfter) && (!e.hiddenUntil || state.revealed?.[e.hiddenUntil]) && (!e.hiddenWhen || !state.revealed?.[e.hiddenWhen]));
   const navigate = (go, spa) => {
     tab.url = /^https?:/.test(go) ? go : new URL(go, tab.url).href;
     state.dialog = false;
@@ -30,7 +30,7 @@ export function makeWorld(site, { session = {} } = {}) {
       const p = page(), path = new URL(tab.url).pathname;
       if (!p) return { ok: false, code: "SCAN_FAILED" };
       state.snaps[path] = (state.snaps[path] || 0) + 1;
-      const elements = visible(p, path).map(({ go: _g, opens: _o, inDialog, appearAfter: _a, spa: _s, mode: _m, submit: _sb, reveals: _rv, newRid: _nr, rerendered: _rr, awayTo: _at, ...e }) => ({ ...e, inActiveLayer: !!inDialog }));
+      const elements = visible(p, path).map(({ go: _g, opens: _o, inDialog, appearAfter: _a, spa: _s, mode: _m, submit: _sb, reveals: _rv, hiddenWhen: _hw, newRid: _nr, rerendered: _rr, awayTo: _at, ...e }) => ({ ...e, inActiveLayer: !!inDialog }));
       return { snapshot: { url: tab.url, title: p.title, headings: [...p.headings, ...(state.dialog ? p.dialogHeadings || [] : [])], elements }, hitCount: 0, hitsByType: {} };
     }
     if (message.type === "SCROLL_VIEW") return { ok: true, y: 0, moved: false, from: 0 };
@@ -51,6 +51,9 @@ export function makeWorld(site, { session = {} } = {}) {
     if (message.type === "EXECUTE_PROPOSAL") {
       const p = page();
       const el = p.elements.find(e => e.rid === lastProposed.rid);
+      // Phase 21: the page re-created the control between approval and execution: the old node is gone (refused,
+      // nothing ran) and a copy with a new rid is there now.
+      if (el.mode === "staleOnce" && !el.staled) { el.staled = true; el.rid = el.newRid; return { ok: false, executed: false, reason: "stale_or_modified_target" }; }
       if (el.mode === "refuse" || (el.mode === "refuseOnce" && !el.refused)) { el.refused = true; return { ok: false, executed: false, reason: "stale_element" }; }
       if (el.mode === "silent") return undefined;
       if (lastProposed.action === "fill") {

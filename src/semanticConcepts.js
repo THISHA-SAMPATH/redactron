@@ -66,7 +66,7 @@ const TABLE = [
       "staff"
     ]
   ],
-  ["billing", ["billing", "payments", "payment", "invoices", "invoice", "subscription"]],
+  ["billing", ["billing", "payments", "payment"]], // Phase 21: invoices and subscriptions are parts of billing, not other words for it
   ["security", ["security", "password", "two-factor", "2fa", "mfa", "authentication", "passkeys"]],
   ["help", ["help", "support", "faq", "help center", "help centre"]],
   ["home", ["home", "homepage", "start page", "console home"]],
