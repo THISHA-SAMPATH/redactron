@@ -17,6 +17,9 @@ export const TASK_STATES = Object.freeze([
   "WAITING_FOR_APPROVAL",
   "WAITING_FOR_USER",
   "VERIFYING",
+  // Phase 23: the page changed under a step (a control re-created, or refused before it ran). Nothing runs in this
+  // state: the page is read again and the step planned again, and every action still needs its own approval.
+  "RECOVERING",
   "PAUSED",
   "COMPLETED",
   "FAILED",
@@ -31,6 +34,7 @@ const NEXT = {
   READY: ["RUNNING", "PAUSED", "CANCELLED"],
   RUNNING: [
     "RUNNING",
+    "RECOVERING",
     "WAITING_FOR_APPROVAL",
     "WAITING_FOR_USER",
     "VERIFYING",
@@ -40,14 +44,17 @@ const NEXT = {
     "CANCELLED"
   ],
   WAITING_FOR_APPROVAL: ["RUNNING", "VERIFYING", "PAUSED", "FAILED", "CANCELLED"],
-  VERIFYING: ["RUNNING", "WAITING_FOR_USER", "PAUSED", "COMPLETED", "FAILED", "CANCELLED"],
+  VERIFYING: ["RUNNING", "RECOVERING", "WAITING_FOR_USER", "PAUSED", "COMPLETED", "FAILED", "CANCELLED"],
+  // Recovery never leads straight to running an action: it goes back to RUNNING, which reads and plans again.
+  RECOVERING: ["RUNNING", "PAUSED", "FAILED", "CANCELLED"],
   WAITING_FOR_USER: ["COMPLETED", "CANCELLED"],
   PAUSED: ["RUNNING", "CANCELLED", "FAILED"],
   COMPLETED: [],
   FAILED: [],
   CANCELLED: []
 };
-export const MAX_TASK_STEPS = 8;
+// Phase 23: ten steps (was eight). The session's own limit of 12 approved actions (src/capabilityBroker.js) is unchanged.
+export const MAX_TASK_STEPS = 10;
 // A paused task can be resumed for this long; after that it is stale and is discarded.
 export const TASK_STALE_MS = 30 * 60 * 1000;
 const MAX_ATTEMPTS = 2;
@@ -726,12 +733,13 @@ export function taskView(task) {
     total: task.steps.length,
     done,
     truncated: !!task.truncated,
+    limit: MAX_TASK_STEPS,
     mode: task.mode === "explain" ? "explain" : "do",
     page:
       task.page && typeof task.page === "object"
         ? { title: String(task.page.title || "").slice(0, 120), kind: String(task.page.kind || "").slice(0, 20) }
         : null,
-    canPause: ["RUNNING", "WAITING_FOR_APPROVAL", "VERIFYING"].includes(task.state),
+    canPause: ["RUNNING", "WAITING_FOR_APPROVAL", "VERIFYING", "RECOVERING"].includes(task.state),
     canResume: task.state === "PAUSED",
     canFinish: task.state === "WAITING_FOR_USER",
     canCancel: !isFinal(task)

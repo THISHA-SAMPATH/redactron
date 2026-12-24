@@ -64,10 +64,10 @@ describe("planning: one goal, ordered dependent steps", () => {
     expect(planTask("open terms and conditions").steps).toHaveLength(1);
   });
 
-  it("caps the plan at 8 steps and says so; holds only redacted text", () => {
-    const long = Array.from({ length: 11 }, (_, i) => `open page${i}`).join(", then ");
+  it("caps the plan at 10 steps and says so; holds only redacted text", () => {
+    const long = Array.from({ length: 12 }, (_, i) => `open page${i}`).join(", then ");
     const task = planTask(long);
-    expect(task.steps).toHaveLength(8);
+    expect(task.steps).toHaveLength(10);
     expect(task.truncated).toBe(true);
     expect(JSON.stringify(planTask(GOAL))).not.toMatch(/@/);
   });
@@ -78,8 +78,12 @@ describe("planning: one goal, ordered dependent steps", () => {
 });
 
 describe("states: only allowed transitions", () => {
-  it("lists the eleven states and refuses moves that skip a check", () => {
-    expect(TASK_STATES).toHaveLength(11);
+  it("lists the twelve states and refuses moves that skip a check", () => {
+    expect(TASK_STATES).toHaveLength(12);
+    // Phase 23: recovering never leads straight to an action or a result; it goes back to reading and planning.
+    for (const to of ["WAITING_FOR_APPROVAL", "VERIFYING", "COMPLETED", "WAITING_FOR_USER"]) expect(canTransition("RECOVERING", to), to).toBe(false);
+    expect(canTransition("RECOVERING", "RUNNING")).toBe(true);
+    expect(canTransition("WAITING_FOR_APPROVAL", "RECOVERING")).toBe(false); // an approval on screen is settled first
     expect(canTransition("WAITING_FOR_APPROVAL", "COMPLETED")).toBe(false); // an approval is not a result
     expect(canTransition("CANCELLED", "RUNNING")).toBe(false);
     expect(canTransition("COMPLETED", "RUNNING")).toBe(false);

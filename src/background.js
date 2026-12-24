@@ -976,6 +976,8 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       // Phase 18: read the page after the last action. A click that changed nothing did not do the step: that control
       // is set aside for this step and another is looked for, once; then the task pauses for the user.
       const stepPath = new URL(currentTab.url).pathname;
+      // Phase 23: the page has been read again after a recovery; planning continues from what it shows now.
+      if (currentTask?.state === "RECOVERING") setTask(transition(currentTask, "RUNNING", "recovered"));
       if (currentTask?.state === "VERIFYING") {
         const settled = settleEffect(currentTask, response.snapshot);
         currentTask = settled.task;
@@ -1382,6 +1384,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
           if (regrounds < 2) {
             regrounds++;
             log("info", "TARGET_REGROUND", regrounds, undefined, pageReason(proposed.reason));
+            setTask(transition(currentTask, "RECOVERING", "target_changed"));
             try {
               await toPage(tab.id, { type: "WAIT_FOR_SETTLE" });
             } catch {
@@ -1652,7 +1655,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
               )
             : null;
         if (retry) {
-          setTask(transition(retry, "RUNNING", "retry"));
+          setTask(transition(retry, "RECOVERING", "refused_before_run"));
           continue;
         }
         setTask(
@@ -1797,7 +1800,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
   if (
     agentState.sessionId === sessionId &&
     currentTask &&
-    ["RUNNING", "WAITING_FOR_APPROVAL", "VERIFYING"].includes(currentTask.state)
+    ["RUNNING", "WAITING_FOR_APPROVAL", "VERIFYING", "RECOVERING"].includes(currentTask.state)
   ) {
     const code =
       agentState.lastError?.code || (agentState.stepCount >= MAX_STEPS ? "STEP_LIMIT_REACHED" : "GUIDE_FAILED");

@@ -182,7 +182,7 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 115 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
+npm run test:mutation # injects 118 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```
 
@@ -200,6 +200,10 @@ stateDiagram-v2
   VERIFYING --> RUNNING: page read again, step result checked
   RUNNING --> PAUSED: no control found, no effect twice, Pause
   VERIFYING --> PAUSED: result unknown (never replayed)
+  RUNNING --> RECOVERING: control re-created before approval (Phase 23)
+  VERIFYING --> RECOVERING: page refused the action before it ran
+  RECOVERING --> RUNNING: page read again, step planned again
+  RECOVERING --> PAUSED: Pause
   PAUSED --> RUNNING: Resume (new session, new capability)
   RUNNING --> WAITING_FOR_USER: last step is the user's (send, submit, complete)
   WAITING_FOR_USER --> COMPLETED: "I finished it"
@@ -208,6 +212,8 @@ stateDiagram-v2
   RUNNING --> CANCELLED: Stop
   PAUSED --> CANCELLED: Stop
 ```
+
+RECOVERING never leads to an action directly: it goes back to RUNNING, which reads the page and plans again, and the new proposal needs its own approval. It is not entered while an approval is on screen, and it counts as unfinished if the loop ends there. A plan has at most 10 steps (Phase 23; was 8).
 
 The worker loop is the same one as before; the engine only decides which objective the planner gets and whether the page now shows the step's result. Per step: read the page → if the page already shows the result, the step is done (no action) → plan for this step's objective, setting aside controls this step already tried without effect or that you declined → scroll to look if needed → wait and look again (twice) for late controls → propose → policy → approval in the side panel → execute-time checks → execute → read the page again → a click that changed nothing (same address, title, headings and open dialog) is not progress.
 

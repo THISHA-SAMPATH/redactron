@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Phase 23: ten-step tasks and an explicit recovery state
+
+**Scope, stated honestly.** The "universal guidance engine" brief largely repeats Phase 21. Its engine, frozen cross-site evaluation and metrics (goal understanding, target choice, false, unsafe and duplicate action rates, recovery, p95 latency) already exist, so they were not rebuilt. This phase implements the two gaps the brief names that the code did not have.
+- **Ten-step tasks.** Plans held at most 8 steps. They now hold 10 (`MAX_TASK_STEPS`). The panel's "only the first N steps" note uses the real limit. A session's 12 approved actions (`src/capabilityBroker.js`) are **unchanged**.
+- **RECOVERING state.** When a control is re-created before approval, or the page refuses an action before it runs, the task now shows "Recovering: the page changed, reading it again" instead of silently staying RUNNING. RECOVERING can only go back to RUNNING (fresh read and plan), PAUSED, FAILED or CANCELLED. It can never go straight to an approval, an execution or a result. A loop that ends in RECOVERING is reported as unfinished. Pause works in it.
+- Not added: an UNDERSTANDING state (PLANNING already covers it, so it would be cosmetic). No multi-tab tasks: one tab per session under activeTab is a deliberate limit.
+
+**Evidence.** `tests/longTasks.test.js` covers a ten-step task on a school-portal fixture with no cloud wording: ten approvals, each page verified, no duplicate action, truthful COMPLETED. It also covers a re-rendered control mid-task (RECOVERING shown, never alongside an approval, nothing run twice) and an over-long goal (first 10 planned, the panel says so). Mutations M118–M120 are killed. The frozen guidance benchmark (`results/phase23.json`) is identical to Phase 21: no regression, and no gain was expected.
+
+**Results.** npm test 514/514 · e2e 37/37 · mutations 118/118 killed (run in group batches with the temp folder on D:, because drive C: was full and the system stopped long background runs for low memory; nothing survived) · lint, typecheck, format and diff-check clean · package 41 files, SHA-256 `33428640…79aacb2`, identical when built twice · native 16/16 · lifecycle 12/12 · bench:lock 33 unchanged · npm audit 0. No permission, host permission, CSP or manifest change.
+
 ## Unreleased — Phase 22: full repository scan, three faults fixed
 
 **Method.** Mechanical checks first: no TODO, FIXME or HACK markers, no dead exports, no tracked build output. Then the worker, content scripts, brokers, policy, ledger, side panel and popup were read. Each suspected fault was reproduced with a failing test before it was fixed. Every fix is pinned by `tests/robustness.test.js` and a mutation (M115–M117).

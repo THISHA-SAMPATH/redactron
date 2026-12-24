@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -284,6 +284,13 @@ const MUTATIONS = [
     find: "resume && action.action === \"fill\" &&", replace: "false &&" },
   { id: "M117", inv: "P22", what: "storage removal with IDs from another document's scan reports 'removed 0' as success", file: "src/content.js",
     find: "if (!ids.length || ids.some(id => !exposureEntries.has(id)))", replace: "if (false)" },
+  // Phase 23: ten-step tasks and an explicit recovery state.
+  { id: "M118", inv: "P23", what: "a control re-created before approval is re-planned silently, with no recovering state shown", file: "src/background.js",
+    find: "setTask(transition(currentTask, \"RECOVERING\", \"target_changed\"));", replace: "" },
+  { id: "M119", inv: "P23", what: "recovery may go straight to an approval request, skipping the fresh read and plan", file: "src/taskEngine.js",
+    find: "RECOVERING: [\"RUNNING\",", replace: "RECOVERING: [\"RUNNING\", \"WAITING_FOR_APPROVAL\"," },
+  { id: "M120", inv: "P23", what: "a ten-part goal is cut to eight steps", file: "src/taskEngine.js",
+    find: "export const MAX_TASK_STEPS = 10;", replace: "export const MAX_TASK_STEPS = 8;" },
 ];
 
 const filters = process.argv.slice(2);

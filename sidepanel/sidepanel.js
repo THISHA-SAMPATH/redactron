@@ -173,7 +173,7 @@
   // Phase 18: the task's steps, as the worker reports them (extension-written text; goal values shown as ‹…, hidden›).
   const STEP_MARK = { done: "✓", active: "▸", pending: "○", failed: "✕", yours: "↗" };
   const STEP_WORD = { done: "Done", active: "Current step", pending: "Up next", failed: "Not done", yours: "Your turn" };
-  const TASK_WORD = { RUNNING: "In progress", WAITING_FOR_APPROVAL: "Waiting for your approval", VERIFYING: "Checking the page", PAUSED: "Paused", WAITING_FOR_USER: "Your turn", COMPLETED: "Finished", FAILED: "Stopped: not finished", CANCELLED: "Stopped by you", READY: "Ready", PLANNING: "Planning", CREATED: "Planning" };
+  const TASK_WORD = { RUNNING: "In progress", WAITING_FOR_APPROVAL: "Waiting for your approval", VERIFYING: "Checking the page", RECOVERING: "Recovering: the page changed, reading it again", PAUSED: "Paused", WAITING_FOR_USER: "Your turn", COMPLETED: "Finished", FAILED: "Stopped: not finished", CANCELLED: "Stopped by you", READY: "Ready", PLANNING: "Planning", CREATED: "Planning" };
   let taskKey = "";
   function renderTask(task) {
     const box = $("task");
@@ -225,7 +225,7 @@
       FAILED: `Stopped at step ${task.current} of ${task.total}. ${current?.outcome || ""}`,
       CANCELLED: `You stopped the task at step ${task.current} of ${task.total}. Nothing more will run.`
     };
-    summary.textContent = (lines[task.state] || "") + (task.truncated ? " (Only the first 8 steps of your goal were planned.)" : "");
+    summary.textContent = (lines[task.state] || "") + (task.truncated ? ` (Only the first ${Number(task.limit) || 10} steps of your goal were planned.)` : "");
     summary.hidden = !summary.textContent;
     $("pause").hidden = !task.canPause; $("pause").disabled = !connected;
     $("resume").hidden = !task.canResume; $("resume").disabled = !connected;

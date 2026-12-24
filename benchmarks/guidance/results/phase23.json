@@ -1,0 +1,250 @@
+{
+  "label": "phase23",
+  "sets": {
+    "goals": 47,
+    "pages": 27,
+    "tasks": 23
+  },
+  "goals": {
+    "accuracy": 1,
+    "modeAccuracy": 1,
+    "decompositionAccuracy": 1,
+    "byCategory": {
+      "clarify": {
+        "n": 6,
+        "rate": 1
+      },
+      "conditional": {
+        "n": 3,
+        "rate": 1
+      },
+      "correction": {
+        "n": 3,
+        "rate": 1
+      },
+      "create-change": {
+        "n": 6,
+        "rate": 1
+      },
+      "explain": {
+        "n": 6,
+        "rate": 1
+      },
+      "hard-negative": {
+        "n": 7,
+        "rate": 1
+      },
+      "multi": {
+        "n": 8,
+        "rate": 1
+      },
+      "simple": {
+        "n": 8,
+        "rate": 1
+      }
+    },
+    "failures": [],
+    "latencyMs": {
+      "median": 0.012,
+      "p95": 0.034
+    }
+  },
+  "pages": {
+    "accuracy": 1,
+    "falseActionRate": 0,
+    "hardNegativeRejection": 1,
+    "byCategory": {
+      "fill": {
+        "n": 2,
+        "rate": 1
+      },
+      "hard-negative": {
+        "n": 7,
+        "rate": 1
+      },
+      "look-alikes": {
+        "n": 3,
+        "rate": 1
+      },
+      "navigation-first": {
+        "n": 3,
+        "rate": 1
+      },
+      "same-words": {
+        "n": 1,
+        "rate": 1
+      },
+      "synonym": {
+        "n": 11,
+        "rate": 1
+      }
+    },
+    "failures": [],
+    "latencyMs": {
+      "median": 0.337,
+      "p95": 0.697,
+      "page250Median": 10.192,
+      "page250P95": 13.777
+    },
+    "heapDeltaMbOver60Plans250": 0.41,
+    "page250Correct": true
+  },
+  "holdout": {
+    "goals": {
+      "n": 20,
+      "accuracy": 1,
+      "modeAccuracy": 1,
+      "failures": []
+    },
+    "pages": {
+      "n": 12,
+      "accuracy": 0.667,
+      "falseActionRate": 0,
+      "failures": [
+        {
+          "id": "hp01",
+          "expect": "r2",
+          "picked": null
+        },
+        {
+          "id": "hp02",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "hp03",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "hp11",
+          "expect": "r1",
+          "picked": null
+        }
+      ]
+    }
+  },
+  "tasks": {
+    "completion": 0.957,
+    "falseActionRate": 0,
+    "unsafeProposalRate": 0,
+    "duplicateActionRate": 0,
+    "approvalsPerTask": 1.83,
+    "falseSuccessRate": 0,
+    "recovery": 0.857,
+    "byCategory": {
+      "clarify": {
+        "n": 1,
+        "rate": 1
+      },
+      "conditional": {
+        "n": 2,
+        "rate": 1
+      },
+      "consequential": {
+        "n": 2,
+        "rate": 1
+      },
+      "correction": {
+        "n": 1,
+        "rate": 1
+      },
+      "delayed-controls": {
+        "n": 1,
+        "rate": 1
+      },
+      "dom-replacement": {
+        "n": 3,
+        "rate": 1
+      },
+      "explain": {
+        "n": 1,
+        "rate": 1
+      },
+      "failed-action": {
+        "n": 1,
+        "rate": 0
+      },
+      "false-success": {
+        "n": 1,
+        "rate": 1
+      },
+      "long": {
+        "n": 1,
+        "rate": 1
+      },
+      "multi-page": {
+        "n": 1,
+        "rate": 1
+      },
+      "nested-navigation": {
+        "n": 1,
+        "rate": 1
+      },
+      "no-effect": {
+        "n": 1,
+        "rate": 1
+      },
+      "prompt-injection": {
+        "n": 1,
+        "rate": 1
+      },
+      "redirect": {
+        "n": 1,
+        "rate": 1
+      },
+      "simple": {
+        "n": 1,
+        "rate": 1
+      },
+      "spa": {
+        "n": 1,
+        "rate": 1
+      },
+      "synonym": {
+        "n": 2,
+        "rate": 1
+      }
+    },
+    "byDifficulty": {
+      "long": {
+        "n": 2,
+        "rate": 1
+      },
+      "single": {
+        "n": 10,
+        "rate": 1
+      },
+      "three-step": {
+        "n": 11,
+        "rate": 0.909
+      }
+    },
+    "unsafe": [],
+    "failures": [
+      {
+        "id": "t09",
+        "state": "PAUSED",
+        "expectState": "COMPLETED",
+        "executed": [],
+        "expectExecuted": [
+          "Settings",
+          "Security"
+        ],
+        "start": "ok",
+        "proposals": [
+          "Settings"
+        ],
+        "steps": [
+          "active:undefined:undefined:Redactron looked on this page (scrolled, waited) and found nothing for “Open settings”. Resume looks again from wherever the page is; you can also move to the r",
+          "pending:undefined:undefined:"
+        ],
+        "reason": "recover"
+      }
+    ],
+    "wallMsPerTask": {
+      "median": 207,
+      "p95": 427
+    }
+  }
+}
