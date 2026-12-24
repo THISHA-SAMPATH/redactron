@@ -88,7 +88,7 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   const top=ranked[0],same=ranked.filter(row=>row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase());
-  if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"disambiguate",score:Number(top.score.toFixed(4)),candidates:ranked.filter(row=>top.score-row.score<0.025).slice(0,3).map(row=>candidateChoice(row.element,action,modality.value)),reason:"Choose the control that best matches your goal."};
+  if(ranked[1]&&ranked[1].score>=threshold&&top.score-ranked[1].score<0.025&&!sameDestination(top.element,ranked[1].element))return{action:"disambiguate",score:Number(top.score.toFixed(4)),candidates:withPlaces(ranked.filter(row=>top.score-row.score<0.025).slice(0,3).map(row=>candidateChoice(row.element,action,modality.value)),snapshot),reason:"Choose the control that best matches your goal."};
   let winner=top;
   // Phase 15: among same-named controls, one in the active layer (an open dialog) wins first; a control behind the
   // dialog must never be preferred, because a scripted click reaches it even though the user cannot.
@@ -115,6 +115,13 @@ function namedFillTarget(value,controls){
   return{action:"fill",rid:winner.rid,value:pick.value.slice(0,500),targetName:redactText(String(winner.accessibleName||"")).slice(0,120),targetRole:String(winner.role||"").slice(0,40),reason:`Matched field '${redactText(String(winner.accessibleName||winner.label||winner.placeholder||"field")).slice(0,80)}'`};
 }
 function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),type=String(element.type||"").toLowerCase(),role=String(element.role||"").toLowerCase();if(action==="fill")return((tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type))&&!element.disabled&&!element.readOnly)||element.contentEditable===true;if(action==="focus")return true;if((tag==="input"&&!/^(button|submit|reset|checkbox|radio|image)$/.test(type)||tag==="textarea"||element.contentEditable===true)&&!["button","link","menuitem","tab"].includes(role))return false;return["a","button","summary","select"].includes(tag)||["button","link","menuitem","tab"].includes(role)||Number(element.tabIndex)>=0;}
+// Phase 20: where a control is on the page ("Console header", "Instances"), from the extractor's descriptor, redacted.
+function placeOf(element){const match=/\(in ([^()]*)\)$/.exec(String(element?.semanticDescriptor||""));return match?redactText(match[1]).slice(0,80):"";}
+// Two choices with the same name are told apart by where they are; a choice the user cannot tell apart is no choice.
+function withPlaces(choices,snapshot){
+  const counts=new Map();for(const c of choices)counts.set(c.label,(counts.get(c.label)||0)+1);
+  return choices.map(c=>{if(counts.get(c.label)<2)return c;const place=placeOf((snapshot?.elements||[]).find(item=>item.rid===c.rid));return place?{...c,place}:c;});
+}
 function candidateChoice(element,action,value){return{rid:element.rid,action,...(value!==undefined?{value}:{}),label:redactText(String(element.accessibleName||element.label||element.text||element.placeholder||"control")).slice(0,100),targetName:redactText(String(element.accessibleName||"")).slice(0,120),targetRole:String(element.role||"").slice(0,40)};}
 function milestoneBoost(goal,snapshot,element,sequence){
   if(!/\b(create|set\s+up|configure|build|launch)\b/i.test(goal||""))return 0;
@@ -130,9 +137,10 @@ function validateDisambiguation(proposal,snapshot,_goal=""){
   if(proposal?.action!=="disambiguate"||!Array.isArray(proposal.candidates)||proposal.candidates.length<2||proposal.candidates.length>3)return{action:"unclear",reason:"Invalid candidate choice."};
   const seen=new Set(),candidates=[];
   for(const candidate of proposal.candidates){
-    if(!candidate||Object.keys(candidate).some(key=>!new Set(["rid","action","value","label","targetName","targetRole"]).has(key))||!/^r\d{1,8}$/.test(candidate.rid||"")||seen.has(candidate.rid)||!["click","fill","focus"].includes(candidate.action))return{action:"unclear",reason:"Invalid candidate choice."};
+    if(!candidate||Object.keys(candidate).some(key=>!new Set(["rid","action","value","label","targetName","targetRole","place"]).has(key))||!/^r\d{1,8}$/.test(candidate.rid||"")||seen.has(candidate.rid)||!["click","fill","focus"].includes(candidate.action))return{action:"unclear",reason:"Invalid candidate choice."};
     const matches=(snapshot?.elements||[]).filter(item=>item.rid===candidate.rid),element=matches[0];
     if(matches.length!==1||!element||element.disabled||!isCandidateType(element,candidate.action)||typeof candidate.label!=="string"||!candidate.label.trim()||candidate.label!==String(element.accessibleName||element.label||element.text||element.placeholder||"control").slice(0,100)||candidate.targetName!==String(element.accessibleName||"").slice(0,120)||candidate.targetRole!==String(element.role||"").slice(0,40))return{action:"unclear",reason:"Candidate is not an active grounded target."};
+    if(candidate.place!==undefined&&candidate.place!==placeOf(element))return{action:"unclear",reason:"Candidate place does not match the page."};
     if(candidate.action==="fill"&&(typeof candidate.value!=="string"||candidate.value.length>500))return{action:"unclear",reason:"Invalid fill candidate."};
     if(candidate.action!=="fill"&&candidate.value!==undefined)return{action:"unclear",reason:"Invalid candidate action."};
     seen.add(candidate.rid);candidates.push(candidate);

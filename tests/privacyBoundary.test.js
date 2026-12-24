@@ -92,7 +92,7 @@ describe("local privacy boundary",()=>{
   it("has strict target resolution and no fuzzy fallback",async()=>{
     const code=await source("src/actionGrounder.js");
     expect(code).not.toContain("fuzzyResolve");expect(code).not.toContain("similarity(");
-    expect(code).toContain("stale_element");expect(code).toContain("invalid_target_type");
+    expect(code).toContain("target_gone");expect(code).toContain("target_ambiguous");expect(code).toContain("invalid_target_type");
     expect(code).toContain("crossOrigin");expect(code).toContain("highRisk");
   });
 
@@ -121,7 +121,7 @@ describe("local privacy boundary",()=>{
     const code=await source("src/actionGrounder.js"),document={documentElement:{appendChild(){}},querySelectorAll:()=>[],createElement:mockElement},window={Redactron:{resolveElement:()=>null}};
     runInNewContext(code,{window,document,...GROUNDER_ENV});
     const elements=[{rid:"r1",role:"button",accessibleName:"Continue",disabled:false},{rid:"r2",role:"button",accessibleName:"Continue",disabled:false}];
-    await expect(window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button"},elements,{proposalId:PID})).resolves.toMatchObject({ok:false,reason:"stale_element"});
+    await expect(window.Redactron.proposeAction({action:"click",rid:"r9",targetName:"Continue",targetRole:"button"},elements,{proposalId:PID})).resolves.toMatchObject({ok:false,reason:"target_ambiguous"});
   });
 
   it("flags cross-origin form destinations and high-impact actions and refuses to execute them",async()=>{

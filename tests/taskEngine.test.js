@@ -51,7 +51,12 @@ describe("planning: one goal, ordered dependent steps", () => {
     expect(planTask("settings > billing > invoices").steps.map(s => s.topic)).toEqual(["settings", "billing", "invoices"]);
     // One clause: the planner gets the user's own words, exactly as a one-step guide always did.
     expect(planTask("open billing invoices").steps).toMatchObject([{ objective: "open billing invoices", intent: "open" }]);
-    expect(planTask("create a database").steps).toMatchObject([{ objective: "create a database", intent: "create" }]);
+    // Phase 20: a create request on its own is a task of dependent steps (reach the area, open the form, the form's create).
+    expect(planTask("create a database").steps.map(s => [s.intent, s.topic, !!s.optional, s.risk])).toEqual([
+      ["open", "database", true, "low"],
+      ["start", "database", false, "low"],
+      ["commit", "database", false, "consequential"]
+    ]);
     // Live finding (Wikipedia): "help" is a topic, not filler; and a goal of several parts never plans as its whole text.
     expect(planTask("open help, then introduction").steps.map(s => s.objective)).toEqual(["open help", "open introduction"]);
     expect(planTask("open it, then billing").steps.map(s => s.objective)).toEqual(["open billing"]);

@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js"];
+const SUITES = ["tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -215,7 +215,7 @@ const MUTATIONS = [
   { id: "M84", inv: "P19", what: "meaning is ignored: only the same words match ('create' never finds 'Launch')", file: "src/agentLoop.js",
     find: `const CONCEPT_WEIGHT=0.35;`, replace: `const CONCEPT_WEIGHT=0;` },
   { id: "M85", inv: "P19", what: "a one-line create request is not split into reach, open form, fill and commit", file: "src/taskEngine.js",
-    find: `steps.push(...expand({ intent, topic, clause }));`, replace: `steps.push({ intent, topic, clause });` },
+    find: `steps.push(...expand({ intent, topic, clause }, clauses.length === 1));`, replace: `steps.push({ intent, topic, clause });` },
   { id: "M86", inv: "P19", what: "the value the user gave goes wherever the planner points, not into the field for it", file: "src/background.js",
     find: `      if (step.value !== undefined) {`, replace: `      if (false) {` },
   { id: "M87", inv: "P19", what: "a consequential step's approval follows only what the page reports", file: "src/background.js",
@@ -234,6 +234,24 @@ const MUTATIONS = [
     find: `return strongFor(direct, forStep) ? direct : first;`, replace: `return first;` },
   { id: "M92", inv: "P19", what: "a step is only 'reached' when the page uses the user's exact words", file: "src/taskEngine.js",
     find: `|| sameConcept(token, main));`, replace: `);` },
+  { id: "M94", inv: "P20", what: "rids are renumbered on every read, so the planner's rid can name another control", file: "src/pageStateExtractor.js",
+    find: `    for(const[rid,node]of registry)if(!node?.isConnected)registry.delete(rid);`, replace: `    idCounter=0;registry.clear();` },
+  { id: "M95", inv: "P20", what: "where a control sits on the page is ignored when several look the same", file: "src/actionGrounder.js",
+    find: `if(matches.length>1&&typeof action.targetContext==="string"){`, replace: `if(false){` },
+  { id: "M96", inv: "P20", what: "a substitute that now goes somewhere else counts as the same control", file: "src/actionGrounder.js",
+    find: `if(typeof action.targetDestination==="string"&&String(item.destination||"")!==action.targetDestination)return false;`, replace: `` },
+  { id: "M97", inv: "P20", what: "an ambiguous replacement is guessed (the first one) instead of refused", file: "src/actionGrounder.js",
+    find: `if(matches.length>1)return{reason:"target_ambiguous"};`, replace: `` },
+  { id: "M98", inv: "P20", what: "a substitute in another layer (an open dialog) counts as the same control", file: "src/actionGrounder.js",
+    find: `if(typeof action.targetLayer==="boolean"&&!!item.inActiveLayer!==action.targetLayer)return false;`, replace: `` },
+  { id: "M99", inv: "P20", what: "a re-created control ends the guide instead of being looked for on a fresh read", file: "src/background.js",
+    find: `const REGROUNDABLE = new Set(["stale_element", "target_gone", "target_ambiguous", "element_not_visible"]);`, replace: `const REGROUNDABLE = new Set();` },
+  { id: "M100", inv: "P20", what: "re-grounding is not bounded per step", file: "src/background.js",
+    find: `          if (regrounds < 2) {`, replace: `          if (regrounds < 6) {` },
+  { id: "M101", inv: "P20", what: "a Resume, Clear or Stop for an older task acts on the current one", file: "src/background.js",
+    find: `return !!currentTask && typeof message.taskId === "string" && message.taskId === currentTask.id;`, replace: `return !!currentTask;` },
+  { id: "M102", inv: "P20", what: "'create X' on its own is planned as one step", file: "src/taskEngine.js",
+    find: `steps.push(...expand({ intent, topic, clause }, clauses.length === 1));`, replace: `steps.push(...expand({ intent, topic, clause }, false));` },
 ];
 
 const filters = process.argv.slice(2);

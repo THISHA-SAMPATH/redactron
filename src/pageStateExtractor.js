@@ -8,8 +8,12 @@
   const SECRET_TERMS=/(?:^| )(?:otp|totp|one ?time|verification ?code|pin|cvv|cvc|cc ?csc|security ?code|card ?code|cc ?number|credit ?card|secret|token|password|passwd|auth ?code)(?= |$)/;
   function hintWords(value){return String(value||"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[^A-Za-z0-9]+/g," ").toLowerCase().trim();}
   function secretHint(el){const labels=(()=>{try{return Array.from(el.labels||[]).map(label=>label.innerText||label.textContent||"");}catch{return[];}})();return[...["name","id","autocomplete","aria-label","placeholder"].map(key=>el.getAttribute?.(key)||""),...labels].some(value=>SECRET_TERMS.test(hintWords(value)));}
+  // Phase 20: a control keeps its rid for as long as its node lives. Every snapshot used to renumber from r0, so on a page
+  // that changes between two reads (a console refreshing a list, a framework re-rendering) the planner's rid pointed at a
+  // different control in the next snapshot, and the proposal failed as "the control was replaced". A node that really is
+  // re-rendered gets a new rid, so "replaced" now means replaced.
   let idCounter=0;
-  const registry=new Map();
+  const registry=new Map(),ridOf=new WeakMap();
   let activeLayer=null;
   function parentOrHost(node){if(node?.parentElement)return node.parentElement;try{return node?.getRootNode?.().host||null;}catch{return null;}}
   function isRedactronUi(node){for(let current=node;current;current=parentOrHost(current))if(current.getAttribute?.("data-redactron-ui")==="true")return true;return false;}
@@ -60,7 +64,7 @@
     return name;
   }
   function describeElement(el){
-    const rid=`r${idCounter++}`;registry.set(rid,el);const rect=el.getBoundingClientRect();
+    let rid=ridOf.get(el);if(!rid||registry.get(rid)!==el){if(idCounter>=99999999)idCounter=0;rid=`r${idCounter++}`;ridOf.set(el,rid);}registry.set(rid,el);const rect=el.getBoundingClientRect();
     const safeValue=isSensitive(el)?"":("value" in el?String(el.value||""):"");
     const role=el.getAttribute("role")||implicitRole(el),name=accessibleName(el),placeholder=el.getAttribute("placeholder")||"",context=landmarkContext(el);
     const label=[placeholder,safeValue].filter(Boolean).join(" ").slice(0,120);
@@ -71,7 +75,7 @@
   function isDescendantOf(node,ancestor){for(let current=node;current;current=parentOrHost(current))if(current===ancestor)return true;return false;}
   function implicitRole(el){const t=el.tagName.toLowerCase();if(t==="a")return "link";if(t==="button")return "button";if(t==="input")return ["checkbox","radio"].includes(el.type)?el.type:"textbox";if(t==="select")return "combobox";if(t==="textarea")return "textbox";return "generic";}
   function extractRawSnapshot(opts={}){
-    idCounter=0;registry.clear();
+    for(const[rid,node]of registry)if(!node?.isConnected)registry.delete(rid);
     const roots=collectOpenRoots(document),nodes=collectAcrossOpenRoots(INTERACTIVE_SELECTOR,roots),layers=collectAcrossOpenRoots(ACTIVE_LAYER_SELECTOR,roots).filter(layer=>isVisible(layer));
     activeLayer=layers.length?layers.reduce((top,layer)=>{let zi=0,topZi=0;try{zi=Number.parseInt(window.getComputedStyle(layer).zIndex,10)||0;topZi=Number.parseInt(window.getComputedStyle(top).zIndex,10)||0;}catch{}return zi>=topZi?layer:top;}):null;
     const elements=nodes.filter(el=>!isSensitive(el)&&isVisible(el)).slice(0,opts.maxElements||250).map(describeElement);

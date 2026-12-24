@@ -45,3 +45,7 @@ main { margin-top: 10px; }
 .sp-step-yours .sp-step-mark { color: var(--warn); }
 .sp-task-summary { overflow-wrap: anywhere; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--radius); }
 @media (prefers-reduced-motion: reduce) { .sp-bar span { transition: none; } }
+
+/* Phase 20: an ended task and its last message read as history. */
+.sp-last-history::before { content: "Last task · "; font-weight: 600; }
+.sp-task-ended { opacity: 0.85; }

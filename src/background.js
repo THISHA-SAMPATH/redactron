@@ -12,7 +12,7 @@ import {
   goalLiteralsFor
 } from "./agentLoop.js";
 import { NER_MODEL_BUNDLED } from "./nerRelease.js";
-import { userMessage, describePlaceholder, describeCounts } from "./userMessages.js";
+import { userMessage, describePlaceholder, describeCounts, PAGE_REASONS } from "./userMessages.js";
 import {
   createCapability,
   authorizeCapability,
@@ -289,6 +289,9 @@ function panelEvent(kind, code, reason) {
   };
   broadcastPanel();
 }
+function forThisTask(message) {
+  return !!currentTask && typeof message.taskId === "string" && message.taskId === currentTask.id;
+}
 function handlePanelMessage(message) {
   if (!message || typeof message.type !== "string") return;
   if (message.type === "PING" || message.type === "GET_STATE") {
@@ -298,6 +301,7 @@ function handlePanelMessage(message) {
   if (message.type === "STOP") {
     // A paused task, or one waiting for the user, has no session to stop: Stop cancels the task itself.
     if (!agentState.running && currentTask && !isFinal(currentTask)) {
+      if (!forThisTask(message)) return;
       setTask(transition(currentTask, "CANCELLED", "stopped_by_user"));
       panelEvent("stopped", "TASK_CANCELLED");
       return;
@@ -306,6 +310,9 @@ function handlePanelMessage(message) {
     return;
   }
   // Phase 18: pause, resume and finish a multi-step task. Only the side panel port reaches this function.
+  // Phase 20: task commands name the task they were pressed for. A command for an older task (a delayed message, a
+  // second panel still showing the previous task) is ignored. Stop of a running guide always works.
+  if (["PAUSE", "RESUME", "FINISH_TASK", "CLEAR_TASK"].includes(message.type) && !forThisTask(message)) return;
   if (message.type === "PAUSE") {
     if (agentState.running && currentTask && !isFinal(currentTask)) stopAgent("TASK_PAUSED", "stopped", true);
     return;
@@ -640,6 +647,25 @@ function resumeTask() {
     task
   );
 }
+const capitalize = text =>
+  String(text || "")
+    .charAt(0)
+    .toLocaleUpperCase() + String(text || "").slice(1);
+// Phase 20: proposal refusals that mean "the control was re-created, moved or is ambiguous", never "unsafe".
+const REGROUNDABLE = new Set(["stale_element", "target_gone", "target_ambiguous", "element_not_visible"]);
+/** The planned control's identity as the planner saw it (redacted snapshot fields only). */
+function plannedIdentity(snapshot, rid) {
+  const el = (snapshot?.elements || []).find(item => item.rid === rid);
+  if (!el) return {};
+  const place = /\(in ([^()]*)\)$/.exec(String(el.semanticDescriptor || ""));
+  return {
+    targetTag: String(el.tag || "").slice(0, 40),
+    targetType: String(el.type || "").slice(0, 40),
+    targetDestination: String(el.destination || "").slice(0, 400),
+    targetContext: place ? place[1] : "",
+    targetLayer: !!el.inActiveLayer
+  };
+}
 async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
   await migration;
   await recovery;
@@ -831,6 +857,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
     }
     syncStep();
     lookAgain = 0;
+    regrounds = 0;
     await persistGuidingSession();
     const next = currentStep(currentTask);
     log("step", "TASK_STEP_DONE", finished.index + 1);
@@ -842,7 +869,9 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
     return false;
   };
   let idleTurns = 0,
-    lookAgain = 0;
+    lookAgain = 0,
+    // Phase 20: proposals refused because the target was re-rendered or is ambiguous, for this step (bounded).
+    regrounds = 0;
   // Phase 17: scroll-and-look for a better match below the visible part of the page (see the loop).
   const scanDown = async (firstAction, plan) => {
     const scroll = to => toPage(tab.id, { type: "SCROLL_VIEW", sessionId, to }).catch(() => null);
@@ -1278,7 +1307,10 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         ...(action.action === "fill" ? { value: String(action.value ?? "") } : {}),
         reason: typeof action.reason === "string" ? action.reason : "",
         targetName: action.targetName,
-        targetRole: action.targetRole
+        targetRole: action.targetRole,
+        // Phase 20: what identifies the planned control if the page re-creates it before the proposal is made: its kind,
+        // destination, place on the page and layer (the grounder accepts a substitute only if all of these agree).
+        ...plannedIdentity(response.snapshot, action.rid)
       };
       const planned = {
         action: pageAction.action,
@@ -1302,6 +1334,29 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       const cancelInPage = () => toPage(tab.id, { type: "CANCEL_PROPOSAL", sessionId, proposalId }).catch(() => {});
       if (!proposed?.ok || proposed.proposal?.proposalId !== proposalId || !isBinding(proposed.proposal?.binding)) {
         await cancelInPage();
+        // Phase 20: before any approval, nothing ran. A control the page re-created or replaced is looked for again on
+        // a fresh read of the page and planned again (new proposal, new approval), at most twice per step. Then the
+        // task pauses with the reason, and Resume starts from a fresh read.
+        if (REGROUNDABLE.has(proposed?.reason) && agentState.running) {
+          if (regrounds < 2) {
+            regrounds++;
+            log("info", "TARGET_REGROUND", regrounds, undefined, pageReason(proposed.reason));
+            try {
+              await toPage(tab.id, { type: "WAIT_FOR_SETTLE" });
+            } catch {
+              await new Promise(resolve => setTimeout(resolve, 600));
+            }
+            joined = true;
+            continue;
+          }
+          setTask(
+            failStep(
+              currentTask,
+              "PAUSED",
+              `${capitalize(PAGE_REASONS[pageReason(proposed.reason)] || "the control changed")}. Nothing was done. Resume reads the page again.`
+            )
+          );
+        }
         log("error", "TARGET_REJECTED", undefined, undefined, pageReason(proposed?.reason));
         await record(currentTab, "proposal_rejected", planned.action, {}, { decision: "refused" });
         break;
@@ -1595,6 +1650,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       agentState.history.push({ action: executedAction.action, rid: executedAction.rid, label: executedLabel });
       idleTurns = 0;
       lookAgain = 0;
+      regrounds = 0;
       setTask(
         recordAction(currentTask, {
           label: redactText(executedLabel),

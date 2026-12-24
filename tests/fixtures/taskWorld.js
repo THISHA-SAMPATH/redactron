@@ -30,7 +30,7 @@ export function makeWorld(site, { session = {} } = {}) {
       const p = page(), path = new URL(tab.url).pathname;
       if (!p) return { ok: false, code: "SCAN_FAILED" };
       state.snaps[path] = (state.snaps[path] || 0) + 1;
-      const elements = visible(p, path).map(({ go: _g, opens: _o, inDialog, appearAfter: _a, spa: _s, mode: _m, submit: _sb, reveals: _rv, ...e }) => ({ ...e, inActiveLayer: !!inDialog }));
+      const elements = visible(p, path).map(({ go: _g, opens: _o, inDialog, appearAfter: _a, spa: _s, mode: _m, submit: _sb, reveals: _rv, newRid: _nr, rerendered: _rr, awayTo: _at, ...e }) => ({ ...e, inActiveLayer: !!inDialog }));
       return { snapshot: { url: tab.url, title: p.title, headings: [...p.headings, ...(state.dialog ? p.dialogHeadings || [] : [])], elements }, hitCount: 0, hitsByType: {} };
     }
     if (message.type === "SCROLL_VIEW") return { ok: true, y: 0, moved: false, from: 0 };
@@ -39,6 +39,11 @@ export function makeWorld(site, { session = {} } = {}) {
       const el = visible(p, path).find(e => e.rid === message.action.rid);
       if (!el) return { ok: false, reason: "element_not_visible" };
       log.proposals.push(el.accessibleName);
+      // Phase 20: the page re-creates the control between the planner's read and the proposal (a framework re-render):
+      // the grounder refuses the old rid, and the next read shows the control under a new rid.
+      if (el.mode === "rerender" && !el.rerendered) { el.rerendered = true; el.rid = el.newRid; return { ok: false, reason: "target_gone" }; }
+      if (el.mode === "ambiguous") return { ok: false, reason: "target_ambiguous" };
+      if (el.mode === "rerenderAway" && !el.rerendered) { el.rerendered = true; tab.url = el.awayTo; return { ok: false, reason: "target_gone" }; }
       // The page moves on by itself while the request is on screen (a redirect, a client-side route change).
       if (el.mode === "drift" && !el.drifted) { el.drifted = true; tab.url = new URL(el.driftTo, tab.url).href; }
       return { ok: true, proposal: { proposalId: message.proposalId, binding: "0123456789abcdef0123456789abcdef", groundedRid: el.rid, action: message.action.action, label: el.accessibleName, value: message.action.value, display: el.submit ? { risk: "HIGH", formSubmission: true, highRisk: true } : { risk: "LOW" }, ...(el.submit ? { blockedReason: "form_submission_blocked" } : {}), requiresAcknowledgement: !!el.submit } };
@@ -77,7 +82,10 @@ export function makeWorld(site, { session = {} } = {}) {
   const panel = () => {
     const posted = []; let onMessage;
     connectListener({ name: "redactron-sidepanel", sender: { id: "ext", url: "chrome-extension://ext/sidepanel/sidepanel.html" }, postMessage: m => posted.push(JSON.parse(JSON.stringify(m))), onMessage: { addListener: fn => { onMessage = fn; } }, onDisconnect: { addListener: () => {} }, disconnect: () => {} });
-    return { posted, send: m => onMessage?.(m), last: () => posted.at(-1) };
+    // Like the real panel: task commands carry the id of the task on screen, unless a test sets its own.
+    const TASK_COMMANDS = ["PAUSE", "RESUME", "FINISH_TASK", "CLEAR_TASK", "STOP"];
+    const send = m => onMessage?.(TASK_COMMANDS.includes(m.type) && !("taskId" in m) ? { ...m, taskId: posted.at(-1)?.task?.id || "" } : m);
+    return { posted, send, last: () => posted.at(-1) };
   };
   return { chrome, tab, site, state, log, session, panel, message: (msg, sender) => new Promise(resolve => { setTimeout(() => resolve(undefined), 300); messageListener(msg, sender, resolve); }) };
 }

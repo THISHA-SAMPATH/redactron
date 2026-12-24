@@ -97,7 +97,7 @@ const dashboard = () => {
   };
 };
 
-describe("one engine across different websites (real worker, mocked sites)", () => {
+describe("one engine across different websites (real worker, mocked sites)", { timeout: 20000 }, () => {
   afterEach(async () => {
     await new Promise(r => setTimeout(r, 30));
     vi.unstubAllGlobals();

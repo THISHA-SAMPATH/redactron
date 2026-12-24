@@ -54,6 +54,9 @@ Evidence: `tests/e2e/formSubmission.spec.mjs` (what is blocked and cancelled, in
 - **One-line create and change requests** are split only for the shapes "create X named/called N" and "change/set F to V". Other phrasings stay one step. The final submit is always yours.
 - **Explain mode** describes the next step on the page in front of you only; it cannot describe pages it has not seen.
 - **Concept groups must stay near-synonyms.** A loose group (tutorial ≈ documentation) made steps count as reached when they were not; it was caught live and fixed. Adding a word to `src/semanticConcepts.js` can change which step counts as done, so run `tests/crossSiteTasks.test.js` and a live check after any change.
+- **Controls that never stop changing** (re-created every few hundred milliseconds) cannot be acted on: an approval is for one node, and a node replaced after approval is refused. Redactron re-reads twice per step, then pauses with the reason.
+- **"Reached" is read from the title and main heading.** A page whose main heading mentions the next step's word ("Download the latest version for Windows") counts as that step being done, even if a more specific page exists. Seen live on python.org.
+- **Look-alike controls in the same place** (same name, role, destination and section) are refused as ambiguous rather than guessed.
 - **Tested on synthetic sites.** The cross-site suite uses mocked pages with different layouts and words. Signed-in consoles (cloud providers, code hosting, shops) were not tested live.
 - **A fill goal must name the field exactly** (or the start of its name) for the value to be split from it: "type X into Note" works; "type X into the comment box" does not when the field is labelled "Note". Without a match the whole text after the verb is the value, and the side panel shows it before you approve.
 - **At most 12 steps per guide**, one origin, 30 minutes in total, 15 minutes without a decision.

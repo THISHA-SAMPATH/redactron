@@ -69,14 +69,14 @@ async function approveUntilEnd(panel, tab) {
     const approve = panel.locator("#approve");
     const outcome = await Promise.race([
       approve.waitFor({ state: "visible", timeout: 20_000 }).then(() => "approval"),
-      expect(panel.locator("#status")).toHaveText("Connected · no guide running", { timeout: 20_000 }).then(() => "ended")
+      expect(panel.locator("#status")).toHaveText(/^Connected · no guide running/, { timeout: 20_000 }).then(() => "ended")
     ]);
     if (outcome === "ended") return urls;
     const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
     if (await acknowledge.count()) await acknowledge.check();
     const before = tab.url();
     await approve.click();
-    await expect.poll(() => tab.url() !== before || panel.locator("#status").textContent().then(t => t === "Connected · no guide running"), { timeout: 15_000 }).toBeTruthy();
+    await expect.poll(() => tab.url() !== before || panel.locator("#status").textContent().then(t => t.startsWith("Connected · no guide running")), { timeout: 15_000 }).toBeTruthy();
     urls.push(new URL(tab.url()).pathname);
   }
   throw new Error("guide did not end within 8 steps");

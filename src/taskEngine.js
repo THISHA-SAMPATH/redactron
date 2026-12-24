@@ -167,9 +167,18 @@ const unquote = value =>
  * commit (consequential: it needs an approval with the box ticked). Without a value to fill, a create request stays
  * one step, which already follows the opener to its form (src/guidingSession.js).
  */
-function expand(step) {
+function expand(step, alone = false) {
   if (step.intent === "create") {
     const named = step.clause.match(NAMED);
+    // Phase 20: "create an instance" on its own is still a task of several steps: reach the area, open the form, then
+    // the form's own create control (approval with the box ticked; a real form submission is never clicked and is
+    // handed to the user instead). Inside a longer goal the user's own clauses say what comes next.
+    if (!named && alone && step.topic)
+      return [
+        { intent: "open", topic: step.topic, clause: `open ${step.topic}`, optional: true },
+        { intent: "start", topic: step.topic, clause: `create ${step.topic}` },
+        { intent: "commit", topic: step.topic, clause: `create ${step.topic}` }
+      ];
     if (!named) return [step];
     const rest = step.clause.replace(NAMED, " ").replace(/\s+/g, " ").trim(),
       topic = topicOf(rest) || step.topic,
@@ -237,7 +246,7 @@ export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now()
     if (!topic && intent !== "handoff" && intent !== "fill" && intent !== "play") continue;
     // A repeated clause adds nothing: "open settings, settings".
     if (steps.some(step => step.intent === intent && step.topic === topic && intent !== "fill")) continue;
-    steps.push(...expand({ intent, topic, clause }));
+    steps.push(...expand({ intent, topic, clause }, clauses.length === 1));
   }
   // A goal that is only a hand-off ("complete it") or that yields nothing becomes one step of the whole goal.
   if (!steps.length || steps.every(step => step.intent === "handoff"))

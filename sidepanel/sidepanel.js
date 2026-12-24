@@ -146,7 +146,8 @@
     const row = el("div", "r-row sp-row"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Matching controls");
     const buttons = [];
     for (const candidate of pending.candidates || []) {
-      const button = el("button", "r-button", candidate.label || "unnamed control"); button.type = "button";
+      // Phase 20: same-named controls are told apart by where they are on the page.
+      const button = el("button", "r-button", `${candidate.label || "unnamed control"}${candidate.place ? ` — in ${candidate.place}` : ""}`); button.type = "button";
       button.addEventListener("click", trusted(() => { buttons.forEach(b => { b.disabled = true; }); send({ type: "CHOOSE", sessionId: pending.sessionId, choiceId: pending.choiceId, rid: candidate.rid }); }));
       row.appendChild(button); buttons.push(button);
     }
@@ -164,7 +165,8 @@
     if (fromWorker) { if (last.ts === lastShownTs) return; lastShownTs = last.ts; localShown = false; } else localShown = true;
     const kind = KIND_LABEL[last.kind] ? last.kind : "error";
     const text = last.reason || EVENT_TEXT[last.code] || "Something went wrong. Nothing was done on the page.";
-    node.className = `sp-last sp-last-${kind}`;
+    // Phase 20: with no guide running, this is the result of the last task: labelled as history, never as current state.
+    node.className = `sp-last sp-last-${kind}${state && !state.running ? " sp-last-history" : ""}`;
     node.textContent = `${KIND_LABEL[kind]}: ${text}`;
   }
 
@@ -180,6 +182,9 @@
     for (const id of ["pause", "resume", "finish", "clear"]) $(id).hidden = true;
     if (!task) { taskKey = ""; return; }
     const steps = Array.isArray(task.steps) ? task.steps : [];
+    const ended = ["COMPLETED", "FAILED", "CANCELLED"].includes(task.state);
+    $("task-heading").textContent = ended ? "Last task (ended)" : "Task progress";
+    box.classList.toggle("sp-task-ended", ended);
     $("task-count").textContent = `${TASK_WORD[task.state] || "Task"} · ${task.done} of ${task.total} done`;
     const bar = $("task-bar");
     bar.setAttribute("aria-valuemax", String(task.total)); bar.setAttribute("aria-valuenow", String(task.done));
@@ -232,7 +237,11 @@
     const previousKey = state?.pending ? `${state.pending.kind}:${state.pending.proposalId || state.pending.choiceId}` : "";
     state = next;
     const waiting = next.pending ? (next.pending.kind === "confirm" ? " · waiting for your approval" : " · waiting for your choice") : "";
-    setStatus(next.running ? `Guiding · step ${next.stepNumber || 1}${waiting}` : "Connected · no guide running", next.pending ? "attention" : next.running ? "active" : "");
+    // Phase 20: the connection and the guide are separate facts. "Connected" is about this panel's link to Redactron;
+    // the rest is about the guide: running, a task paused or handed to you, or nothing running (an ended task is history).
+    const t = next.task, open = t && !["COMPLETED", "FAILED", "CANCELLED"].includes(t.state);
+    const idle = open ? (t.state === "WAITING_FOR_USER" ? "Connected · no guide running · your turn" : "Connected · no guide running · task paused") : "Connected · no guide running";
+    setStatus(next.running ? `Guiding · step ${next.stepNumber || 1}${waiting}` : idle, next.pending ? "attention" : next.running ? "active" : "");
     $("goal").textContent = next.goal || "No guide is running. Start one from the Redactron popup.";
     // Phase 15: what was hidden from planning, as kinds and counts only (the worker never sends values).
     const p = next.running && next.protection, parts = [];
@@ -262,9 +271,10 @@
     showOutcome(next.last);
   }
 
-  $("stop").addEventListener("click", trusted(() => { $("stop").disabled = true; send({ type: "STOP" }); }));
+  $("stop").addEventListener("click", trusted(() => { $("stop").disabled = true; send({ type: "STOP", taskId: state?.task?.id || "" }); }));
   for (const [id, type] of [["pause", "PAUSE"], ["resume", "RESUME"], ["finish", "FINISH_TASK"], ["clear", "CLEAR_TASK"]])
-    $(id)?.addEventListener("click", trusted(() => { $(id).disabled = true; send({ type }); }));
+    // Phase 20: bound to the task on screen; the worker ignores a command for any other task.
+    $(id)?.addEventListener("click", trusted(() => { $(id).disabled = true; send({ type, taskId: state?.task?.id || "" }); }));
   $("retry")?.addEventListener("click", trusted(() => { attempt = 0; showProblem(null); setStatus("Connecting…"); connect(); }));
   // Phase 17: "Not connected" is no longer permanent. Before, a panel that gave up stayed disconnected even after the
   // worker was answering the popup again, so the two showed opposite states. It now starts a fresh round of attempts

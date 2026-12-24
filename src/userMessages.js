@@ -76,6 +76,7 @@ export const MESSAGES = Object.freeze({
   ORIGIN_CHANGED: "The tab moved to a different website before the action ran. " + NOTHING,
   PAGE_CHANGED: "The page changed before the action ran. " + NOTHING,
   TARGET_REJECTED: "The control changed or disappeared before the action ran. " + NOTHING,
+  TARGET_REGROUND: "The control changed on the page before it could be shown to you. Redactron read the page again to find it. Nothing was done.",
   PLACEHOLDER_UNRESOLVED: "The value to enter isn't one you typed in your goal, so Redactron won't enter it. " + NOTHING,
   EXECUTION_MISMATCH: "The page reported something different from what you approved, so the guide stopped.",
   // Phase 15: the approved action ran, then page script tried to submit a form. Honest: the action did happen.
@@ -114,6 +115,8 @@ export const PAGE_REASONS = Object.freeze({
   session_mismatch: "the guide session didn't match",
   snapshot_unavailable: "the page couldn't be read again",
   stale_element: "the control was replaced",
+  target_gone: "the control is no longer on the page",
+  target_ambiguous: "several controls now look the same, and Redactron cannot tell which one was meant",
   stale_or_modified_target: "the control changed",
   unknown_proposal: "no matching request was waiting",
   unresolved_placeholder: "the value isn't one from your goal",

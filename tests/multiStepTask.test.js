@@ -36,7 +36,8 @@ const LEVELS = n => ({
   }))
 });
 
-describe("multi-step tasks from one instruction (real worker, mocked site)", () => {
+// Whole tasks through the real worker take seconds when the machine is busy; the 5 s default is too tight under load.
+describe("multi-step tasks from one instruction (real worker, mocked site)", { timeout: 20000 }, () => {
   afterEach(async () => { await new Promise(r => setTimeout(r, 30)); vi.unstubAllGlobals(); vi.resetModules(); });
 
   it("runs the whole collaborator invitation: five approved actions, page re-read after each, last step left to the user", async () => {

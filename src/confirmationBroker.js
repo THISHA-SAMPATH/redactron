@@ -80,5 +80,5 @@ export function evaluateChoice(pending, message, now = Date.now()) {
 export function panelView(pending) {
   if (!pending || pending.settled) return null;
   if (pending.kind === "confirm") return { kind: "confirm", sessionId: pending.sessionId, proposalId: pending.proposalId, requiresAcknowledgement: pending.requiresAcknowledgement, expiresAt: pending.expiresAt, summary: pending.summary, policy: pending.policy ? { decision: pending.policy.decision, rules: (pending.policy.rules || []).map(({ id, effect, text }) => ({ id, effect, text })) } : null };
-  return { kind: "choose", sessionId: pending.sessionId, choiceId: pending.choiceId, expiresAt: pending.expiresAt, candidates: pending.candidates.map(({ rid, action, label }) => ({ rid, action, label })) };
+  return { kind: "choose", sessionId: pending.sessionId, choiceId: pending.choiceId, expiresAt: pending.expiresAt, candidates: pending.candidates.map(({ rid, action, label, place }) => ({ rid, action, label, ...(typeof place === "string" && place ? { place: place.slice(0, 80) } : {}) })) };
 }

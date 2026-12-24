@@ -26,6 +26,22 @@ const SITE = {
        <label>Name <input type="text" id="name" name="name"></label>
        <button type="submit" id="go">Launch instance</button></form></main>`
   ),
+  // Phase 20: a console that re-creates its "Launch instance" card button (a framework re-render) while settling, and
+  // once more when Redactron's overlay appears; a second "Launch instance" sits in the header.
+  "/console/live": page(
+    "Instances | Live console",
+    `<header aria-label="Console header"><button type="button" id="top">Launch instance</button></header>
+     <main><section aria-label="Instances"><h1>Instances</h1><div id="slot"></div></section></main>
+     <script src="/console/live.js"></script>`
+  ),
+  "/console/live.js": `let renders = 0;
+function render() { renders++; const b = document.createElement("button"); b.type = "button"; b.textContent = "Launch instance"; b.dataset.render = String(renders);
+  b.addEventListener("click", () => { location.href = "/console/ec2/launch?render=" + b.dataset.render; }); document.getElementById("slot").replaceChildren(b); }
+render();
+const settle = setInterval(render, 400); setTimeout(() => clearInterval(settle), 2500);
+document.getElementById("top").addEventListener("click", () => { location.href = "/console/top-clicked"; });
+let once = false; new MutationObserver(() => { if (!once && document.querySelector("[data-redactron-ui]")) { once = true; render(); } }).observe(document.documentElement, { childList: true, subtree: false });`,
+  "/console/top-clicked": page("Wrong button", "<main><h1>Wrong button</h1></main>"),
   "/console/ec2/launched": page("Launched", "<main><h1>Success</h1></main>"),
   "/app/": page(
     "Overview",
@@ -80,7 +96,7 @@ async function setup(start, goal, steps) {
   expect(started).toMatchObject({ ok: true });
   // The panel may still show the state from before the start for a moment; wait until it shows this task.
   await expect(panel.locator("#task-steps li")).toHaveCount(steps, { timeout: 20_000 });
-  await expect(panel.locator("#status")).not.toHaveText("Connected · no guide running", { timeout: 20_000 });
+  await expect(panel.locator("#status")).not.toHaveText(/^Connected · no guide running/, { timeout: 20_000 });
   return { context, tab, panel };
 }
 // Approve the request on screen; returns false when no request comes (the task stopped or handed over).
@@ -88,7 +104,7 @@ async function approveNext(panel) {
   const approve = panel.locator("#approve");
   const outcome = await Promise.race([
     approve.waitFor({ state: "visible", timeout: 20_000 }).then(() => "approval"),
-    expect(panel.locator("#status")).toHaveText("Connected · no guide running", { timeout: 20_000 }).then(() => "ended")
+    expect(panel.locator("#status")).toHaveText(/^Connected · no guide running/, { timeout: 20_000 }).then(() => "ended")
   ]);
   if (outcome === "ended") return false;
   const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
@@ -125,6 +141,40 @@ test("single-page dashboard: 'go to settings, then notifications' opens the Menu
     expect(approvals).toBe(3); // Menu, Preferences, Notifications: one approval each
     expect(new URL(tab.url()).pathname).toBe("/app/preferences/notifications");
     await expect(panel.locator("#task-count")).toHaveText("Finished · 2 of 2 done");
+  } finally {
+    await context.close();
+  }
+});
+
+test("a console that re-renders 'Launch instance' while the guide runs: found again on fresh reads, the header's twin never clicked", async () => {
+  const { context, tab, panel } = await setup("/console/live", "create an instance", 3);
+  try {
+    // Two "Launch instance" buttons: the choice says where each one is, and the user picks the one in Instances.
+    const choices = panel.getByRole("group", { name: "Matching controls" }).getByRole("button");
+    let approvals = 0, chosen = 0;
+    for (let i = 0; i < 8 && new URL(tab.url()).pathname === "/console/live"; i++) {
+      const next = await Promise.race([
+        panel.locator("#approve").waitFor({ state: "visible", timeout: 20_000 }).then(() => "approve"),
+        panel.getByRole("group", { name: "Matching controls" }).waitFor({ state: "visible", timeout: 20_000 }).then(() => "choose")
+      ]).catch(() => "none");
+      if (next === "none") break;
+      if (next === "choose") {
+        expect(await choices.allInnerTexts()).toEqual(expect.arrayContaining(["Launch instance — in Console header", "Launch instance — in Instances"]));
+        await choices.filter({ hasText: "in Instances" }).click();
+        chosen++;
+        await panel.getByRole("group", { name: "Matching controls" }).waitFor({ state: "hidden", timeout: 20_000 });
+        continue;
+      }
+      if (await approveNext(panel)) approvals++;
+    }
+    await expect.poll(() => new URL(tab.url()).pathname, { timeout: 20_000 }).toBe("/console/ec2/launch");
+    expect(chosen).toBeGreaterThanOrEqual(1);
+    // The button that was clicked is a re-created one (render 1 was replaced before it could be used).
+    const render = Number(new URL(tab.url()).searchParams.get("render"));
+    expect(render).toBeGreaterThan(1);
+    process.stdout.write(`EVIDENCE clicked render ${render}, choices ${chosen}, approvals ${approvals}\n`);
+    expect(approvals).toBeLessThanOrEqual(3); // bounded: never an endless loop of requests
+    await expect(panel.locator("#task-steps li").nth(1)).toHaveClass(/sp-step-done/, { timeout: 20_000 });
   } finally {
     await context.close();
   }

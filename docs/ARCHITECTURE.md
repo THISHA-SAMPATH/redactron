@@ -182,7 +182,7 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 91 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
+npm run test:mutation # injects 100 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```
 
@@ -218,3 +218,7 @@ Unchanged: one approval per action, bound to the session and proposal; single us
 The cycle per step: read the page → is this step's outcome already showing (by kind: open = title, main heading, address or dialog; start = a form or dialog opened; commit = the page moved on, the form closed, or it says success) → is the page already past it (skip, with the reason) → plan (words, then meaning: `src/semanticConcepts.js`; while the topic is not on the page, the step's whole objective too, if strong) → for a value the user gave, pick the field that is for it → explain only, if the goal asked how → if nothing, scroll, wait, then open the site's menu once (approved like any action) → propose → policy (a consequential step always needs the box) → approval → execute-time checks → read the page again → verify. Nothing in this path names a website; `tests/crossSiteTasks.test.js` checks that `src/` holds no site names and runs the same engine over differently built sites.
 
 Meaning only ranks and verifies. It never grants, widens or skips an approval, an origin check or the form-submission block.
+
+## Target identity and re-created controls (Phase 20)
+
+A rid names one live node for as long as that node is connected (`src/pageStateExtractor.js`). When the planned node is gone by the time the proposal is grounded, `resolveGroundedTarget` (`src/actionGrounder.js`) looks for the same intended control on the fresh read: same role, element kind, type, accessible name, destination and layer, and, among look-alikes, the same place on the page. Exactly one → substitute (flagged; the policy requires the acknowledgement box). Several → `target_ambiguous`. None → `target_gone`. The worker then reads the page again and plans again (bounded: two per step), or pauses the task with the reason. Approval is always for the grounded node; execution re-checks that node and refuses if it was replaced, so an approval never moves to another control.

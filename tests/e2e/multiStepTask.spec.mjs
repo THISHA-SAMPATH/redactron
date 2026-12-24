@@ -72,7 +72,7 @@ async function setup() {
   expect(started).toMatchObject({ ok: true });
   // The panel may still show the state from before the start for a moment; wait until it shows this task.
   await expect(panel.locator("#task-steps li")).toHaveCount(6, { timeout: 20_000 });
-  await expect(panel.locator("#status")).not.toHaveText("Connected · no guide running", { timeout: 20_000 });
+  await expect(panel.locator("#status")).not.toHaveText(/^Connected · no guide running/, { timeout: 20_000 });
   return { context, tab, panel };
 }
 // Approve the request on screen; returns false when no request comes (the task stopped or handed over).
@@ -80,7 +80,7 @@ async function approveNext(panel) {
   const approve = panel.locator("#approve");
   const outcome = await Promise.race([
     approve.waitFor({ state: "visible", timeout: 20_000 }).then(() => "approval"),
-    expect(panel.locator("#status")).toHaveText("Connected · no guide running", { timeout: 20_000 }).then(() => "ended")
+    expect(panel.locator("#status")).toHaveText(/^Connected · no guide running/, { timeout: 20_000 }).then(() => "ended")
   ]);
   if (outcome === "ended") return false;
   const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
@@ -132,7 +132,7 @@ test("Pause in the middle cancels the request on screen; Resume continues from t
     await tab.waitForTimeout(500);
     expect(new URL(tab.url()).pathname).toBe("/me/redactron"); // nothing ran while paused
     await panel.locator("#resume").click();
-    await expect(panel.locator("#status")).not.toHaveText("Connected · no guide running", { timeout: 20_000 });
+    await expect(panel.locator("#status")).not.toHaveText(/^Connected · no guide running/, { timeout: 20_000 });
     expect(await approveNext(panel)).toBe(true);
     await expect.poll(() => new URL(tab.url()).pathname).toBe("/me/redactron/settings");
     await expect(panel.locator("#task-count")).toContainText("2 of 6 done");

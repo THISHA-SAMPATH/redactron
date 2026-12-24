@@ -91,6 +91,21 @@ const SITES = {
       "/downloads/windows": { title: "Windows", headings: ["Python for Windows"], elements: [] }
     }
   },
+  // Phase 20: a one-step goal whose terminal click opens a confirmation first ("Delete database" → type the name →
+  // "Delete"), and one whose terminal click leaves the site. Single-step "create" goals are now tasks of several steps,
+  // so these keep the terminal-step checks (Phase 17) covered.
+  removal: {
+    start: "https://acme.test/db/1",
+    pages: {
+      "/db/1": { title: "Database 1", headings: ["Database 1"], elements: [control("r1", "link", "Console", "/console"), control("r2", "button", "Delete database", "/db/1/delete")] },
+      "/db/1/delete": { title: "Delete database 1", headings: ["Delete database 1?"], elements: [control("r3", "textbox", "Type the database name to confirm"), control("r4", "button", "Cancel", "/db/1"), control("r5", "button", "Delete", "/console")] },
+      "/console": { title: "Console", headings: ["Console"], elements: [control("r6", "button", "Create database", "/db/new")] }
+    }
+  },
+  removalLeaves: {
+    start: "https://acme.test/db/1",
+    pages: { "/db/1": { title: "Database 1", headings: ["Database 1"], elements: [control("r1", "button", "Delete database", "https://auth.other.test/confirm")] } }
+  },
   leaves: {
     start: "https://acme.test/console",
     pages: { "/console": { title: "Console", headings: ["Console"], elements: [control("r1", "button", "Create database", "https://auth.other.test/new")] } }
@@ -193,6 +208,21 @@ describe("service worker: a guide runs every step to the goal", () => {
     expect(ended.last).toMatchObject({ kind: "done", code: "GOAL_SEQUENCE_COMPLETE" });
   });
 
+  it("delete goal: the button that opens the confirmation, then the confirmation's Delete, then done", async () => {
+    const { env, ended, approvals } = await run(SITES.removal, "delete the database");
+    expect(env.executed).toEqual(["Delete database", "Delete"]);
+    expect(approvals).toHaveLength(2);
+    expect(ended.last).toMatchObject({ kind: "done", code: "GOAL_SEQUENCE_COMPLETE" });
+  });
+
+  it("a finishing click that moves the tab to another site counts as done, and nothing else runs", async () => {
+    const { env, ended, outcomes } = await run(SITES.removalLeaves, "delete the database");
+    expect(outcomes).not.toContain("ORIGIN_CHANGED");
+    expect(env.executed).toEqual(["Delete database"]);
+    expect(ended.last).toMatchObject({ kind: "done", code: "GOAL_SEQUENCE_COMPLETE" });
+    expect(env.tabMessages.filter(t => t === "PROPOSE_ACTION")).toHaveLength(1);
+  });
+
   it("each step executes only after its own approval; declining a later step ends the guide without success", async () => {
     const { env, ended } = await run(SITES.billing, "open billing invoices", { decide: (_pending, i) => i < 1 });
     expect(env.executed).toEqual(["Settings"]);
@@ -200,11 +230,13 @@ describe("service worker: a guide runs every step to the goal", () => {
     expect(ended.last).not.toMatchObject({ code: "GOAL_SEQUENCE_COMPLETE" });
   });
 
-  it("a finishing click that moves the tab to another site counts as done, and nothing else runs", async () => {
+  // Phase 20: "Create database" opens the form (a step of the task), so a click that takes the tab to another site
+  // leaves the task unfinished: Redactron cannot follow it there and says so. It is never reported as success.
+  it("a click that moves the tab to another site mid-task stops the guide without success, and nothing else runs", async () => {
     const { env, ended, outcomes } = await run(SITES.leaves, "create a database");
-    expect(outcomes).not.toContain("ORIGIN_CHANGED");
+    expect(outcomes).toContain("ORIGIN_CHANGED");
     expect(env.executed).toEqual(["Create database"]);
-    expect(ended.last).toMatchObject({ kind: "done", code: "GOAL_SEQUENCE_COMPLETE" });
+    expect(ended.last).not.toMatchObject({ code: "GOAL_SEQUENCE_COMPLETE" });
     expect(env.tabMessages.filter(t => t === "PROPOSE_ACTION")).toHaveLength(1);
   });
 

@@ -39,14 +39,37 @@
   function hideGuide(){clearTimeout(endTimer);endTimer=null;pending=null;removePanels();hudHost?.remove();hudHost=null;hudRoot=null;}
   function visibleConnected(node){if(!node?.isConnected)return false;const r=node.getBoundingClientRect();if(r.width<=0||r.height<=0||r.bottom<=0||r.right<=0||r.top>=innerHeight||r.left>=innerWidth)return false;for(let n=node;n&&n.nodeType===1;n=n.parentElement||n.getRootNode?.().host){const s=getComputedStyle(n);if(s.display==="none"||s.visibility==="hidden"||Number.parseFloat(s.opacity)<.1||n.getAttribute?.("aria-hidden")==="true")return false;}return true;}
   function typeAllowed(node,action){const tag=node.tagName.toLowerCase(),type=(node.getAttribute("type")||"").toLowerCase();if(action==="fill")return(tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type)||node.isContentEditable)&&!node.disabled&&!node.readOnly&&!secretHint(node);if(action==="focus")return typeof node.focus==="function";return["a","button","input","select","textarea","summary"].includes(tag)||["button","link","menuitem","tab"].includes(node.getAttribute("role"))||node.tabIndex>=0;}
+  // Phase 20: where a control sits ("in Instances", "in Account settings"), from the extractor's descriptor.
+  function contextOf(record){const match=/\(in ([^()]*)\)$/.exec(String(record?.semanticDescriptor||""));return match?match[1]:"";}
+  // The same intended control, re-created: same role, element kind, name, destination, place on the page and layer.
+  // Only fields the planner saw are compared; a field the request did not send is not assumed.
+  function equivalent(action,item){
+    if(!item||item.disabled)return false;
+    if(item.accessibleName!==action.targetName||item.role!==action.targetRole)return false;
+    if(typeof action.targetTag==="string"&&action.targetTag&&item.tag!==action.targetTag)return false;
+    if(typeof action.targetType==="string"&&item.type!==action.targetType)return false;
+    if(typeof action.targetDestination==="string"&&String(item.destination||"")!==action.targetDestination)return false;
+    if(typeof action.targetLayer==="boolean"&&!!item.inActiveLayer!==action.targetLayer)return false;
+    return true;
+  }
+  /**
+   * The planned control, or the one control on the page now that is provably the same. Returns {record,node},
+   * {reason:"target_ambiguous"} when several fit and nothing tells them apart, or {reason:"target_gone"}.
+   * A substitute is always reported (targetSubstituted), so the policy asks for the acknowledgement box; the approval is
+   * given for the substitute, never carried over from another control.
+   */
   function resolveGroundedTarget(action,elements){
     let record=(elements||[]).find(item=>item.rid===action.rid),node=window.Redactron.resolveElement(action.rid);
     const metadataMatches=record&&(!action.targetName||record.accessibleName===action.targetName)&&(!action.targetRole||record.role===action.targetRole)&&(!action.targetTag||record.tag===action.targetTag)&&(!action.targetType||record.type===action.targetType);
     if(record&&node&&metadataMatches&&node.isConnected)return{record,node};
-    if(typeof action.targetName!=="string"||!action.targetName||typeof action.targetRole!=="string"||!action.targetRole)return null;
-    const exact=(elements||[]).filter(item=>item.accessibleName===action.targetName&&item.role===action.targetRole&&!item.disabled);
-    if(exact.length!==1)return null;const replacement=window.Redactron.resolveElement(exact[0].rid);
-    return replacement?.isConnected&&visibleConnected(replacement)&&typeAllowed(replacement,action.action)?{record:exact[0],node:replacement}:null;
+    if(typeof action.targetName!=="string"||!action.targetName||typeof action.targetRole!=="string"||!action.targetRole)return{reason:"target_gone"};
+    const usable=item=>{const candidate=window.Redactron.resolveElement(item.rid);return candidate?.isConnected&&visibleConnected(candidate)&&typeAllowed(candidate,action.action)?candidate:null;};
+    let matches=(elements||[]).filter(item=>equivalent(action,item));
+    // Several look the same: the one in the same place on the page (its landmark or section) is the same control.
+    if(matches.length>1&&typeof action.targetContext==="string"){const placed=matches.filter(item=>contextOf(item)===action.targetContext);if(placed.length)matches=placed;}
+    if(matches.length>1)return{reason:"target_ambiguous"};
+    const replacement=matches.length?usable(matches[0]):null;
+    return replacement?{record:matches[0],node:replacement}:{reason:"target_gone"};
   }
   // Phase 15: what a click on `node` really activates. The browser runs the activation behaviour of the nearest
   // element (the node itself or an ancestor) that has one, and a label passes activation on to its control. So a
@@ -104,7 +127,7 @@
     consumedProposalIds.add(context.proposalId);if(consumedProposalIds.size>512)consumedProposalIds.delete(consumedProposalIds.values().next().value);
     if(!action||!["click","fill","focus"].includes(action.action))return Promise.resolve({ok:false,reason:"invalid_action"});
     if(!/^r\d{1,8}$/.test(action.rid||""))return Promise.resolve({ok:false,reason:"invalid_target"});
-    const grounded=resolveGroundedTarget(action,snapshotElements);if(!grounded)return Promise.resolve({ok:false,reason:"stale_element"});
+    const grounded=resolveGroundedTarget(action,snapshotElements);if(!grounded?.node)return Promise.resolve({ok:false,reason:grounded?.reason||"target_gone"});
     const{record,node}=grounded;if(!visibleConnected(node))return Promise.resolve({ok:false,reason:"element_not_visible"});if(!typeAllowed(node,action.action))return Promise.resolve({ok:false,reason:"invalid_target_type"});
     const boundAction={action:action.action,rid:action.rid,...(action.action==="fill"?{value:String(action.value??"")}:{}),reason:typeof action.reason==="string"?action.reason.slice(0,160):"",targetName:action.targetName||record.accessibleName,targetRole:action.targetRole||record.role,targetTag:action.targetTag||record.tag,targetType:action.targetType||record.type};
     const inspected=inspectConsequence(node,boundAction);
