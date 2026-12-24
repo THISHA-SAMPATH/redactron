@@ -320,6 +320,20 @@ describe("guidance evaluation (frozen sets)", { timeout: 120000 }, () => {
       }
     };
   });
+  // Phase 24: a second held-out set, frozen and scored on the unchanged code before any change. Report only.
+  it("held-out set v2 (report only)", () => {
+    const p = load("holdout-v2.json").pages.map(judgePage);
+    report.holdoutV2 = {
+      pages: {
+        n: p.length,
+        accuracy: rate(p, x => x.ok),
+        falseActionRate: rate(p, x => x.falseAction),
+        hardNegativeRejection: rate(p.filter(x => x.expect === null), x => x.picked === null),
+        byCategory: byGroup(p, "category", x => x.ok),
+        failures: p.filter(x => !x.ok).map(({ id, expect: e, picked }) => ({ id, expect: e, picked }))
+      }
+    };
+  });
   it("whole tasks through the real service worker", async () => {
     for (const t of TASKS) tasks.push(await runTask(t));
     report.tasks = {

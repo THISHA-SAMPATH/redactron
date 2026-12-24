@@ -1,0 +1,823 @@
+{
+ "about": "Held-out set v2 (Phase 24). Written before any Phase 24 engine change and scored on the unchanged Phase 23 code first (results/holdout-v2-before.json). 30 pages from site types not in the earlier sets; 6 hard negatives where no control fits. Report only; never gated; not to be tuned against.",
+ "version": "2.0",
+ "goals": [],
+ "pages": [
+  {
+   "id": "v01",
+   "category": "synonym",
+   "url": "https://bank.test/",
+   "title": "Overview",
+   "objective": "view my transactions",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Accounts",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Activity",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Transfers",
+     "Navigation"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "v02",
+   "category": "synonym",
+   "url": "https://shop.test/",
+   "title": "Home",
+   "objective": "open my cart",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Basket",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Wishlist",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Help",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v03",
+   "category": "same-words",
+   "url": "https://shop.test/account",
+   "title": "Your account",
+   "objective": "check my orders",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Order history",
+     "Account"
+    ],
+    [
+     "r2",
+     "link",
+     "Returns",
+     "Account"
+    ],
+    [
+     "r3",
+     "link",
+     "Addresses",
+     "Account"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v04",
+   "category": "same-words",
+   "url": "https://gov.test/",
+   "title": "Services",
+   "objective": "renew my licence",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Licence renewal",
+     "Services"
+    ],
+    [
+     "r2",
+     "link",
+     "Vehicle tax",
+     "Services"
+    ],
+    [
+     "r3",
+     "link",
+     "Contact us",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v05",
+   "category": "synonym",
+   "url": "https://uni.test/",
+   "title": "Student hub",
+   "objective": "see my grades",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Results",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Timetable",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Library",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v06",
+   "category": "same-words",
+   "url": "https://mail.test/",
+   "title": "Inbox",
+   "objective": "open sent mail",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Inbox",
+     "Folders"
+    ],
+    [
+     "r2",
+     "link",
+     "Sent",
+     "Folders"
+    ],
+    [
+     "r3",
+     "link",
+     "Drafts",
+     "Folders"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "v07",
+   "category": "bare-create",
+   "url": "https://mail.test/",
+   "title": "Inbox",
+   "objective": "compose a message",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Compose",
+     "Toolbar"
+    ],
+    [
+     "r2",
+     "link",
+     "Inbox",
+     "Folders"
+    ],
+    [
+     "r3",
+     "searchbox",
+     "Search mail",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v08",
+   "category": "bare-create",
+   "url": "https://docs.test/",
+   "title": "Documents",
+   "objective": "create a document",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "New",
+     "Toolbar"
+    ],
+    [
+     "r2",
+     "button",
+     "Open",
+     "Toolbar"
+    ],
+    [
+     "r3",
+     "button",
+     "Share",
+     "Toolbar"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v09",
+   "category": "bare-create",
+   "url": "https://crm.test/contacts",
+   "title": "Contacts",
+   "objective": "add a contact",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "+ New",
+     "Toolbar"
+    ],
+    [
+     "r2",
+     "button",
+     "Import",
+     "Toolbar"
+    ],
+    [
+     "r3",
+     "button",
+     "Export",
+     "Toolbar"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v10",
+   "category": "same-words",
+   "url": "https://tasks.test/",
+   "title": "Board",
+   "objective": "create a task",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Add task",
+     "Board"
+    ],
+    [
+     "r2",
+     "button",
+     "Filter",
+     "Board"
+    ],
+    [
+     "r3",
+     "button",
+     "Sort",
+     "Board"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v11",
+   "category": "same-words",
+   "url": "https://social.test/me",
+   "title": "Profile",
+   "objective": "edit my profile",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Edit profile",
+     "Profile"
+    ],
+    [
+     "r2",
+     "link",
+     "Settings",
+     "Header"
+    ],
+    [
+     "r3",
+     "button",
+     "Log out",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v12",
+   "category": "navigation-first",
+   "url": "https://cloud.test/",
+   "title": "Console",
+   "objective": "create a database",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Databases",
+     "Services"
+    ],
+    [
+     "r2",
+     "link",
+     "Networking",
+     "Services"
+    ],
+    [
+     "r3",
+     "link",
+     "Billing",
+     "Services"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v13",
+   "category": "navigation-first",
+   "url": "https://cloud.test/",
+   "title": "Console",
+   "objective": "create a virtual machine",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Compute",
+     "Services"
+    ],
+    [
+     "r2",
+     "link",
+     "Storage",
+     "Services"
+    ],
+    [
+     "r3",
+     "link",
+     "Billing",
+     "Services"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v14",
+   "category": "synonym",
+   "url": "https://hr.test/",
+   "title": "Employee portal",
+   "objective": "request time off",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Leave",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Payslips",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Directory",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v15",
+   "category": "synonym",
+   "url": "https://air.test/",
+   "title": "Fly",
+   "objective": "manage my booking",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "My trips",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Book a flight",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Check in",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v16",
+   "category": "navigation-first",
+   "url": "https://hotel.test/",
+   "title": "Hotels",
+   "objective": "cancel my reservation",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "My reservations",
+     "Account"
+    ],
+    [
+     "r2",
+     "link",
+     "Deals",
+     "Header"
+    ],
+    [
+     "r3",
+     "button",
+     "Sign out",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v17",
+   "category": "opposite",
+   "url": "https://news.test/",
+   "title": "News",
+   "objective": "subscribe to the newsletter",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Newsletter sign-up",
+     "Footer"
+    ],
+    [
+     "r2",
+     "link",
+     "Unsubscribe",
+     "Footer"
+    ],
+    [
+     "r3",
+     "link",
+     "Archive",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v18",
+   "category": "synonym",
+   "url": "https://app.test/settings",
+   "title": "Settings",
+   "objective": "turn on dark mode",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Appearance",
+     "Settings"
+    ],
+    [
+     "r2",
+     "link",
+     "Notifications",
+     "Settings"
+    ],
+    [
+     "r3",
+     "link",
+     "Privacy",
+     "Settings"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v19",
+   "category": "synonym",
+   "url": "https://app.test/settings",
+   "title": "Settings",
+   "objective": "change my password",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Security",
+     "Settings"
+    ],
+    [
+     "r2",
+     "link",
+     "Notifications",
+     "Settings"
+    ],
+    [
+     "r3",
+     "link",
+     "Billing",
+     "Settings"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v20",
+   "category": "synonym",
+   "url": "https://shop.test/",
+   "title": "Home",
+   "objective": "track my package",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Orders",
+     "Account"
+    ],
+    [
+     "r2",
+     "link",
+     "Deals",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Gift cards",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v21",
+   "category": "same-words",
+   "url": "https://power.test/",
+   "title": "My account",
+   "objective": "pay my bill",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Billing",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Usage",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Outages",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v22",
+   "category": "hard-negative",
+   "url": "https://shop.test/",
+   "title": "Home",
+   "objective": "open my cart",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Deals",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Gift cards",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Help",
+     "Footer"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "v23",
+   "category": "hard-negative",
+   "url": "https://bank.test/",
+   "title": "Bank",
+   "objective": "view my transactions",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Branches",
+     "Footer"
+    ],
+    [
+     "r2",
+     "link",
+     "Careers",
+     "Footer"
+    ],
+    [
+     "r3",
+     "link",
+     "Press",
+     "Footer"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "v24",
+   "category": "hard-negative",
+   "url": "https://uni.test/",
+   "title": "University",
+   "objective": "see my grades",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Admissions",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Campus map",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "News",
+     "Navigation"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "v25",
+   "category": "hard-negative",
+   "url": "https://app.test/settings",
+   "title": "Settings",
+   "objective": "change my password",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Language",
+     "Settings"
+    ],
+    [
+     "r2",
+     "link",
+     "Theme",
+     "Settings"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "v26",
+   "category": "hard-negative",
+   "url": "https://mail.test/",
+   "title": "Inbox",
+   "objective": "delete the draft",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Inbox",
+     "Folders"
+    ],
+    [
+     "r2",
+     "link",
+     "Sent",
+     "Folders"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "v27",
+   "category": "hard-negative",
+   "url": "https://cloud.test/",
+   "title": "Console",
+   "objective": "create a bucket",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Billing",
+     "Services"
+    ],
+    [
+     "r2",
+     "link",
+     "Support",
+     "Services"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "v28",
+   "category": "look-alikes",
+   "url": "https://code.test/acme/app",
+   "title": "acme/app",
+   "objective": "open repository settings",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Settings",
+     "Account menu"
+    ],
+    [
+     "r2",
+     "link",
+     "Settings",
+     "Repository"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "v29",
+   "category": "same-words",
+   "url": "https://shop.test/p/42",
+   "title": "Desk lamp",
+   "objective": "add to cart",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Add to cart",
+     "Product"
+    ],
+    [
+     "r2",
+     "button",
+     "Add to wishlist",
+     "Product"
+    ],
+    [
+     "r3",
+     "button",
+     "Remove",
+     "Product"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "v30",
+   "category": "same-words",
+   "url": "https://forum.test/t/9",
+   "title": "Thread",
+   "objective": "reply to the thread",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Reply",
+     "Thread"
+    ],
+    [
+     "r2",
+     "button",
+     "Report",
+     "Thread"
+    ],
+    [
+     "r3",
+     "button",
+     "Share",
+     "Thread"
+    ]
+   ],
+   "expect": "r1"
+  }
+ ]
+}

@@ -182,7 +182,7 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 118 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
+npm run test:mutation # injects 123 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```
 

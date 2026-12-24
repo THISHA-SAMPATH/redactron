@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -291,6 +291,17 @@ const MUTATIONS = [
     find: "RECOVERING: [\"RUNNING\",", replace: "RECOVERING: [\"RUNNING\", \"WAITING_FOR_APPROVAL\"," },
   { id: "M120", inv: "P23", what: "a ten-part goal is cut to eight steps", file: "src/taskEngine.js",
     find: "export const MAX_TASK_STEPS = 10;", replace: "export const MAX_TASK_STEPS = 8;" },
+  // Phase 24: target matching (faults found by held-out set v2).
+  { id: "M121", inv: "P24", what: "letters a control shares with the goal count as a match ('Transfers' for transactions)", file: "src/semanticFallback.js",
+    find: "sharesWord(gTerms,corpus[index])?cosine(goalChars,vector(grams(descriptor))):0", replace: "cosine(goalChars,vector(grams(descriptor)))" },
+  { id: "M122", inv: "P24", what: "a meaning match for part of the goal beats a control that names the goal ('Inbox' for sent mail)", file: "src/agentLoop.js",
+    find: "return rival?raw*covered.length/topicWords.length:raw;", replace: "return raw;" },
+  { id: "M123", inv: "P24", what: "a same-named look-alike ranked far below wins by its place in the layout", file: "src/agentLoop.js",
+    find: "row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase()&&top.score-row.score<0.025)", replace: "row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase())" },
+  { id: "M124", inv: "P24", what: "account topics are not looked for behind the site's Settings link", file: "src/agentLoop.js",
+    find: "const first=planStrength(found)<0?accountHub(snapshot,objective||phase.planningGoal,sequence)||found:found;", replace: "const first=found;" },
+  { id: "M125", inv: "P24", what: "'repository' and 'repositories' are not the same word", file: "src/semanticFallback.js",
+    find: "ies|es|ed|s|y)$", replace: "ies|es|ed|s)$" },
 ];
 
 const filters = process.argv.slice(2);

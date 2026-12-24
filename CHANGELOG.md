@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased — Phase 24: target matching on unseen pages
+
+**Method.** A new held-out set (`benchmarks/guidance/holdout-v2.json`, 30 pages, 6 hard negatives, site types not in the earlier sets) was written first and scored on the unchanged Phase 23 code: **63.3% correct, and a wrong control proposed on 20% of pages**. Each wrong pick was traced to a root cause, fixed in general form, and pinned by `tests/matching.test.js` (cases written for the tests, not copied from the set) and a mutation (M121–M125).
+
+**Root causes fixed.**
+- **Letters counted as words** (`src/semanticFallback.js`). The character-trigram score credited any shared opening: "transactions" picked "Transfers" and "open my cart" picked "Gift cards". Character similarity now counts only when the control shares a word with the goal (same word up to common endings, or the same letters written together).
+- **A meaning match for part of the goal beat the control that names it** (`src/agentLoop.js`). "open sent mail" picked "Inbox" (it means mail) over "Sent". When another control names, word for word, a goal word the meaning match lacks, the meaning score is scaled by how much of the goal it covers.
+- **Same-named look-alikes ignored the ranking.** Among same-named controls, layout decided even when the ranking had put one far below, so the account "Settings" beat the repository's own. Only look-alikes that scored about as well now compete.
+- **Account topics behind Settings.** The tests passed only because "billing" and "Settings" share the letters "ing". This is now an explicit, weak rule: for account topics (billing, password, privacy, API keys…), when nothing on the page matches, a single Settings, Account or Preferences control is the way there. It never applies over a real match, for other topics, or between two such controls.
+- The word rule treats -y and -ies as one word ("repository", "Repositories").
+
+**Results** (`results/holdout-v2-before.json` vs `results/phase24.json`):
+
+| Measure | Phase 23 | Phase 24 |
+|---|---|---|
+| Held-out v2: target choice (30) | 63.3% | 76.7% |
+| Held-out v2: wrong control proposed | 20.0% | 3.3% |
+| Held-out v2: hard negatives refused (6) | 83.3% | 100% |
+| Development target choice (27) | 100% | 100% |
+| Development false actions | 0% | 0% |
+| Whole tasks (23) | 95.7% | 95.7% |
+| Held-out v1 (12 pages) | 66.7% | 66.7% |
+
+**Still not done, honestly.**
+- The 7 remaining held-out v2 misses are vocabulary the rules do not know: transactions→Activity, grades→Results, virtual machine→Compute, time off→Leave, booking→My trips, dark mode→Appearance, package→Orders. These cases were seen while fixing, so adding exactly those words would only tune to the answers. They were left as they are.
+- v15 ("manage my booking" → "Book a flight") is the one wrong pick left. "Book" really is the stem of "booking".
+- Task t09 is not fixed. Its page refusal (`stale_element`) exists only in the test fixture; the real grounder refuses only when a control's identity or effect changed, and then pausing is correct. A change that re-proposed the refused element broke a security invariant (a swapped decoy node) and was reverted.
+- Held-out v2 has now been used for diagnosis. The next honest measure needs a new set.
+
+**Gates.** npm test 521/521 · e2e 37/37 · mutations 123/123 killed (group batches, temp folder on D:) · lint, typecheck, format and diff-check clean · package 41 files, SHA-256 `4c426f69…7f0ec6af`, identical when built twice · native 16/16 · lifecycle 12/12 · bench:lock 33 unchanged · npm audit 0. No permission, host permission, CSP or manifest change.
+
 ## Unreleased — Phase 23: ten-step tasks and an explicit recovery state
 
 **Scope, stated honestly.** The "universal guidance engine" brief largely repeats Phase 21. Its engine, frozen cross-site evaluation and metrics (goal understanding, target choice, false, unsafe and duplicate action rates, recovery, p95 latency) already exist, so they were not rebuilt. This phase implements the two gaps the brief names that the code did not have.

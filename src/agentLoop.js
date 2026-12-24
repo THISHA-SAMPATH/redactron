@@ -1,5 +1,5 @@
-import { inferModality, scoreDescriptors } from "./semanticFallback.js";
-import { conceptOverlap, fullMeaning } from "./semanticConcepts.js";
+import { inferModality, scoreDescriptors, sharesWord } from "./semanticFallback.js";
+import { conceptOverlap, fullMeaning, sameConcept } from "./semanticConcepts.js";
 
 import "./redaction.js";
 
@@ -102,11 +102,22 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   // match unrelated labels that contain the same number ("Unrelated control 1").
   const scoringGoal=safeGoal.replace(GOAL_TOKEN,token=>` ${token.slice(6,-1).replace(/_\d+$/,"").replace(/_/g," ").toLowerCase()} `);
   const scores=scoreDescriptors(scoringGoal.slice(0,1200),candidates.map(item=>item.descriptor));
+  // Phase 24: a meaning match covers only part of a goal when another control names, word for word, a goal word it
+  // lacks ("open sent mail": "Inbox" means mail, "Sent" names sent). Its meaning score is then scaled by how much of the
+  // goal it covers, so the control that names the goal wins. Without such a rival nothing changes.
+  const topicWords=[...new Set((scoringGoal.toLocaleLowerCase().match(/\p{L}{3,}/gu)||[]).filter(w=>!GOAL_NOISE.has(w)))];
+  const ownWords=candidates.map(c=>String(c.descriptor).replace(/\s*\(in [^()]*\)$/,"").replace(/^[^:]*:\s*/,"").toLocaleLowerCase().match(/\p{L}+/gu)||[]);
+  const conceptScores=candidates.map((c,index)=>{const raw=CONCEPT_WEIGHT*conceptOverlap(scoringGoal,c.descriptor);if(!raw||topicWords.length<2)return raw;
+    const covered=topicWords.filter(w=>sharesWord([w],ownWords[index])||sameConcept(w,ownWords[index].join(" ")));
+    const rival=topicWords.some(w=>!covered.includes(w)&&ownWords.some((words,other)=>other!==index&&sharesWord([w],words)));
+    return rival?raw*covered.length/topicWords.length:raw;});
   const goalClasses=action==="click"?actionClasses(redactText(String(sequence.actionText||safeGoal))):new Set();
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],CONCEPT_WEIGHT*conceptOverlap(scoringGoal,candidates[index].descriptor)))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",CONCEPT_WEIGHT*conceptOverlap(scoringGoal,candidates[index].descriptor)>=scores[index])+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index])+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
-  const top=ranked[0],same=ranked.filter(row=>row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase());
+  // Phase 24: only same-named controls that scored about as well compete; a look-alike the ranking put far below (its
+  // place does not fit the goal) is not chosen by layout. Before, the account "Settings" beat the repository's.
+  const top=ranked[0],same=ranked.filter(row=>row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase()&&top.score-row.score<0.025);
   const tied=ranked.filter(row=>row.score>=threshold&&top.score-row.score<0.025);
   if(tied.length>1&&new Set(tied.map(row=>row.name.toLocaleLowerCase())).size===tied.length){const goalWords=new Set((scoringGoal.toLocaleLowerCase().match(/\p{L}{4,}/gu)||[]).map(w=>w.slice(0,5)));const placed=tied.filter(row=>[...placeWords(row.element)].some(w=>goalWords.has(w)));if(placed.length===1){placed[0].score=top.score+0.03;ranked.sort((a,b)=>b.score-a.score);}}
   if(ranked[0]!==top)return deterministicPick(ranked,action,modality,snapshot);
@@ -202,9 +213,21 @@ export function isStrongFor(plan,objective){return planStrength(plan)>=STRONG_MA
 // While the page does not mention the step's topic ("discovery"), the planner looks for the topic alone; a control for
 // the whole step already on the page ("Launch instance") is then tried too, and used only if it is strong itself.
 // An optional "reach the area" step only navigates. The snapshot is already filtered by the caller.
+// Phase 24: account topics live behind the site's settings or account area. While nothing on the page matches such a
+// topic, a single link or button named for that area is the way there (a weak match, so a real match further down the
+// page still wins). It used to be found by accident: "billing" and "Settings" share the letters "ing".
+const ACCOUNT_TOPIC=/\b(?:billing|invoices?|payments?|subscriptions?|plans?|password|security|privacy|notifications?|profile|email address|two[- ]factor|2fa|api keys?|tokens?|sessions?|devices?|connected apps|integrations|appearance|theme|language|account)\b/i;
+const HUB=/^(?:settings|account settings|account|my account|preferences)$/i;
+function accountHub(snapshot,objective,sequence){
+  if(sequence.phase!=="discovery"||!ACCOUNT_TOPIC.test(String(objective||"")))return null;
+  const hubs=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&["link","button","menuitem","tab"].includes(String(el.role||"").toLowerCase())&&HUB.test(String(el.accessibleName||"").trim())&&!linksHere(el,snapshot));
+  if(hubs.length!==1)return null;const hub=hubs[0];
+  return{action:"click",score:0.15,rid:hub.rid,targetName:redactText(String(hub.accessibleName||"")).slice(0,120),targetRole:String(hub.role||"").slice(0,40),reason:`Matched '${redactText(String(hub.accessibleName||"")).slice(0,80)}' (account topics are found there)`};
+}
 export function planStep(snapshot,{phase,objective="",optional=false,sequence={}}){
   sequence={...sequence,actionText:objective||phase.planningGoal};
-  const first=deterministicPlan(phase.planningGoal,snapshot,sequence);
+  const found=deterministicPlan(phase.planningGoal,snapshot,sequence);
+  const first=planStrength(found)<0?accountHub(snapshot,objective||phase.planningGoal,sequence)||found:found;
   if(phase.phase!=="discovery"||planStrength(first)>=STRONG_MATCH||!objective||optional)return first;
   const direct=deterministicPlan(objective,snapshot,sequence);
   return isStrongFor(direct,objective)?direct:first;
