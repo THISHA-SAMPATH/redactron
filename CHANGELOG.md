@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — Phase 25: page model and task state (from the architecture audit)
+
+**Why.** A read-only audit of the whole guidance lifecycle found that the page model was the main limit on unfamiliar sites, and that the popup could contradict the side panel. This phase fixes the audit's P0 items (task and session state) and its P1 page-model items. Matching rules and vocabulary are not changed.
+
+**Held-out v3 first.** A third held-out set (`benchmarks/guidance/holdout-v3.json`, 40 pages, 10 hard negatives, site types not in earlier sets; SHA-256 `bb5d564a3fc88dd84642c866d19ff5e48ae5fec0604158c47901799ec8dcb8fe`) was written after the Phase 24 commit and scored on that code before any change: **72.5%** correct, **7.5%** wrong control proposed, **90%** of hard negatives refused (`results/holdout-v3-before.json`). Its failures have been read for diagnosis but nothing has been tuned against them.
+
+**Fixed.**
+- **Popup and side panel disagreed** (`src/background.js` `GET_AGENT_STATE`, `popup-src/`). A paused task showed as "Ready" in the popup. The worker now also returns `pausedTask: {step, total}` (two numbers, no task text) while a task is paused; the popup shows "Task paused", says which step, and offers the side panel, which is still the only place to resume or stop. The popup accepts only small positive integers here.
+- **The redaction count was inflated.** The popup added up every page read, so a guide that read the same page ten times counted the same email ten times. It now shows what was hidden in the latest page read.
+- **The open dialog's name was never filled in.** `pageWords` (`src/taskEngine.js`) read `dialogName`, but the extractor never set it, so "the dialog that opened is the one asked for" was never evidence. Controls in the open dialog now carry the dialog's name (its `aria-label`, `aria-labelledby` or first heading).
+- **No control state** (`src/pageStateExtractor.js`). Each control now has `state` from ARIA and native state: expanded, selected, pressed, checked and current, as fixed values only (never page text). `aria-disabled="true"` now counts as disabled.
+- **A state change was "no effect"** (`pageFingerprint`). A tab switch, toggle or opened menu that left the address, title and headings alone was treated as having done nothing: its control was set aside and the step paused. The fingerprint now includes which controls are open, selected, checked, pressed or current, and the hash route.
+- **Same-named controls in rows could not be told apart.** A control in a table row, list item or card now carries the item's own name (its label, heading or a row's first cell, never the whole row). It appears in the descriptor as `(item …)` before `(in …)`, so "delete the quarterly report" picks that row's Delete. Choices between same-named controls name their row in the side panel. Row words never make a control "name the goal" by themselves.
+- **Row identity on re-grounding** (`src/actionGrounder.js`, stricter only). A re-created control is accepted as the planned one only if it is in the same row or card. Another row's Delete is never substituted.
+- **Single-page apps with hash routes** (`#/settings/billing`). The route, without its query, is now evidence of where the user is. It is redacted like the rest of the snapshot.
+- New page fields (`item`, `dialogName`, `route`) go through the same redaction as every other field (`src/redaction.js`) and are checked by the redaction verifier.
+
+**Results** (`results/phase25.json`): every development and held-out score is unchanged (these sets carry no rows or control state yet). Goals 100%, pages 100%, 0 false actions; tasks 95.7% (t09); held-out v1 66.7%, v2 76.7% (3.3% wrong picks), v3 72.5% (7.5% wrong picks). Planning latency (p95 2.6–2.8 ms; 250-control page p95 38–41 ms) is the same as the Phase 24 code measured on the same machine on the same day (2.75–2.94 ms; 39–43 ms). The machine was slower than at the Phase 24 run (1.4 ms; 20.6 ms).
+
+**Not done, on purpose.**
+- **Clickable divs without a role or tabindex** (audit P1 item 7) are still not read. Acting on them would need the grounder's type check widened, which is a security control. That needs your decision first.
+- **Highlight-only fallback for blocked actions** (audit P0 item 3) is not built. It changes what a blocked step means to the user, so it needs your approval first.
+- The v3 misses (one goal parser, no search fallback for create goals, "search" as a click, synonyms) are audit P2 work and are not started.
+- The new state, row and route signals are covered by unit tests, a real-browser extractor test and mutations, but no development or held-out case uses them yet.
+
+**Gates.** npm test 535/535; e2e 42/42 (new: `tests/e2e/pageModel.spec.mjs`, the real extractor in Chromium; popup paused-task check); mutations 130/130 killed (new M126–M132); package 41 files, SHA-256 `22ecf59395a4e710aad242f9463e51cce35d49bea6f4a32b1a71c0bcc4b80500`, identical when built twice; native 16/16; bench:lock 33 unchanged; npm audit 0; lint, typecheck, format and diff-check clean. No permission, host permission, CSP or network change.
+
 ## Unreleased — Phase 24: target matching on unseen pages
 
 **Method.** A new held-out set (`benchmarks/guidance/holdout-v2.json`, 30 pages, 6 hard negatives, site types not in the earlier sets) was written first and scored on the unchanged Phase 23 code: **63.3% correct, and a wrong control proposed on 20% of pages**. Each wrong pick was traced to a root cause, fixed in general form, and pinned by `tests/matching.test.js` (cases written for the tests, not copied from the set) and a mutation (M121–M125).

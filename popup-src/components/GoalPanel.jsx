@@ -1,7 +1,7 @@
 import React from "react";
 import { Play, Square, Loader2 } from "lucide-react";
 
-export default function GoalPanel({ goal, setGoal, running, starting=false, blocked=false, awaitingDecision=false, onStart, onOpenPanel, onStop }) {
+export default function GoalPanel({ goal, setGoal, running, starting=false, blocked=false, awaitingDecision=false, pausedTask=null, onStart, onOpenPanel, onStop }) {
   return (
     <section className="r-stack" aria-labelledby="goalLabel">
       <label id="goalLabel" className="field-label" htmlFor="goalInput">What are you trying to do on this page?</label>
@@ -27,6 +27,12 @@ export default function GoalPanel({ goal, setGoal, running, starting=false, bloc
         </button>
         {running && <button type="button" className="r-button r-quiet" onClick={() => onOpenPanel?.()}>open approval side panel</button>}
       </div>
+      {!running && pausedTask && (
+        <div className="r-note r-note-warn" role="status">
+          <p>A task is paused at step {pausedTask.step} of {pausedTask.total}. Resume or stop it in the side panel; starting a new goal replaces it.</p>
+          <button type="button" className="r-button r-quiet" onClick={() => onOpenPanel?.()}>open side panel</button>
+        </div>
+      )}
       {running && awaitingDecision && <p className="r-note r-note-warn" role="status">An action is waiting for your approval in the side panel.</p>}
       {running && !starting && !awaitingDecision && <p className="r-hint" role="status">Guide running. Redactron is reading the page and will ask in the side panel before it does anything.</p>}
       <details className="how-it-works">

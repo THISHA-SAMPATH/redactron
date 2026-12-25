@@ -6,9 +6,9 @@ import { Settings } from "lucide-react";
 // then "Ready", or "Not connected" (with the reason in the banner below), never a state it has not confirmed.
 // Phase 17: "Ready" also requires this tab to be usable. Without page access, or on a page Redactron cannot run on,
 // the chip says so (the banner below explains), because "Ready" there was a promise the next click broke.
-export default function Header({ settingsOpen, onToggleSettings, running, awaitingDecision, detectionStatus, connection = "ready", page = "supported" }) {
+export default function Header({ settingsOpen, onToggleSettings, running, awaitingDecision, detectionStatus, connection = "ready", page = "supported", paused = false }) {
   const engine = detectionStatus === "ready" ? "rules + local model" : "rules only";
-  const idle = page === "no-access" ? ["No page access", " r-chip-attention"] : page === "unsupported" ? ["Not available here", ""] : ["Ready", ""];
+  const idle = paused ? ["Task paused", " r-chip-attention"] : page === "no-access" ? ["No page access", " r-chip-attention"] : page === "unsupported" ? ["Not available here", ""] : ["Ready", ""];
   const status = connection === "unavailable" ? "Not connected" : connection === "checking" ? "Connecting…" : running ? (awaitingDecision ? "Needs approval" : "Guiding") : idle[0];
   const tone = connection === "unavailable" ? " r-chip-high" : connection === "checking" ? "" : running ? (awaitingDecision ? " r-chip-attention" : " r-chip-active") : idle[1];
   return (

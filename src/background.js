@@ -505,7 +505,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       recovery.then(() =>
         sendResponse({
           running: agentState.running === true,
-          ...(agentState.running === true && panelView(pendingDecision?.state) ? { awaitingDecision: true } : {})
+          ...(agentState.running === true && panelView(pendingDecision?.state) ? { awaitingDecision: true } : {}),
+          // Phase 25: a paused task is not "idle". The popup says so (step numbers only, no task text) and points to
+          // the side panel, which is still the only place to resume or stop it.
+          ...(agentState.running !== true && currentTask?.state === "PAUSED"
+            ? { pausedTask: { step: currentTask.current + 1, total: currentTask.steps.length } }
+            : {})
         })
       );
       return true;
@@ -683,6 +688,8 @@ function plannedIdentity(snapshot, rid) {
     targetType: String(el.type || "").slice(0, 40),
     targetDestination: String(el.destination || "").slice(0, 400),
     targetContext: place ? place[1] : "",
+    // Phase 25: the row or card the control belongs to. A re-created "Delete" in another row is another control.
+    targetItem: String(el.item || "").slice(0, 80),
     targetLayer: !!el.inActiveLayer
   };
 }

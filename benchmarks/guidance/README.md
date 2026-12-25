@@ -10,7 +10,8 @@ Frozen, hand-written cases that measure how well Redactron understands goals, pi
 | `holdout.json` | 20 goals and 12 pages written after the Phase 21 fixes and scored once without tuning. Reported, never gated. |
 | `thresholds.json` | Acceptance floors for `npm test`. Safety rates are zero-tolerance. |
 | `holdout-v2.json` | 30 pages from site types not in the earlier sets (banking, mail, school, HR, travel, government, shop), 6 of them hard negatives. Written in Phase 24 and scored on the unchanged Phase 23 code first (`results/holdout-v2-before.json`, SHA-256 of the set `bba73515…58a0e62`). Its failures were then used to find root causes, so it is **no longer fully held out**: the next honest measure needs a new set. Report only. |
-| `results/` | `baseline-phase20.json` (Phase 20 code on these sets), `holdout-first-run.json` (the held-out set's first run, kept as is), `phase21.json`, `phase23.json`, `holdout-v2-before.json` and `phase24.json`. |
+| `holdout-v3.json` | 40 pages from site types not in the earlier sets (health, telecom, payroll, tax, jobs, smart home and others), 10 of them hard negatives (3 with an opposite-verb trap). Written after the Phase 24 commit and scored on that code first (`results/holdout-v3-before.json`; SHA-256 of the set `bb5d564a…dcb8fe`). Its failures have been read for diagnosis; nothing has been tuned against it yet. Report only. |
+| `results/` | `baseline-phase20.json` (Phase 20 code on these sets), `holdout-first-run.json` (the held-out set's first run, kept as is), `phase21.json`, `phase23.json`, `holdout-v2-before.json`, `phase24.json`, `holdout-v3-before.json` and `phase25.json`. |
 
 Run: `npm run bench:guidance -- <label>` writes `results/<label>.json`; add `--report-only` for a baseline run without thresholds. A plain `npm test` checks the thresholds and writes nothing.
 

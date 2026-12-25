@@ -161,6 +161,22 @@ describe("grounder: a replaced control is re-grounded only when it is provably t
   });
 });
 
+// Phase 25: the row or card a planned control belongs to is part of its identity (stricter only).
+describe("grounder: row identity", () => {
+  const rowAction = item => ({ action: "click", rid: "r1", targetName: "Delete", targetRole: "button", targetTag: "button", targetType: "button", targetDestination: "", targetContext: "Documents", targetItem: item, targetLayer: false });
+  it("a re-created Delete is re-grounded only in the same row", async () => {
+    const g = await loadGrounder();
+    g.registry.set("r5", g.button("Delete")).set("r6", g.button("Delete"));
+    const rows = [g.record("r5", "Delete", "Documents", { item: "Budget" }), g.record("r6", "Delete", "Documents", { item: "Quarterly report" })];
+    expect(await g.propose(rows, rowAction("Quarterly report"))).toMatchObject({ ok: true, proposal: { groundedRid: "r6", targetSubstituted: true, requiresAcknowledgement: true } });
+  });
+  it("the planned row is gone: another row's Delete is never used instead", async () => {
+    const g = await loadGrounder();
+    g.registry.set("r5", g.button("Delete"));
+    expect(await g.propose([g.record("r5", "Delete", "Documents", { item: "Budget" })], rowAction("Quarterly report"))).toEqual({ ok: false, reason: "target_gone" });
+  });
+});
+
 // ---------- service worker: recovery, stale commands, one consistent state ----------
 const ORIGIN = "https://console.example.test";
 const c = control(ORIGIN);

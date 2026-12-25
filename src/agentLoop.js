@@ -106,7 +106,7 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   // lacks ("open sent mail": "Inbox" means mail, "Sent" names sent). Its meaning score is then scaled by how much of the
   // goal it covers, so the control that names the goal wins. Without such a rival nothing changes.
   const topicWords=[...new Set((scoringGoal.toLocaleLowerCase().match(/\p{L}{3,}/gu)||[]).filter(w=>!GOAL_NOISE.has(w)))];
-  const ownWords=candidates.map(c=>String(c.descriptor).replace(/\s*\(in [^()]*\)$/,"").replace(/^[^:]*:\s*/,"").toLocaleLowerCase().match(/\p{L}+/gu)||[]);
+  const ownWords=candidates.map(c=>String(c.descriptor).replace(/\s*\(in [^()]*\)$/,"").replace(/\s*\(item [^()]*\)$/,"").replace(/^[^:]*:\s*/,"").toLocaleLowerCase().match(/\p{L}+/gu)||[]);
   const conceptScores=candidates.map((c,index)=>{const raw=CONCEPT_WEIGHT*conceptOverlap(scoringGoal,c.descriptor);if(!raw||topicWords.length<2)return raw;
     const covered=topicWords.filter(w=>sharesWord([w],ownWords[index])||sameConcept(w,ownWords[index].join(" ")));
     const rival=topicWords.some(w=>!covered.includes(w)&&ownWords.some((words,other)=>other!==index&&sharesWord([w],words)));
@@ -151,10 +151,13 @@ function namedFillTarget(value,controls){
 function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),type=String(element.type||"").toLowerCase(),role=String(element.role||"").toLowerCase();if(action==="fill")return((tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type))&&!element.disabled&&!element.readOnly)||element.contentEditable===true;if(action==="focus")return true;if((tag==="input"&&!/^(button|submit|reset|checkbox|radio|image)$/.test(type)||tag==="textarea"||element.contentEditable===true)&&!["button","link","menuitem","tab"].includes(role))return false;return["a","button","summary","select"].includes(tag)||["button","link","menuitem","tab"].includes(role)||Number(element.tabIndex)>=0;}
 // Phase 20: where a control is on the page ("Console header", "Instances"), from the extractor's descriptor, redacted.
 function placeOf(element){const match=/\(in ([^()]*)\)$/.exec(String(element?.semanticDescriptor||""));return match?redactText(match[1]).slice(0,80):"";}
+// Phase 25: a same-named choice is told apart by the row or card it belongs to first ("Delete" for "Quarterly report"),
+// then by its place. Both come from the redacted snapshot; the side panel shows them as they are.
+function choicePlace(element){const item=redactText(String(element?.item||"")).slice(0,80),place=placeOf(element);return(item?(place?`${item} · ${place}`:item):place).slice(0,120);}
 // Two choices with the same name are told apart by where they are; a choice the user cannot tell apart is no choice.
 function withPlaces(choices,snapshot){
   const counts=new Map();for(const c of choices)counts.set(c.label,(counts.get(c.label)||0)+1);
-  return choices.map(c=>{if(counts.get(c.label)<2)return c;const place=placeOf((snapshot?.elements||[]).find(item=>item.rid===c.rid));return place?{...c,place}:c;});
+  return choices.map(c=>{if(counts.get(c.label)<2)return c;const place=choicePlace((snapshot?.elements||[]).find(item=>item.rid===c.rid));return place?{...c,place}:c;});
 }
 function candidateChoice(element,action,value){return{rid:element.rid,action,...(value!==undefined?{value}:{}),label:redactText(String(element.accessibleName||element.label||element.text||element.placeholder||"control")).slice(0,100),targetName:redactText(String(element.accessibleName||"")).slice(0,120),targetRole:String(element.role||"").slice(0,40)};}
 // Phase 21: the lift for a first link on a dashboard goes only to a link that already fits the goal a little; it used
@@ -176,7 +179,7 @@ function validateDisambiguation(proposal,snapshot,_goal=""){
     if(!candidate||Object.keys(candidate).some(key=>!new Set(["rid","action","value","label","targetName","targetRole","place"]).has(key))||!/^r\d{1,8}$/.test(candidate.rid||"")||seen.has(candidate.rid)||!["click","fill","focus"].includes(candidate.action))return{action:"unclear",reason:"Invalid candidate choice."};
     const matches=(snapshot?.elements||[]).filter(item=>item.rid===candidate.rid),element=matches[0];
     if(matches.length!==1||!element||element.disabled||!isCandidateType(element,candidate.action)||typeof candidate.label!=="string"||!candidate.label.trim()||candidate.label!==String(element.accessibleName||element.label||element.text||element.placeholder||"control").slice(0,100)||candidate.targetName!==String(element.accessibleName||"").slice(0,120)||candidate.targetRole!==String(element.role||"").slice(0,40))return{action:"unclear",reason:"Candidate is not an active grounded target."};
-    if(candidate.place!==undefined&&candidate.place!==placeOf(element))return{action:"unclear",reason:"Candidate place does not match the page."};
+    if(candidate.place!==undefined&&candidate.place!==choicePlace(element))return{action:"unclear",reason:"Candidate place does not match the page."};
     if(candidate.action==="fill"&&(typeof candidate.value!=="string"||candidate.value.length>500))return{action:"unclear",reason:"Invalid fill candidate."};
     if(candidate.action!=="fill"&&candidate.value!==undefined)return{action:"unclear",reason:"Invalid candidate action."};
     seen.add(candidate.rid);candidates.push(candidate);

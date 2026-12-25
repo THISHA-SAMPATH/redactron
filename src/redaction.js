@@ -149,20 +149,22 @@
     const counters={},allHits=[],ruleOptions={profile:options?.profile,literals:options?.literals};
     const elements=snapshot.elements.map((element,index)=>{
       const copy={...element};
-      for(const field of ["text","label","accessibleName","semanticDescriptor","value","placeholder","destination","testId"]){
+      for(const field of ["text","label","accessibleName","semanticDescriptor","value","placeholder","destination","testId","item","dialogName"]){
         if(field==="accessibleName"&&element.accessibleName&&element.accessibleName===element.label){copy.accessibleName=copy.label;continue;}
         if(copy[field]){const result=redactText(copy[field],counters,nerByField[`${index}:${field}`]||[],ruleOptions);copy[field]=result.redacted;allHits.push(...result.hits);}
       }
       return copy;
     });
-    let title=snapshot.title,url=snapshot.url;
+    let title=snapshot.title,url=snapshot.url,route=snapshot.route;
     if(title){const result=redactText(title,counters,nerByField.title||[],ruleOptions);title=result.redacted;allHits.push(...result.hits);}
     if(url){const result=redactText(url,counters,nerByField.url||[],ruleOptions);url=result.redacted;allHits.push(...result.hits);}
+    // Phase 25: a single-page app's hash route (src/pageStateExtractor.js).
+    if(route){const result=redactText(route,counters,nerByField.route||[],ruleOptions);route=result.redacted;allHits.push(...result.hits);}
     const headings=(snapshot.headings||[]).map((heading,index)=>{const result=redactText(heading,counters,nerByField[`heading:${index}`]||[],ruleOptions);allHits.push(...result.hits);return result.redacted;});
-    const textFields=elements.flatMap(el=>[el.text,el.label,el.accessibleName,el.semanticDescriptor,el.value,el.placeholder,el.destination,el.testId]).filter(Boolean);
-    if(title)textFields.push(title);if(url)textFields.push(url);
+    const textFields=elements.flatMap(el=>[el.text,el.label,el.accessibleName,el.semanticDescriptor,el.value,el.placeholder,el.destination,el.testId,el.item,el.dialogName]).filter(Boolean);
+    if(title)textFields.push(title);if(url)textFields.push(url);if(route)textFields.push(route);
     textFields.push(...headings);
-    return {snapshot:{...snapshot,title,url,headings,elements},hits:allHits,verified:textFields.every(value=>verifyRedaction(value,ruleOptions).ok)};
+    return {snapshot:{...snapshot,title,url,...(route?{route}:{}),headings,elements},hits:allHits,verified:textFields.every(value=>verifyRedaction(value,ruleOptions).ok)};
   }
 
   scope.Redactron=scope.Redactron||{};

@@ -182,7 +182,7 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 123 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
+npm run test:mutation # injects 130 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```
 
@@ -228,6 +228,16 @@ Meaning only ranks and verifies. It never grants, widens or skips an approval, a
 ## Target identity and re-created controls (Phase 20)
 
 A rid names one live node for as long as that node is connected (`src/pageStateExtractor.js`). When the planned node is gone by the time the proposal is grounded, `resolveGroundedTarget` (`src/actionGrounder.js`) looks for the same intended control on the fresh read: same role, element kind, type, accessible name, destination and layer, and, among look-alikes, the same place on the page. Exactly one → substitute (flagged; the policy requires the acknowledgement box). Several → `target_ambiguous`. None → `target_gone`. The worker then reads the page again and plans again (bounded: two per step), or pauses the task with the reason. Approval is always for the grounded node; execution re-checks that node and refuses if it was replaced, so an approval never moves to another control.
+
+## Page model (Phase 25)
+
+- **Control state** (`controlState`, `src/pageStateExtractor.js`): expanded, selected, pressed, checked (native for checkboxes and radios, else `aria-checked`) and current, as fixed values only. `aria-disabled="true"` counts as disabled.
+- **Row or card** (`itemContext`): for a control inside `tr`, `[role=row]`, `li`, `[role=listitem]`, `article` or `[role=article]`, the item's own name: its `aria-label`, its first heading, or a row's first cell. It is never the whole row's text, and it is left out when it equals the control's own name. It is shown in the descriptor as `(item …)`, always before `(in …)`. The planner leaves it out of the control's own words. Same-named choices show it as `row · place`, and `validateDisambiguation` checks that against the page. Re-grounding requires the same `targetItem` (stricter only).
+- **Open dialog** (`layerName`): controls in the active layer carry `dialogName`, which `pageWords` counts as where the user is.
+- **Hash route:** `snapshot.route` is the `#/…` or `#!/…` route without its query. It counts as where the user is, and it is part of the page fingerprint.
+- **Effect:** `pageFingerprint` includes the route and which controls are open, selected, checked, pressed or current.
+- `item`, `dialogName` and `route` are redacted and verified like every other snapshot field (`src/redaction.js`).
+- Not read: clickable elements with no role, tabindex or interactive tag; iframes; closed shadow roots.
 
 ## Measured guidance (Phase 21)
 

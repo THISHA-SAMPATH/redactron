@@ -50,6 +50,8 @@
     if(typeof action.targetType==="string"&&item.type!==action.targetType)return false;
     if(typeof action.targetDestination==="string"&&String(item.destination||"")!==action.targetDestination)return false;
     if(typeof action.targetLayer==="boolean"&&!!item.inActiveLayer!==action.targetLayer)return false;
+    // Phase 25: stricter only. The row or card the planned control belonged to must be the same.
+    if(typeof action.targetItem==="string"&&String(item.item||"")!==action.targetItem)return false;
     return true;
   }
   /**

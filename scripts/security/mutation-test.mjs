@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -302,6 +302,20 @@ const MUTATIONS = [
     find: "const first=planStrength(found)<0?accountHub(snapshot,objective||phase.planningGoal,sequence)||found:found;", replace: "const first=found;" },
   { id: "M125", inv: "P24", what: "'repository' and 'repositories' are not the same word", file: "src/semanticFallback.js",
     find: "ies|es|ed|s|y)$", replace: "ies|es|ed|s)$" },
+  { id: "M126", inv: "P25", what: "a tab switch, toggle or opened menu counts as 'no effect' (state left out of the fingerprint)", file: "src/taskEngine.js",
+    find: "|${elements.length}|${on}`", replace: "|${elements.length}|`" },
+  { id: "M127", inv: "P25", what: "a single-page app's hash route is not evidence of where the user is", file: "src/taskEngine.js",
+    find: `path += " " + decodeURIComponent(String(snapshot?.route || ""))`, replace: `path += " " + decodeURIComponent(String(""))` },
+  { id: "M128", inv: "P25", what: "a re-created control from another row is accepted as the planned one", file: "src/actionGrounder.js",
+    find: `if(typeof action.targetItem==="string"&&String(item.item||"")!==action.targetItem)return false;`, replace: "" },
+  { id: "M129", inv: "P25", what: "a choice's row label is not checked against the page", file: "src/agentLoop.js",
+    find: "if(candidate.place!==undefined&&candidate.place!==choicePlace(element))", replace: "if(candidate.place!==undefined&&false)" },
+  { id: "M130", inv: "P25", what: "a row's name reaches the planner unredacted", file: "src/redaction.js",
+    find: `"testId","item","dialogName"]){`, replace: `"testId","dialogName"]){` },
+  { id: "M131", inv: "P25", what: "a hash route reaches the planner unredacted", file: "src/redaction.js",
+    find: "if(route){const result=redactText(route,", replace: "if(false){const result=redactText(route," },
+  { id: "M132", inv: "P25", what: "the popup is not told a task is paused", file: "src/background.js",
+    find: `agentState.running !== true && currentTask?.state === "PAUSED"`, replace: `false` },
 ];
 
 const filters = process.argv.slice(2);

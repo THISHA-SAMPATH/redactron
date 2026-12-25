@@ -14,7 +14,7 @@
   // re-rendered gets a new rid, so "replaced" now means replaced.
   let idCounter=0;
   const registry=new Map(),ridOf=new WeakMap();
-  let activeLayer=null;
+  let activeLayer=null,activeLayerName="";
   function parentOrHost(node){if(node?.parentElement)return node.parentElement;try{return node?.getRootNode?.().host||null;}catch{return null;}}
   function isRedactronUi(node){for(let current=node;current;current=parentOrHost(current))if(current.getAttribute?.("data-redactron-ui")==="true")return true;return false;}
   function collectOpenRoots(root,roots=[root],seen=new Set([root])){let all=[];try{all=Array.from(root.querySelectorAll("*"));}catch{}for(const node of all){if(isRedactronUi(node))continue;const child=node.shadowRoot;if(child&&!seen.has(child)){seen.add(child);roots.push(child);collectOpenRoots(child,roots,seen);}}return roots;}
@@ -63,14 +63,54 @@
     const name=normalize(landmark?.getAttribute("aria-label")||landmark?.getAttribute("aria-labelledby")?.split(/\s+/).map(id=>{try{return landmark.getRootNode?.().getElementById?.(id)?.innerText||document.getElementById(id)?.innerText||"";}catch{return"";}}).join(" ")||heading?.innerText||"").slice(0,80);
     return name;
   }
+  // Phase 25: what state a control is in, from ARIA and native state only, as fixed values (never page text). Without it
+  // the planner could not tell an open menu, a selected tab or a toggle that is already on, and a tab switch that left
+  // the address and headings alone looked like "no effect".
+  const TRI=value=>value==="true"?true:value==="false"?false:value==="mixed"?"mixed":undefined;
+  const CURRENT=new Set(["page","step","location","date","time","true"]);
+  function controlState(el){
+    const state={},attr=name=>el.getAttribute?.(name);
+    const expanded=TRI(attr("aria-expanded"));if(expanded!==undefined)state.expanded=expanded;
+    const selected=TRI(attr("aria-selected"));if(selected!==undefined)state.selected=selected;
+    const pressed=TRI(attr("aria-pressed"));if(pressed!==undefined)state.pressed=pressed;
+    const native=el.tagName?.toLowerCase()==="input"&&["checkbox","radio"].includes(String(el.type||"").toLowerCase());
+    const checked=native?!!el.checked:TRI(attr("aria-checked"));if(checked!==undefined)state.checked=checked;
+    const current=String(attr("aria-current")||"").toLowerCase();if(CURRENT.has(current))state.current=current;
+    return state;
+  }
+  // Phase 25: the row or card a control belongs to ("Delete" in the row for "Quarterly report"). Five identical
+  // buttons in five rows used to be indistinguishable. Only the item's own name: its label, its heading, or for a table
+  // row its first cell; never the whole row's text. Empty when the control is the item's name itself.
+  const ITEM_SELECTOR="tr,[role='row'],li,[role='listitem'],article,[role='article']";
+  function itemContext(el,ownName){
+    const normalize=value=>String(value||"").replace(/\s+/g," ").trim();
+    let item=null;try{item=el.parentElement?.closest?.(ITEM_SELECTOR)||null;}catch{}
+    if(!item)return"";
+    let name=normalize(item.getAttribute("aria-label"));
+    if(!name){const heading=item.querySelector?.("h1,h2,h3,h4,h5,h6,[role='heading']");if(heading&&!heading.contains(el))name=normalize(heading.innerText||heading.textContent);}
+    const isRow=item.tagName.toLowerCase()==="tr"||item.getAttribute("role")==="row";
+    if(!name&&isRow){const cell=item.querySelector?.("th,td,[role='cell'],[role='gridcell'],[role='rowheader']");if(cell&&!cell.contains(el))name=normalize(cell.innerText||cell.textContent);}
+    name=name.slice(0,80);
+    return name&&name.toLocaleLowerCase()!==normalize(ownName).toLocaleLowerCase()?name:"";
+  }
+  // Phase 25: the open dialog's own name, so "the dialog that opened is the one asked for" is evidence (src/taskEngine.js
+  // pageWords reads it; nothing filled it before).
+  function layerName(layer){
+    if(!layer)return"";const normalize=value=>String(value||"").replace(/\s+/g," ").trim();
+    const labelled=(layer.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean).map(id=>{try{return normalize(layer.getRootNode?.().getElementById?.(id)?.innerText||document.getElementById(id)?.innerText);}catch{return"";}}).join(" ");
+    const heading=layer.querySelector?.("h1,h2,h3,h4,h5,h6,[role='heading']");
+    return normalize(layer.getAttribute("aria-label")||labelled||heading?.innerText||heading?.textContent||"").slice(0,120);
+  }
   function describeElement(el){
     let rid=ridOf.get(el);if(!rid||registry.get(rid)!==el){if(idCounter>=99999999)idCounter=0;rid=`r${idCounter++}`;ridOf.set(el,rid);}registry.set(rid,el);const rect=el.getBoundingClientRect();
     const safeValue=isSensitive(el)?"":("value" in el?String(el.value||""):"");
-    const role=el.getAttribute("role")||implicitRole(el),name=accessibleName(el),placeholder=el.getAttribute("placeholder")||"",context=landmarkContext(el);
+    const role=el.getAttribute("role")||implicitRole(el),name=accessibleName(el),placeholder=el.getAttribute("placeholder")||"",context=landmarkContext(el),item=itemContext(el,name);
     const label=[placeholder,safeValue].filter(Boolean).join(" ").slice(0,120);
-    const semanticDescriptor=`${role}: ${name||""}${label?` (${label})`:""}${context?` (in ${context})`:""}`.slice(0,320);
+    // "(in …)" stays last: the planner and the grounder read the place from the end of the descriptor.
+    const semanticDescriptor=`${role}: ${name||""}${label?` (${label})`:""}${item?` (item ${item})`:""}${context?` (in ${context})`:""}`.slice(0,320);
+    const inLayer=!!activeLayer&&isDescendantOf(el,activeLayer);
     let destination="";try{const owner="form" in el&&el.form!==undefined?el.form:el.closest?.("form");const raw=el.tagName.toLowerCase()==="a"?el.getAttribute("href"):owner?.getAttribute("action");if(raw){const url=new URL(raw,location.href);destination=url.origin+url.pathname;}}catch{}
-    return {rid,tag:el.tagName.toLowerCase(),role,accessibleName:name.slice(0,120),label:name.slice(0,120),semanticDescriptor,text:(el.innerText||"").replace(/\s+/g," ").trim().slice(0,200),value:safeValue.slice(0,120),placeholder:placeholder.slice(0,120),destination,type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled,readOnly:!!el.readOnly,inMain:typeof el.closest==="function"&&!!el.closest("main"),inActiveLayer:!!activeLayer&&isDescendantOf(el,activeLayer),position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
+    return {rid,tag:el.tagName.toLowerCase(),role,accessibleName:name.slice(0,120),label:name.slice(0,120),semanticDescriptor,text:(el.innerText||"").replace(/\s+/g," ").trim().slice(0,200),value:safeValue.slice(0,120),placeholder:placeholder.slice(0,120),destination,type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled||el.getAttribute("aria-disabled")==="true",readOnly:!!el.readOnly,inMain:typeof el.closest==="function"&&!!el.closest("main"),inActiveLayer:inLayer,...(inLayer&&activeLayerName?{dialogName:activeLayerName}:{}),...(item?{item}:{}),state:controlState(el),position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
   }
   function isDescendantOf(node,ancestor){for(let current=node;current;current=parentOrHost(current))if(current===ancestor)return true;return false;}
   function implicitRole(el){const t=el.tagName.toLowerCase();if(t==="a")return "link";if(t==="button")return "button";if(t==="input")return ["checkbox","radio"].includes(el.type)?el.type:"textbox";if(t==="select")return "combobox";if(t==="textarea")return "textbox";return "generic";}
@@ -78,16 +118,21 @@
     for(const[rid,node]of registry)if(!node?.isConnected)registry.delete(rid);
     const roots=collectOpenRoots(document),nodes=collectAcrossOpenRoots(INTERACTIVE_SELECTOR,roots),layers=collectAcrossOpenRoots(ACTIVE_LAYER_SELECTOR,roots).filter(layer=>isVisible(layer));
     activeLayer=layers.length?layers.reduce((top,layer)=>{let zi=0,topZi=0;try{zi=Number.parseInt(window.getComputedStyle(layer).zIndex,10)||0;topZi=Number.parseInt(window.getComputedStyle(top).zIndex,10)||0;}catch{}return zi>=topZi?layer:top;}):null;
+    activeLayerName=layerName(activeLayer);
     const elements=nodes.filter(el=>!isSensitive(el)&&isVisible(el)).slice(0,opts.maxElements||250).map(describeElement);
     const headings=collectAcrossOpenRoots("h1,h2,h3,[role='heading']",roots).filter(isVisible).slice(0,30).map(node=>(node.innerText||node.textContent||"").replace(/\s+/g," ").trim().slice(0,120)).filter(Boolean);
-    return {url:opts.includeUrl===false?undefined:location.origin+location.pathname,title:document.title||"",headings,elements,capturedAt:Date.now()};
+    // Phase 25: a hash route ("#/settings/billing") is where a single-page app is; its query part is left out (it often
+    // holds values). Redacted with the rest of the snapshot.
+    const hash=String(location.hash||""),route=/^#!?\//.test(hash)?hash.replace(/^#!?/,"").split("?")[0].slice(0,200):"";
+    return {url:opts.includeUrl===false?undefined:location.origin+location.pathname,...(route&&opts.includeUrl!==false?{route}:{}),title:document.title||"",headings,elements,capturedAt:Date.now()};
   }
   async function extractSnapshot(opts={}){
     const raw=extractRawSnapshot(opts),texts=[];
     if(raw.title)texts.push({key:"title",text:raw.title.slice(0,2000)});
     if(raw.url)texts.push({key:"url",text:raw.url.slice(0,2000)});
+    if(raw.route)texts.push({key:"route",text:raw.route.slice(0,2000)});
     (raw.headings||[]).forEach((text,index)=>{if(text)texts.push({key:`heading:${index}`,text:text.slice(0,1000)});});
-    raw.elements.forEach((element,index)=>{for(const field of ["text","accessibleName","label","value","placeholder","testId"]){if(typeof element[field]==="string"&&element[field])texts.push({key:`${index}:${field}`,text:element[field].slice(0,2000)});}});
+    raw.elements.forEach((element,index)=>{for(const field of ["text","accessibleName","label","value","placeholder","testId","item","dialogName"]){if(typeof element[field]==="string"&&element[field])texts.push({key:`${index}:${field}`,text:element[field].slice(0,2000)});}});
     let ner={status:"fallback_rules_only",code:"MODEL_NOT_INSTALLED",spans:{}};
     if(texts.length&&typeof opts.detectSensitive==="function")try{ner=await opts.detectSensitive(texts)||ner;}catch{ner={status:"fallback_rules_only",code:"LOCAL_DETECTOR_UNAVAILABLE",spans:{}};}
     const {snapshot,hits,verified}=window.Redactron.redactSnapshot(raw,ner?.status==="ready"?ner.spans:{},{literals:typeof opts.vault?.literals==="function"?opts.vault.literals():[]});

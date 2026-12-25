@@ -10,7 +10,7 @@ export default function ActivityLog({ entries, redactedCount, audit }) {
     <section className="r-stack" aria-labelledby="activityHeading">
       <div className="r-row log-header">
         <h2 id="activityHeading">Activity</h2>
-        <span className="r-hint">{redactedCount} hidden · receipts {audit?.count || 0}{audit?.valid ? "" : " (check failed, see settings)"}</span>
+        <span className="r-hint">{redactedCount} hidden on the last page read · receipts {audit?.count || 0}{audit?.valid ? "" : " (check failed, see settings)"}</span>
       </div>
       <ol className="log" role="log" aria-live="polite" aria-label="Activity">
         {entries.length === 0 && <li className="r-hint log-empty">No activity yet.</li>}

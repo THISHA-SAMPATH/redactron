@@ -2,7 +2,7 @@
 // planning, one approved action at a time, reading the page again after each, verifying each step, recovery,
 // pause/resume, cancellation, restarts, origin changes, stale approvals and a final step left to the user.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { control, makeWorld, waitFor, settle, boot, drive, start } from "./fixtures/taskWorld.js";
+import { control, makeWorld, waitFor, settle, boot, drive, start, POPUP } from "./fixtures/taskWorld.js";
 
 const EMAIL = "carol.collab@example.test";
 const ORIGIN = "https://hub.test";
@@ -111,6 +111,8 @@ describe("multi-step tasks from one instruction (real worker, mocked site)", { t
     expect(final.task).toMatchObject({ state: "PAUSED", canResume: true, done: 2 });
     expect(final.task.steps[2].outcome).toMatch(/looked on this page .* found nothing for .*Resume looks again/);
     expect(final.last.code).toBe("NO_SAFE_ACTION");
+    // Phase 25: the popup is told a task is paused (step numbers only), instead of showing an idle guide.
+    await expect(world.message({ type: "GET_AGENT_STATE" }, POPUP)).resolves.toEqual({ running: false, pausedTask: { step: 3, total: 4 } });
     world.tab.url = `${ORIGIN}/me/redactron/settings/access`; // the user navigates by hand
     panel.send({ type: "RESUME" });
     await waitFor(() => panel.last()?.running, "resumed");

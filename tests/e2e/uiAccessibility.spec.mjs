@@ -16,7 +16,7 @@ const STUB = () => {
   window.chrome = {
     runtime: {
       id: "test", connect: () => ({ onMessage: { addListener: fn => { onMessage = fn; } }, onDisconnect: { addListener() {} }, postMessage: m => sent.push(m), disconnect() {} }),
-      sendMessage: async m => { sent.push(m); if (m.type === "GET_AGENT_STATE") return { running: false }; if (m.type === "GET_GOVERNANCE_STATUS") return { planner: "built-in", audit: { valid: true, count: 3 } }; if (m.type === "GET_DETECTION_STATUS") return { status: "fallback_rules_only" }; if (m.type === "SCAN_EXPOSURE") return { ok: true, count: 2, findings: [{ id: "a", area: "localStorage", entityCounts: { EMAIL: 1 } }, { id: "b", area: "sessionStorage", entityCounts: { PHONE: 1 } }] }; return { ok: true }; },
+      sendMessage: async m => { sent.push(m); if (m.type === "GET_AGENT_STATE") return window.__agentState || { running: false }; if (m.type === "GET_GOVERNANCE_STATUS") return { planner: "built-in", audit: { valid: true, count: 3 } }; if (m.type === "GET_DETECTION_STATUS") return { status: "fallback_rules_only" }; if (m.type === "SCAN_EXPOSURE") return { ok: true, count: 2, findings: [{ id: "a", area: "localStorage", entityCounts: { EMAIL: 1 } }, { id: "b", area: "sessionStorage", entityCounts: { PHONE: 1 } }] }; return { ok: true }; },
       onMessage: { addListener() {}, removeListener() {} },
     },
     // Phase 17: a tab Chrome has granted access to (after the icon click) has a readable URL; without one the popup
@@ -39,9 +39,10 @@ const horizontalOverflow = page => page.evaluate(() => document.scrollingElement
 let browser;
 test.beforeAll(async () => { browser = await chromium.launch({ headless: true }); });
 test.afterAll(async () => { await browser?.close(); });
-async function open(url, { width = 360, height = 800, colorScheme = "light", reducedMotion = "no-preference" } = {}) {
+async function open(url, { width = 360, height = 800, colorScheme = "light", reducedMotion = "no-preference", agentState = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion });
   await context.addInitScript(STUB);
+  if (agentState) await context.addInitScript(state => { window.__agentState = state; }, agentState);
   const page = await context.newPage(); await page.goto(url); return { page, context };
 }
 
@@ -110,6 +111,21 @@ test("popup: labelled goal field, status chip with a word, storage removal needs
   expect(await page.evaluate(() => window.__sent.filter(m => m.type === "SCRUB_EXPOSURE").map(m => m.ids))).toEqual([["a", "b"]]);
   expect(await unnamedControls(page)).toEqual([]);
   await context.close();
+});
+
+// Phase 25: a paused task is shown in the popup (step numbers only) with a way to the side panel; malformed numbers are
+// not shown at all.
+test("popup: a paused task is not shown as idle; only well-formed step numbers are shown", async () => {
+  const { page, context } = await open(POPUP, { agentState: { running: false, pausedTask: { step: 3, total: 4 } } });
+  await expect(page.getByText("A task is paused at step 3 of 4. Resume or stop it in the side panel; starting a new goal replaces it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "open side panel" })).toBeVisible();
+  await expect(page.locator(".r-chip")).toHaveText("Task paused");
+  expect(await unnamedControls(page)).toEqual([]);
+  await context.close();
+  const bad = await open(POPUP, { agentState: { running: false, pausedTask: { step: "<b>x</b>", total: 99 } } });
+  await expect(bad.page.locator(".r-chip")).toHaveText("Ready");
+  await expect(bad.page.getByText(/A task is paused/)).toHaveCount(0);
+  await bad.context.close();
 });
 
 test("reduced motion: the only animation (the busy spinner) is switched off", async () => {

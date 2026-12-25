@@ -34,12 +34,16 @@ export default function App() {
   const [exposureFindings, setExposureFindings] = useState([]);
   const [storageChecked, setStorageChecked] = useState(false);
   const [awaitingDecision, setAwaitingDecision] = useState(false);
+  const [pausedTask, setPausedTask] = useState(null);
   // Phase 16: "checking" until the worker answers once, then "ready" or "unavailable" (never an endless spinner).
   const [connection, setConnection] = useState("checking");
   // Phase 9: the popup shows the worker's real state instead of guessing it from log entries.
   const syncAgentState = useCallback(() => ask({ type: "GET_AGENT_STATE" }).then(state => {
     if (state?.code === "WORKER_UNAVAILABLE") { setConnection("unavailable"); return; }
     setConnection("ready"); setRunning(state?.running === true); setAwaitingDecision(state?.awaitingDecision === true);
+    // Phase 25: only two small numbers are accepted; anything else means "no paused task".
+    const paused = state?.pausedTask, ok = n => Number.isSafeInteger(n) && n > 0 && n <= 20;
+    setPausedTask(state?.running !== true && ok(paused?.step) && ok(paused?.total) && paused.step <= paused.total ? { step: paused.step, total: paused.total } : null);
   }), []);
 
   const toggleSettings = () => {
@@ -63,7 +67,8 @@ export default function App() {
       const entry = msg.entry;
       if (entry.type === "redaction" && entry.detail) {
         const count = Object.values(entry.detail).reduce((a, b) => a + b, 0);
-        setRedactedCount((c) => c + count);
+        // Phase 25: values hidden in the latest page read. Summing every read counted the same value once per read.
+        setRedactedCount(count);
       }
       // The worker attaches fixed catalogue text (src/userMessages.js); the popup never shows raw codes as the message.
       const text = entry.code === "REDACTION_COMPLETE" ? `Redacted ${Number(entry.count) || 0} sensitive value(s) before planning.` : (typeof entry.message === "string" && entry.message) || userMessage(entry.code);
@@ -181,7 +186,7 @@ export default function App() {
 
   return (
     <div className="app r-stack">
-      <Header settingsOpen={settingsOpen} onToggleSettings={toggleSettings} running={running} awaitingDecision={awaitingDecision} detectionStatus={detectionStatus} connection={connection} page={page} />
+      <Header settingsOpen={settingsOpen} onToggleSettings={toggleSettings} running={running} awaitingDecision={awaitingDecision} detectionStatus={detectionStatus} connection={connection} page={page} paused={!!pausedTask} />
       <StatusBanner connection={connection} page={page} running={running} onRetry={() => { setConnection("checking"); syncAgentState(); }} />
       <SettingsPanel open={settingsOpen} detectionStatus={detectionStatus} governance={governance} onRefreshGovernance={refreshGovernance}
         diagnostics={{ version: chrome.runtime.getManifest?.().version, userAgent: navigator.userAgent, connection, page, running, awaitingDecision, entries }} />
@@ -194,6 +199,7 @@ export default function App() {
         onStart={startAgent}
         onOpenPanel={reopenApprovalPanel}
         awaitingDecision={awaitingDecision}
+        pausedTask={pausedTask}
         onStop={stopAgent}
       />
       <PageTools

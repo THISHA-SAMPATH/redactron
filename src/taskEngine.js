@@ -411,6 +411,10 @@ function pageWords(snapshot) {
   try {
     path = decodeURIComponent(new URL(snapshot?.url).pathname).replace(/[-_/]+/g, " ");
   } catch {}
+  // Phase 25: a single-page app's hash route ("#/settings/billing") is where the user is, like the path.
+  try {
+    path += " " + decodeURIComponent(String(snapshot?.route || "")).replace(/[-_/]+/g, " ");
+  } catch {}
   // Where the user is: title, main heading, path and an open dialog's name. Links and buttons elsewhere on the page
   // are where the guide could go, not where it is, so they do not count. Nor do later headings: Wikipedia's Main Page
   // has "Help us improve this article!", which is not the Help page (live finding).
@@ -457,11 +461,22 @@ export function topicShown(topic, snapshot, effectiveLabels = []) {
 export function pageFingerprint(snapshot) {
   // The number of controls counts too: a section that expands in place (a sidebar group) adds controls, and that is
   // an effect, even though the address, title and headings stay the same.
+  // Phase 25: also the hash route and which controls are open, selected, checked, pressed or current. A tab switch,
+  // a toggle or an expanded menu changes these and nothing else, and used to count as "no effect".
   const elements = snapshot?.elements || [],
     layer = elements.filter(el => el.inActiveLayer).length;
-  return `${snapshot?.url || ""}|${snapshot?.title || ""}|${(snapshot?.headings || []).slice(0, 8).join("/")}|${layer}|${elements.length}`.slice(
+  const on = elements
+    .filter(el => el.state && typeof el.state === "object")
+    .map(el => {
+      const s = el.state;
+      const flags = `${s.expanded === true ? "e" : ""}${s.selected === true ? "s" : ""}${s.checked === true ? "c" : s.checked === "mixed" ? "m" : ""}${s.pressed === true ? "p" : ""}${s.current ? "u" : ""}`;
+      return flags ? `${el.rid}:${flags}` : "";
+    })
+    .filter(Boolean)
+    .join(",");
+  return `${snapshot?.url || ""}|${snapshot?.route || ""}|${snapshot?.title || ""}|${(snapshot?.headings || []).slice(0, 8).join("/")}|${layer}|${elements.length}|${on}`.slice(
     0,
-    600
+    1200
   );
 }
 /** Labels of this step's actions that changed the page: only those count as evidence that the step got somewhere. */

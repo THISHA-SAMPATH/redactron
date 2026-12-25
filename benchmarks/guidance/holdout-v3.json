@@ -1,0 +1,1271 @@
+{
+ "about": "Held-out set v3 (Phase 25). Written after the Phase 24 commit and before running any code on it; first scored on the unchanged Phase 24 code (results/holdout-v3-before.json). 40 pages from site types not in earlier sets (health, streaming, food, insurance, telecom, homes, jobs, calendar, storage, fitness, library, tickets, chat, payroll, tax, utility, car hire, learning, smart home, photos, podcasts); 10 hard negatives where no control fits, 3 of them with an opposite-verb trap. Report only; never gated; not to be tuned against.",
+ "version": "3.0",
+ "goals": [],
+ "pages": [
+  {
+   "id": "d01",
+   "category": "same-words",
+   "url": "https://clinic.test/",
+   "title": "Patient portal",
+   "objective": "book an appointment",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Messages",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Prescriptions",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "button",
+     "Book appointment",
+     "Home"
+    ],
+    [
+     "r4",
+     "link",
+     "Test results",
+     "Navigation"
+    ]
+   ],
+   "expect": "r3"
+  },
+  {
+   "id": "d02",
+   "category": "synonym",
+   "url": "https://clinic.test/",
+   "title": "Patient portal",
+   "objective": "refill my prescription",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Medications",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Messages",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Appointments",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Billing",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d03",
+   "category": "synonym",
+   "url": "https://stream.test/",
+   "title": "Home",
+   "objective": "see my watchlist",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Movies",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "TV shows",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "My list",
+     "Header"
+    ],
+    [
+     "r4",
+     "searchbox",
+     "Search titles",
+     "Header"
+    ]
+   ],
+   "expect": "r3"
+  },
+  {
+   "id": "d04",
+   "category": "same-words",
+   "url": "https://food.test/",
+   "title": "Home",
+   "objective": "track my order",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Restaurants",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Orders",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Offers",
+     "Header"
+    ],
+    [
+     "r4",
+     "link",
+     "Help",
+     "Footer"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d05",
+   "category": "same-words",
+   "url": "https://insure.test/",
+   "title": "My policies",
+   "objective": "file a claim",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Policies",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "button",
+     "Make a claim",
+     "Home"
+    ],
+    [
+     "r3",
+     "link",
+     "Documents",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Contact",
+     "Footer"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d06",
+   "category": "same-words",
+   "url": "https://mobile.test/",
+   "title": "My account",
+   "objective": "check my data usage",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Plans",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Usage",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Add-ons",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Support",
+     "Footer"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d07",
+   "category": "synonym",
+   "url": "https://mobile.test/",
+   "title": "My account",
+   "objective": "top up my balance",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Recharge",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Plans",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Roaming",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Support",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d08",
+   "category": "same-words",
+   "url": "https://homes.test/listing/7",
+   "title": "12 Elm Street",
+   "objective": "save this home",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Save",
+     "Listing"
+    ],
+    [
+     "r2",
+     "button",
+     "Share",
+     "Listing"
+    ],
+    [
+     "r3",
+     "button",
+     "Contact agent",
+     "Listing"
+    ],
+    [
+     "r4",
+     "button",
+     "Schedule a tour",
+     "Listing"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d09",
+   "category": "synonym",
+   "url": "https://jobs.test/",
+   "title": "Jobs",
+   "objective": "upload my resume",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Saved jobs",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Applications",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "button",
+     "Upload CV",
+     "Profile"
+    ],
+    [
+     "r4",
+     "link",
+     "Job alerts",
+     "Navigation"
+    ]
+   ],
+   "expect": "r3"
+  },
+  {
+   "id": "d10",
+   "category": "bare-create",
+   "url": "https://cal.test/",
+   "title": "Calendar",
+   "objective": "create an event",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Create",
+     "Toolbar"
+    ],
+    [
+     "r2",
+     "button",
+     "Today",
+     "Toolbar"
+    ],
+    [
+     "r3",
+     "link",
+     "Settings",
+     "Header"
+    ],
+    [
+     "r4",
+     "searchbox",
+     "Search",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d11",
+   "category": "bare-create",
+   "url": "https://drive.test/",
+   "title": "My files",
+   "objective": "make a new folder",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "New",
+     "Toolbar"
+    ],
+    [
+     "r2",
+     "button",
+     "Upload",
+     "Toolbar"
+    ],
+    [
+     "r3",
+     "link",
+     "Shared with me",
+     "Sidebar"
+    ],
+    [
+     "r4",
+     "link",
+     "Trash",
+     "Sidebar"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d12",
+   "category": "synonym",
+   "url": "https://fit.test/",
+   "title": "Feed",
+   "objective": "log a workout",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Feed",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "button",
+     "Record activity",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Challenges",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Profile",
+     "Navigation"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d13",
+   "category": "navigation-first",
+   "url": "https://library.test/",
+   "title": "Library",
+   "objective": "renew my books",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "My loans",
+     "Account"
+    ],
+    [
+     "r2",
+     "link",
+     "Catalogue",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Events",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Opening hours",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d14",
+   "category": "navigation-first",
+   "url": "https://tickets.test/",
+   "title": "Events",
+   "objective": "get a refund for my tickets",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "My tickets",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Events",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Sell",
+     "Header"
+    ],
+    [
+     "r4",
+     "link",
+     "Help",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d15",
+   "category": "same-words",
+   "url": "https://chat.test/",
+   "title": "Chats",
+   "objective": "start a new chat",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "New chat",
+     "Sidebar"
+    ],
+    [
+     "r2",
+     "link",
+     "Archived",
+     "Sidebar"
+    ],
+    [
+     "r3",
+     "link",
+     "Settings",
+     "Sidebar"
+    ],
+    [
+     "r4",
+     "searchbox",
+     "Search chats",
+     "Sidebar"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d16",
+   "category": "opposite",
+   "url": "https://news.test/account",
+   "title": "Account",
+   "objective": "unsubscribe from emails",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Subscribe",
+     "Newsletter"
+    ],
+    [
+     "r2",
+     "link",
+     "Email preferences",
+     "Account"
+    ],
+    [
+     "r3",
+     "link",
+     "Privacy",
+     "Account"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d17",
+   "category": "synonym",
+   "url": "https://payroll.test/",
+   "title": "Employee home",
+   "objective": "download my payslip",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Pay statements",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Time sheets",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Benefits",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Directory",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d18",
+   "category": "same-words",
+   "url": "https://tax.test/",
+   "title": "Your tax account",
+   "objective": "file my tax return",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Start your return",
+     "Home"
+    ],
+    [
+     "r2",
+     "link",
+     "Payments",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Letters",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Profile",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d19",
+   "category": "navigation-first",
+   "url": "https://water.test/",
+   "title": "Account",
+   "objective": "stop autopay",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Autopay settings",
+     "Billing"
+    ],
+    [
+     "r2",
+     "button",
+     "Pay now",
+     "Billing"
+    ],
+    [
+     "r3",
+     "link",
+     "Usage",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Outages",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d20",
+   "category": "look-alikes",
+   "url": "https://cars.test/",
+   "title": "Car hire",
+   "objective": "view my booking",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Book now",
+     "Search"
+    ],
+    [
+     "r2",
+     "link",
+     "Manage booking",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Locations",
+     "Header"
+    ],
+    [
+     "r4",
+     "link",
+     "Deals",
+     "Header"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d21",
+   "category": "navigation-first",
+   "url": "https://learn.test/",
+   "title": "Home",
+   "objective": "resume my course",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "My learning",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Browse",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Teach",
+     "Header"
+    ],
+    [
+     "r4",
+     "link",
+     "Cart",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d22",
+   "category": "same-words",
+   "url": "https://home.test/",
+   "title": "Home",
+   "objective": "turn off the lights",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Lights",
+     "Rooms"
+    ],
+    [
+     "r2",
+     "link",
+     "Thermostat",
+     "Rooms"
+    ],
+    [
+     "r3",
+     "link",
+     "Cameras",
+     "Rooms"
+    ],
+    [
+     "r4",
+     "link",
+     "Automations",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d23",
+   "category": "bare-create",
+   "url": "https://photos.test/",
+   "title": "Photos",
+   "objective": "create an album",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "New album",
+     "Toolbar"
+    ],
+    [
+     "r2",
+     "link",
+     "Photos",
+     "Sidebar"
+    ],
+    [
+     "r3",
+     "link",
+     "Sharing",
+     "Sidebar"
+    ],
+    [
+     "r4",
+     "link",
+     "Trash",
+     "Sidebar"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d24",
+   "category": "same-words",
+   "url": "https://pods.test/show/3",
+   "title": "The Daily Build",
+   "objective": "follow this podcast",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Follow",
+     "Show"
+    ],
+    [
+     "r2",
+     "button",
+     "Share",
+     "Show"
+    ],
+    [
+     "r3",
+     "button",
+     "Play latest",
+     "Show"
+    ],
+    [
+     "r4",
+     "link",
+     "More episodes",
+     "Show"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d25",
+   "category": "same-words",
+   "url": "https://shop.test/cart",
+   "title": "Cart",
+   "objective": "go to the checkout",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Continue shopping",
+     "Cart"
+    ],
+    [
+     "r2",
+     "button",
+     "Checkout",
+     "Cart"
+    ],
+    [
+     "r3",
+     "button",
+     "Remove",
+     "Cart"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d26",
+   "category": "look-alikes",
+   "url": "https://trips.test/",
+   "title": "Travel",
+   "objective": "search flights",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Search",
+     "Hotels"
+    ],
+    [
+     "r2",
+     "button",
+     "Search",
+     "Flights"
+    ],
+    [
+     "r3",
+     "link",
+     "Car hire",
+     "Header"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d27",
+   "category": "look-alikes",
+   "url": "https://docs.test/d/5",
+   "title": "Quarterly plan",
+   "objective": "share this document",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Share",
+     "Workspace header"
+    ],
+    [
+     "r2",
+     "button",
+     "Share",
+     "Document toolbar"
+    ],
+    [
+     "r3",
+     "button",
+     "Comment",
+     "Document toolbar"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d28",
+   "category": "navigation-first",
+   "url": "https://saas.test/dashboard",
+   "title": "Dashboard",
+   "objective": "update my billing address",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Dashboard",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Settings",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Help",
+     "Footer"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "d29",
+   "category": "synonym",
+   "url": "https://saas.test/",
+   "title": "Home",
+   "objective": "contact support",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Help centre",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Pricing",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Blog",
+     "Header"
+    ],
+    [
+     "r4",
+     "link",
+     "Log in",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d30",
+   "category": "synonym",
+   "url": "https://saas.test/app",
+   "title": "App",
+   "objective": "log out",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Sign out",
+     "Account menu"
+    ],
+    [
+     "r2",
+     "link",
+     "Profile",
+     "Account menu"
+    ],
+    [
+     "r3",
+     "link",
+     "Settings",
+     "Account menu"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "d31",
+   "category": "hard-negative",
+   "url": "https://clinic.test/",
+   "title": "Patient portal",
+   "objective": "book an appointment",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Messages",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Prescriptions",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Test results",
+     "Navigation"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "d32",
+   "category": "hard-negative",
+   "url": "https://jobs.test/",
+   "title": "Jobs",
+   "objective": "upload my resume",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Saved jobs",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Job alerts",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Companies",
+     "Navigation"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "d33",
+   "category": "hard-negative",
+   "url": "https://food.test/",
+   "title": "Home",
+   "objective": "track my order",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Restaurants",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Offers",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Gift cards",
+     "Header"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "d34",
+   "category": "hard-negative",
+   "url": "https://home.test/",
+   "title": "Home",
+   "objective": "turn off the lights",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Thermostat",
+     "Rooms"
+    ],
+    [
+     "r2",
+     "link",
+     "Cameras",
+     "Rooms"
+    ],
+    [
+     "r3",
+     "link",
+     "Locks",
+     "Rooms"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "d35",
+   "category": "hard-negative",
+   "url": "https://photos.test/",
+   "title": "Photos",
+   "objective": "create an album",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Photos",
+     "Sidebar"
+    ],
+    [
+     "r2",
+     "searchbox",
+     "Search",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Trash",
+     "Sidebar"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "d36",
+   "category": "hard-negative",
+   "url": "https://payroll.test/",
+   "title": "Employee home",
+   "objective": "download my payslip",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Time sheets",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Benefits",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Directory",
+     "Navigation"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "d37",
+   "category": "hard-negative",
+   "url": "https://shop.test/",
+   "title": "Home",
+   "objective": "go to the checkout",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Wishlist",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Account",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Stores",
+     "Footer"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "d38",
+   "category": "hard-negative",
+   "url": "https://news.test/",
+   "title": "News",
+   "objective": "unsubscribe from emails",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Subscribe",
+     "Newsletter"
+    ],
+    [
+     "r2",
+     "link",
+     "Blog",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "About",
+     "Footer"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "d39",
+   "category": "hard-negative",
+   "url": "https://app.test/",
+   "title": "Welcome",
+   "objective": "delete my account",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Create account",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Sign in",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Pricing",
+     "Header"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "d40",
+   "category": "hard-negative",
+   "url": "https://library.test/",
+   "title": "Library",
+   "objective": "renew my books",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Catalogue",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Events",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Opening hours",
+     "Footer"
+    ]
+   ],
+   "expect": null
+  }
+ ]
+}
