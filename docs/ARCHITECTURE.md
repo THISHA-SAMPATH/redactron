@@ -182,7 +182,7 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:native   # headed; real popup + side panel
-npm run test:mutation # injects 130 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
+npm run test:mutation # injects 142 defects into a temp copy; all must be caught (docs/SECURITY_REVIEW.md)
 npm run bench:corpus; npm run bench:redactron; npm run bench:report   # v2, see benchmarks/README.md
 ```
 
@@ -238,6 +238,16 @@ A rid names one live node for as long as that node is connected (`src/pageStateE
 - **Effect:** `pageFingerprint` includes the route and which controls are open, selected, checked, pressed or current.
 - `item`, `dialogName` and `route` are redacted and verified like every other snapshot field (`src/redaction.js`).
 - Not read: clickable elements with no role, tabindex or interactive tag; iframes; closed shadow roots.
+
+## One goal parser (Phase 26)
+
+- **`src/goalParser.js`** reads a clause's verb, intent and topic. The task planner (`planTask`), the step planner (`decomposeGoal`) and the fill detector (`inferModality`) all use it. Before, they used three word lists and disagreed.
+- **Verbs:** the clause's first verb decides. upload, follow, subscribe, book and reserve add something (create). enable, disable, turn on and turn off change a setting (edit). cancel, unsubscribe and unfollow remove something (delete). download, export and print open, and the step keeps its verb. "resume" means play only for something that plays; otherwise it opens.
+- **Expansion:** only form-creating verbs (create, add, invite, make, generate, build, launch, new) become reach, open-form and commit steps. "follow this podcast" stays one step.
+- **Positions** ("the second draft", "the last order") are not part of a topic. Same-named controls stay a choice in the side panel; Redactron never picks by position.
+- **Typing:** a goal is typed only when its own verb is a typing verb, and the value is what follows it ("search for X" types X).
+- **Search:** a search with no field to type in is a click on a control named for searching. Typing the topic into the search box is a fallback only for open and play steps that are not optional.
+- **Rows:** a row the goal does not name does not change a control's score.
 
 ## Measured guidance (Phase 21)
 

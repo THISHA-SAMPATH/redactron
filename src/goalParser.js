@@ -1,0 +1,102 @@
+// Phase 26: one reader of a goal's words. The task planner (src/taskEngine.js), the step planner (decomposeGoal in
+// src/agentLoop.js) and the fill detector (inferModality in src/semanticFallback.js) used to read goals with three
+// different word lists and disagreed: "upload my resume" was a play request (the noun "resume" was the only verb
+// any of them knew), "search for delete account" was a deletion to one and a search to another, and "download",
+// "cancel", "print" or "export" were no verbs at all. All three now take the clause's verb from here.
+//
+// Pure: works on already-redacted text ([GOAL_<TYPE>_<n>] placeholders), holds nothing, authorizes nothing. What a
+// verb means here only decides how a step is described, verified and planned; every action still needs grounding,
+// policy and its own approval in the side panel.
+
+// Words that start a new step when they follow "and" ("open settings and find collaborators").
+export const VERB = String.raw`open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|type|enter|fill|write|input|search|put|create|add|invite|make|generate|build|launch|new|upload|follow|subscribe|book|reserve|prepare|start|begin|draft|compose|edit|update|change|modify|rename|set|save|enable|disable|turn\s+(?:on|off)|delete|remove|cancel|unsubscribe|unfollow|close|dismiss|hide|skip|play|resume|download|export|print|complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|help`;
+// Canonical verb for each kind of clause. "prepare an invitation" opens the invitation form; it does not send it.
+/** @type {Array<[string, RegExp]>} */
+const INTENTS = [
+  ["handoff", /\b(complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|place\s+(?:the\s+)?order)\b/i],
+  ["fill", /\b(type|enter|fill|write|input|put|search(?:\s+for)?)\b/i],
+  // Phase 26: "upload", "follow", "subscribe", "book" and "reserve" add something, like "create" (consequential).
+  ["create", /\b(create|add|invite|make|generate|build|launch|new|upload|follow|subscribe|book|reserve)\b/i],
+  // Phase 26: "enable", "disable", "turn on" and "turn off" change a setting.
+  ["edit", /\b(edit|update|change|modify|rename|set|save|enable|disable|turn\s+(?:on|off))\b/i],
+  // Phase 21: "close" closes a banner or dialog; "close my account" is a removal (see intentOf).
+  ["dismiss", /\b(dismiss|close|hide|skip)\b/i],
+  // Phase 26: "cancel my subscription", "unsubscribe", "unfollow" remove something.
+  ["delete", /\b(delete|remove|cancel|unsubscribe|unfollow)\b/i],
+  ["play", /\b(play|resume)\b/i],
+  // Phase 26: "download", "export" and "print" get something that is already there; nothing is added or changed.
+  [
+    "open",
+    /\b(open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|prepare|start|begin|draft|compose|download|export|print)\b/i
+  ]
+];
+// Phase 26: the create verbs that mean a new thing made through a form (reach the area, open the form, commit). Other
+// adding verbs ("follow", "book", "upload") are one step in the user's own words.
+export const FORM_CREATE = /^(?:create|add|invite|make|generate|build|launch|new)$/i;
+// Phase 26: verbs that get something already there; a step keeps them in its objective ("download my data", not
+// "open data").
+export const GET_VERB = /^(?:download|export|print)$/i;
+// Phase 26: a position in a list ("the second draft", "the last order") is not part of what is named. Redactron never
+// picks by position: same-named controls stay the user's choice in the side panel.
+const ORDINAL = /^(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|\d{1,3}(?:st|nd|rd|th))$/;
+export const isOrdinal = word => ORDINAL.test(word);
+const TOPIC_NOISE = new Set(
+  "a an the of in on at for with from into onto to my me our your his her its their this that these those it them there here and or then now please navigate go open view show see access visit browse find locate look click select choose tap press switch prepare start begin compose page section tab menu link button new could would can you i want like".split(
+    " "
+  )
+);
+export const WORD = /[\p{L}\p{N}]+/gu;
+export const PLACEHOLDER = /\[GOAL_[A-Z][A-Z0-9_]*_\d+\]/g;
+// Phase 26: "resume" plays only something that plays; "resume my course" or "resume my application" opens it.
+const MEDIA =
+  /\b(songs?|tracks?|music|videos?|episodes?|podcasts?|shows?|movies?|films?|audio|albums?|playlists?|radio|stream|playback|watching|listening)\b/i;
+
+// Phase 21: the clause's own verb decides, which is the first one in it: "find the send money page" opens a page
+// (it used to be a hand-off, because "send" was checked first), "open the new arrivals" opens, not creates.
+const OVERLAY =
+  /\b(banner|dialog|pop-?up|modal|notice|message|tour|welcome|cookies?|announcement|overlay|prompt|notifications?|tips?|alert|survey|ads?|sidebar|panel|menu|drawer|toast|consent)\b/i;
+/** @returns {{intent:string,index:number,word:string}|null} the first verb in the clause. */
+export function leadingVerb(clause) {
+  let best = null;
+  for (const [intent, pattern] of INTENTS) {
+    const match = pattern.exec(String(clause || ""));
+    if (match && (!best || match.index < best.index)) best = { intent, index: match.index, word: match[1] };
+  }
+  return best;
+}
+export function intentOf(clause) {
+  const verb = leadingVerb(clause);
+  if (!verb) return "open";
+  // "close my account" removes something; only a banner, dialog or the like is dismissed.
+  if (verb.intent === "dismiss" && !OVERLAY.test(clause)) return /close/i.test(verb.word) ? "delete" : "open";
+  if (verb.intent === "play" && /^resume$/i.test(verb.word) && !MEDIA.test(clause)) return "open";
+  return verb.intent;
+}
+// The clause without its own verb: "delete the old board" -> "the old board".
+export function withoutVerb(clause) {
+  const text = String(clause || ""),
+    verb = leadingVerb(text);
+  return verb ? text.slice(0, verb.index) + " " + text.slice(verb.index + verb.word.length) : text;
+}
+// Words that name no target: "do it", "fix this", "click the button", "go there".
+const VAGUE = new Set(
+  "do fix this that thing things something stuff one ones there here whatever which what".split(" ")
+);
+// The words the step's objective is written in for the planner (src/agentLoop.js), which already understands
+// "open X", "create X", "type V into X" and so on.
+export const POLITE = /\b(help\s+me|please|can\s+you|could\s+you|i\s+want\s+to|i'd\s+like\s+to|for\s+me)\b/gi;
+export const tidy = text => text.replace(POLITE, " ").replace(/\s+/g, " ").trim();
+export function topicOf(clause) {
+  // "help me complete it": the phrase is filler, but "open help" names the Help pages.
+  const text = clause
+    .replace(PLACEHOLDER, " ")
+    .replace(/\bhelp\s+me\b/gi, " ")
+    .replace(POLITE, " ");
+  // Phase 21: only the clause's own verb is dropped; a later verb is part of what it names ("the send money page",
+  // "the submit guidelines"). Phase 26: "draft" is a verb only there; "delete the draft" names the draft.
+  const words = withoutVerb(text).toLocaleLowerCase().match(WORD) || [];
+  return words
+    .filter(word => !TOPIC_NOISE.has(word) && !VAGUE.has(word) && !isOrdinal(word))
+    .join(" ")
+    .slice(0, 80);
+}

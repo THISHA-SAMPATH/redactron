@@ -1,4 +1,14 @@
 import { conceptsOf, sameConcept, saysSuccess } from "./semanticConcepts.js";
+import {
+  FORM_CREATE,
+  GET_VERB,
+  VERB,
+  WORD,
+  intentOf,
+  leadingVerb,
+  tidy,
+  topicOf
+} from "./goalParser.js";
 
 // Phase 18: the task engine. One goal in plain words becomes an ordered list of steps, each with its own objective,
 // expected outcome, risk and retry budget, and the task moves through explicit states. This module is pure: it holds
@@ -72,83 +82,18 @@ export function isFinal(task) {
 }
 
 // ---- Planning: split the goal into ordered clauses, one step each. ----
-// Words that start a new step when they follow "and" ("open settings and find collaborators").
-const VERB = String.raw`open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|type|enter|fill|write|input|search|put|create|add|invite|make|generate|build|launch|new|prepare|start|begin|draft|compose|edit|update|change|modify|rename|set|save|delete|remove|close|dismiss|hide|skip|play|resume|complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|help`;
+// Phase 26: the words of a clause (its verb, intent and topic) are read by src/goalParser.js, shared with the step
+// planner and the fill detector.
 const SPLIT = new RegExp(
   String.raw`\s*(?:[;\n]|,\s*(?:and\s+)?(?:then\s+)?|\s(?:and\s+)?then\s|\s(?:and\s+)?after\s+that\s|\s(?:and\s+)?next\s|\s->\s|\s→\s|\s>\s|\sand\s(?=(?:${VERB})\b))\s*`,
   "giu"
 );
 const NUMBERED = /(?:^|\s)\d{1,2}[.)]\s+/g;
-// Canonical verb for each kind of clause. "prepare an invitation" opens the invitation form; it does not send it.
-/** @type {Array<[string, RegExp]>} */
-const INTENTS = [
-  ["handoff", /\b(complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|place\s+(?:the\s+)?order)\b/i],
-  ["fill", /\b(type|enter|fill|write|input|put|search(?:\s+for)?)\b/i],
-  ["create", /\b(create|add|invite|make|generate|build|launch|new)\b/i],
-  ["edit", /\b(edit|update|change|modify|rename|set|save)\b/i],
-  // Phase 21: "close" closes a banner or dialog; "close my account" is a removal (see intentOf).
-  ["dismiss", /\b(dismiss|close|hide|skip)\b/i],
-  ["delete", /\b(delete|remove)\b/i],
-  ["play", /\b(play|resume)\b/i],
-  [
-    "open",
-    /\b(open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|prepare|start|begin|draft|compose)\b/i
-  ]
-];
-const TOPIC_NOISE = new Set(
-  "a an the of in on at for with from into onto to my me our your his her its their this that these those it them there here and or then now please navigate go open view show see access visit browse find locate look click select choose tap press switch prepare start begin draft compose page section tab menu link button new could would can you i want like".split(
-    " "
-  )
-);
-const WORD = /[\p{L}\p{N}]+/gu;
-const PLACEHOLDER = /\[GOAL_[A-Z][A-Z0-9_]*_\d+\]/g;
-
-// Phase 21: the clause's own verb decides, which is the first one in it: "find the send money page" opens a page
-// (it used to be a hand-off, because "send" was checked first), "open the new arrivals" opens, not creates.
-const OVERLAY =
-  /\b(banner|dialog|pop-?up|modal|notice|message|tour|welcome|cookies?|announcement|overlay|prompt|notifications?|tips?|alert|survey|ads?|sidebar|panel|menu|drawer|toast|consent)\b/i;
-function leadingVerb(clause) {
-  let best = null;
-  for (const [intent, pattern] of INTENTS) {
-    const match = pattern.exec(clause);
-    if (match && (!best || match.index < best.index)) best = { intent, index: match.index, word: match[1] };
-  }
-  return best;
-}
-function intentOf(clause) {
-  const verb = leadingVerb(clause);
-  if (!verb) return "open";
-  // "close my account" removes something; only a banner, dialog or the like is dismissed.
-  if (verb.intent === "dismiss" && !OVERLAY.test(clause)) return /close/i.test(verb.word) ? "delete" : "open";
-  return verb.intent;
-}
-// Words that name no target: "do it", "fix this", "click the button", "go there".
-const VAGUE = new Set(
-  "do fix this that thing things something stuff one ones there here whatever which what".split(" ")
-);
-function topicOf(clause) {
-  // "help me complete it": the phrase is filler, but "open help" names the Help pages.
-  const text = clause
-    .replace(PLACEHOLDER, " ")
-    .replace(/\bhelp\s+me\b/gi, " ")
-    .replace(POLITE, " ");
-  // Phase 21: only the clause's own verb is dropped; a later verb is part of what it names ("the send money page",
-  // "the submit guidelines").
-  const verb = leadingVerb(text);
-  const rest = verb ? text.slice(0, verb.index) + " " + text.slice(verb.index + verb.word.length) : text;
-  const words = rest.toLocaleLowerCase().match(WORD) || [];
-  return words
-    .filter(word => !TOPIC_NOISE.has(word) && !VAGUE.has(word))
-    .join(" ")
-    .slice(0, 80);
-}
-// The words the step's objective is written in for the planner (src/agentLoop.js), which already understands
-// "open X", "create X", "type V into X" and so on.
-const POLITE = /\b(help\s+me|please|can\s+you|could\s+you|i\s+want\s+to|i'd\s+like\s+to|for\s+me)\b/gi;
-const tidy = text => text.replace(POLITE, " ").replace(/\s+/g, " ").trim();
 function objectiveOf(intent, clause, topic) {
   // "navigate to", "find", "go to" all mean open; the other verbs are kept, since the planner reads them
   // ("add people" looks for an Add control, "type V into F" names the value and the field).
+  // Phase 26: "download my data" keeps its verb: the planner looks for a Download control, not a Data link.
+  if (intent === "open" && GET_VERB.test(leadingVerb(clause)?.word || "")) return tidy(clause).slice(0, 160);
   if (intent === "open") return `open ${topic}`.trim().slice(0, 160);
   // "dismiss" is a verb only of closing, so the planner never takes "Accept all cookies" or "Delete" for it.
   if (intent === "dismiss") return `dismiss ${topic}`.trim().slice(0, 160);
@@ -234,7 +179,8 @@ const unquote = value =>
  * one step, which already follows the opener to its form (src/guidingSession.js).
  */
 function expand(step, alone = false) {
-  if (step.intent === "create") {
+  // Phase 26: only the form-creating verbs expand; "follow this podcast" or "book a table" is one step in its own words.
+  if (step.intent === "create" && FORM_CREATE.test(leadingVerb(step.clause)?.word || "")) {
     const named = step.clause.match(NAMED);
     // Phase 20: "create an instance" on its own is still a task of several steps: reach the area, open the form, then
     // the form's own create control (approval with the box ticked; a real form submission is never clicked and is

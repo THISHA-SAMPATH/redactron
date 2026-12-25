@@ -1,5 +1,52 @@
 # Changelog
 
+## Unreleased — Phase 26: one goal parser (audit P2)
+
+**Why.** The audit found three goal readers that disagreed: the task planner (`intentOf`), the step planner (`decomposeGoal`) and the fill detector (`inferModality`). "upload my resume" was a play request, because the noun "resume" was the only verb any of them knew. "delete the second draft" had the topic "second", because "draft" was treated as filler. "search for delete account" was a deletion to one reader and a search to another. download, cancel, print and export were not verbs at all.
+
+**Held-out v4 first.** A fourth held-out set (`benchmarks/guidance/holdout-v4.json`: 30 goals and 40 pages, 10 of them hard negatives; SHA-256 `86624ddbd0c1fc2740e78b402e900ed332ac602209b300250fad963ff143c083`) was written after the Phase 25 commit and scored on that code before any change (`results/holdout-v4-before.json`).
+- Goals: 40%, parser agreement 92.9%.
+- Pages: 70%, with 15% wrong picks and 70% of hard negatives refused.
+- Pages are judged through the task planner first, as the service worker plans.
+
+**Fixed.**
+- **One parser** (`src/goalParser.js`, new). The clause's first verb decides, for all three readers.
+  - upload, follow, subscribe, book and reserve add something (create, consequential).
+  - enable, disable, turn on and turn off change a setting (edit).
+  - cancel, unsubscribe and unfollow remove something (delete).
+  - download, export and print open, and the step keeps its verb ("export my history", not "open history").
+  - "resume" plays only something that plays; "resume my application" opens it.
+  - Risk only went up: no goal is now lower-risk than before.
+- **Only form-creating verbs expand** (`expand`, `src/taskEngine.js`). create, add, invite, make, generate, build, launch and new still become reach, open-form and commit steps. "follow this podcast" or "book a table" is now one step in the user's own words.
+- **Positions are not topics.** "the second draft" names the draft. Same-named controls stay a choice in the side panel; Redactron never picks by position.
+- **Typing needs a typing verb.** A goal is a fill only when its own verb is a typing verb (before, any such word anywhere counted, so "find the search page" typed "page"). "search for X" now types X, not "for X".
+- **Search as a click.** "search flights to Oslo" on a page with no field to type in clicks a control named for searching ("Search flights"), and only such a control. With a field, the search is still typed.
+- **No search fallback for changes.** Typing the topic into the site's search box never creates, changes or deletes anything. Create, edit and delete steps, and optional reach-the-area steps, no longer fall back to it.
+- **Rows the goal does not name** no longer move a control's score. Before, the shorter row name won a choice that belongs to the user.
+
+**Results** (`results/phase26.json`):
+
+| Set | Before | After |
+|---|---|---|
+| v4 goals | 40% | 96.7% |
+| v4 parser agreement | 92.9% | 96.4% |
+| Development parser agreement | 90% | 95% |
+| v4 pages | 70%, 15% wrong picks | 80%, 10% wrong picks |
+| v3 pages | 72.5%, 7.5% wrong picks, 90% of hard negatives refused | 77.5%, 2.5% wrong picks, 100% refused |
+| Development: goals, pages, tasks | 100%, 100% (0 false actions), 95.7% (t09) | unchanged |
+| v1, v2 | 66.7%; 76.7% (3.3% wrong picks) | unchanged |
+
+**Still failing on v4.**
+- e19, e25, e27 and e28 are synonyms or navigation-first cases (Membership, Wallet, Reserve, Your trips). No synonym was added, because adding words from a held-out set's misses would be tuning against it.
+- e31 and e32 are opposite verbs the verb-class veto does not know: print versus Save, and export versus Import.
+- e39: every control matches only by its place.
+- e10: the harness does not pass a step's `optional` flag; the service worker does.
+- Goal v15 expected one edit step, but "rename X to Y" is three steps by design.
+
+**Not done, on purpose.** Clickable divs with no role, and a highlight-only fallback for blocked actions, still need your decision. Verb-class vetoes for print, export and import would be the next fix, checked against a fresh held-out set.
+
+**Gates.** npm test 547/547 (new: `tests/goalParser.test.js`, 11 tests); e2e 42/42; mutations 142/142 killed (new M133–M144; M107 now targets `src/goalParser.js`, where its code moved); native 16/16 (the first run ended in a script error, "Service worker restarted" while the popup opened; the re-run passed); lifecycle 12/12; package 42 files (new: `src/goalParser.js`), SHA-256 `ea138c094eac69daa9f2330ccdc6fe2b3bc2cb1fdac2cf49b34ec7743a0482e3`, the same on two builds; bench:lock 33 files unchanged; npm audit 0; lint, typecheck, format:check and `git diff --check` clean. No change to permissions, CSP, network calls, approval, grounding or policy.
+
 ## Unreleased — Phase 25: page model and task state (from the architecture audit)
 
 **Why.** A read-only audit of the whole guidance lifecycle found that the page model was the main limit on unfamiliar sites, and that the popup could contradict the side panel. This phase fixes the audit's P0 items (task and session state) and its P1 page-model items. Matching rules and vocabulary are not changed.

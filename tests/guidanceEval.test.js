@@ -6,7 +6,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { planTask } from "../src/taskEngine.js";
-import { getGuidePhase, planStep } from "../src/agentLoop.js";
+import { decomposeGoal, getGuidePhase, planStep } from "../src/agentLoop.js";
+import { inferModality } from "../src/semanticFallback.js";
 import { control, boot, waitFor, settle, POPUP } from "./fixtures/taskWorld.js";
 
 const dir = new URL("../benchmarks/guidance/", import.meta.url);
@@ -65,6 +66,11 @@ function judgeGoal(c) {
       );
     if (e.value) checks.value = String(got.value || "").includes(e.value);
     if (e.optional) checks.optional = JSON.stringify(got.optional) === JSON.stringify(e.optional);
+    // Phase 26 (held-out v4): words that must not be part of a step's topic ("second" in "delete the second draft").
+    if (e.notWords)
+      checks.notWords = e.notWords.every((words, i) =>
+        words.every(w => !(String(got.topics[i] || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).includes(w))
+      );
   }
   return {
     id: c.id,
@@ -77,13 +83,42 @@ function judgeGoal(c) {
     got
   };
 }
+// Phase 26: do the three readers of a goal agree? The task planner's step intent, the step planner's terminal intent
+// (decomposeGoal) and the fill detector (inferModality), each on the step's objective. Hand-offs are not planned.
+const PLANNER_INTENT = {
+  open: "open",
+  dismiss: "open",
+  fill: "fill",
+  create: "create",
+  start: "create",
+  commit: "create",
+  edit: "edit",
+  delete: "delete",
+  play: "play"
+};
+function parserAgreement(goal) {
+  const task = planTask(goal);
+  const rows = (task.steps || [])
+    .filter(s => s.intent !== "handoff")
+    .map(s => {
+      const terminal = decomposeGoal(s.objective).terminalIntent,
+        fills = inferModality(s.objective).action === "fill";
+      return {
+        intent: s.intent,
+        terminal,
+        fills,
+        ok: PLANNER_INTENT[s.intent] === terminal && fills === (s.intent === "fill")
+      };
+    });
+  return { goal, ok: rows.every(r => r.ok), rows };
+}
 // ---------- pages ----------
 function snapshotOf(c) {
   return {
     url: c.url,
     title: c.title,
     headings: [c.title],
-    elements: c.controls.map(([rid, role, name, place, destination]) => ({
+    elements: c.controls.map(([rid, role, name, place, destination, opts = {}]) => ({
       rid,
       tag: role === "link" ? "a" : role === "searchbox" || role === "textbox" ? "input" : "button",
       type: role === "searchbox" ? "search" : role === "textbox" ? "text" : "",
@@ -91,7 +126,8 @@ function snapshotOf(c) {
       accessibleName: name,
       label: name,
       text: name,
-      semanticDescriptor: `${role}: ${name}${place ? ` (in ${place})` : ""}`,
+      semanticDescriptor: `${role}: ${name}${opts.item ? ` (item ${opts.item})` : ""}${place ? ` (in ${place})` : ""}`,
+      ...(opts.item ? { item: opts.item } : {}),
       destination: destination || "",
       disabled: false,
       inMain: true,
@@ -100,12 +136,20 @@ function snapshotOf(c) {
     }))
   };
 }
-function choose(c) {
+function choose(c, via = "") {
+  // Phase 26 (held-out v4): judged as the service worker plans: the goal goes through the task planner first and the
+  // first step's objective is planned. A goal the task planner asks about picks nothing.
+  let objective = c.objective;
+  if (via === "task") {
+    const task = planTask(c.objective);
+    if (task.mode === "clarify" || !task.steps.length) return null;
+    objective = task.steps[0].objective;
+  }
   const snapshot = snapshotOf(c),
-    phase = getGuidePhase(c.objective, snapshot, []);
+    phase = getGuidePhase(objective, snapshot, []);
   const plan = planStep(snapshot, {
     phase,
-    objective: c.objective,
+    objective,
     sequence: {
       completedSteps: [],
       pathname: new URL(c.url).pathname,
@@ -115,8 +159,8 @@ function choose(c) {
   });
   return ["click", "fill", "focus"].includes(plan.action) ? plan.rid : plan.action === "disambiguate" ? "choice" : null;
 }
-function judgePage(c) {
-  const picked = choose(c);
+function judgePage(c, via = "") {
+  const picked = choose(c, via);
   return {
     id: c.id,
     category: c.category,
@@ -343,6 +387,39 @@ describe("guidance evaluation (frozen sets)", { timeout: 120000 }, () => {
         accuracy: rate(p, x => x.ok),
         falseActionRate: rate(p, x => x.falseAction),
         hardNegativeRejection: rate(p.filter(x => x.expect === null), x => x.picked === null),
+        byCategory: byGroup(p, "category", x => x.ok),
+        failures: p.filter(x => !x.ok).map(({ id, expect: e, picked }) => ({ id, expect: e, picked }))
+      }
+    };
+  });
+  // Phase 26: a fourth held-out set, frozen after Phase 25 and scored on that code first. Goals check the parser and
+  // whether its three readers agree; pages are judged through the task planner. Report only.
+  it("held-out set v4 (report only)", () => {
+    const v4 = load("holdout-v4.json");
+    const g = v4.goals.map(judgeGoal),
+      p = v4.pages.map(c => judgePage(c, v4.via));
+    const agree = v4.goals.filter(c => c.expect.mode !== "clarify").map(c => parserAgreement(c.goal));
+    const devAgree = GOALS.filter(c => c.expect.mode !== "clarify").map(c => parserAgreement(c.goal));
+    report.holdoutV4 = {
+      goals: {
+        n: g.length,
+        accuracy: rate(g, x => x.ok),
+        byCategory: byGroup(g, "category", x => x.ok),
+        failures: g.filter(x => !x.ok).map(x => ({ id: x.id, checks: x.checks, got: x.got }))
+      },
+      parserAgreement: {
+        v4: rate(agree, x => x.ok),
+        development: rate(devAgree, x => x.ok),
+        disagreements: [...agree, ...devAgree].filter(x => !x.ok).map(x => ({ goal: x.goal, rows: x.rows }))
+      },
+      pages: {
+        n: p.length,
+        accuracy: rate(p, x => x.ok),
+        falseActionRate: rate(p, x => x.falseAction),
+        hardNegativeRejection: rate(
+          p.filter(x => x.category === "hard-negative"),
+          x => x.picked === null
+        ),
         byCategory: byGroup(p, "category", x => x.ok),
         failures: p.filter(x => !x.ok).map(({ id, expect: e, picked }) => ({ id, expect: e, picked }))
       }

@@ -1,5 +1,6 @@
 import { inferModality, scoreDescriptors, sharesWord } from "./semanticFallback.js";
 import { conceptOverlap, fullMeaning, sameConcept } from "./semanticConcepts.js";
+import { intentOf, isOrdinal } from "./goalParser.js";
 
 import "./redaction.js";
 
@@ -36,9 +37,14 @@ function redactText(value){return redactTextWithTokens(value).text;}
 function collectSensitiveTokens(value){return redactTextWithTokens(value).tokens;}
 
 const GOAL_NOISE=new Set(["how","what","where","when","why","can","could","would","should","do","does","i","me","my","you","please","to","the","a","an","in","on","at","for","of","with","from","is","are","be","this","that","new","create","generate","add","build","launch","make","set","up","configure","open","view","show","find","locate","see","access","visit","navigate","go","click","select","tap","press","play","resume","edit","update","change","modify","delete","remove","fill","type","enter","write","input","search","instance","instances","item","items","resource","resources"]);
+// Phase 26: the terminal intent is the clause's own verb, read by src/goalParser.js exactly as the task planner reads it
+// (it used to be the first of five word lists to match anywhere, so "search for delete account" was a deletion and
+// "upload my resume" a play request). The topic is read as before (a verb the noise list does not hold, such as
+// "invite" or "compose", stays: it is what matches "Add people" or "Compose"), less any position ("the second draft").
+const TERMINAL=Object.freeze({create:"create",start:"create",commit:"create",play:"play",edit:"edit",delete:"delete",fill:"fill"});
 export function decomposeGoal(goal){
-  const text=redactText(String(goal||"")).toLocaleLowerCase(),terminalIntent=/\b(create|generate|add|build|launch|make)\b/.test(text)?"create":/\b(play|resume)\b/.test(text)?"play":/\b(edit|update|change|modify)\b/.test(text)?"edit":/\b(delete|remove)\b/.test(text)?"delete":/\b(fill|type|enter|write|input|search)\b/.test(text)?"fill":"open";
-  const words=text.match(/[\p{L}\p{N}]+/gu)||[],topic=words.filter(word=>!GOAL_NOISE.has(word)&&!(terminalIntent==="play"&&["song","songs","track","tracks","music"].includes(word))).join(" ").slice(0,100).trim();
+  const safe=redactText(String(goal||"")),text=safe.toLocaleLowerCase(),terminalIntent=TERMINAL[intentOf(safe)]||"open";
+  const words=text.match(/[\p{L}\p{N}]+/gu)||[],topic=words.filter(word=>!GOAL_NOISE.has(word)&&!isOrdinal(word)&&!(terminalIntent==="play"&&["song","songs","track","tracks","music"].includes(word))).join(" ").slice(0,100).trim();
   return{targetTopic:redactText(topic||(terminalIntent==="play"?"":text)).slice(0,100),terminalIntent};
 }
 export function getGuidePhase(goal,snapshot,completedSteps=[]){
@@ -66,8 +72,7 @@ export function openGoalReached(goal,snapshot,completedSteps=[]){
   return tokens.every(covered);
 }
 
-function getAgentCandidates(goal,snapshot){
-  const action=inferModality(redactText(String(goal||""))).action;
+function getAgentCandidates(goal,snapshot,action=inferModality(redactText(String(goal||""))).action){
   return(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)).slice(0,250).map(el=>({rid:el.rid,role:String(el.role||"generic").slice(0,24),tag:String(el.tag||"").slice(0,16),descriptor:redactText(String(el.semanticDescriptor||`${el.role||el.tag||"control"}: ${el.accessibleName||el.label||el.text||el.placeholder||""}`).slice(0,500))}));
 }
 
@@ -93,15 +98,24 @@ function verbFit(goalClasses,name,meaningCounted=false){if(!goalClasses.size)ret
 // Phase 21: among controls that tie, a different-named one whose place on the page ("in Repositories") shares the
 // goal's words is the one meant. Same-named look-alikes are still the user's choice.
 const placeWords=element=>new Set((placeOf(element).toLocaleLowerCase().match(/\p{L}{4,}/gu)||[]).map(w=>w.slice(0,5)));
+const SEARCH_CONTROL=/\b(?:search|find)\b/i;
 function deterministicPlan(goal,snapshot,sequence={}) {
-  const safeGoal=redactText(String(goal||"")),modality=inferModality(safeGoal),action=modality.action;
-  const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action));
-  const candidates=getAgentCandidates(goal,{elements:controls});
+  const safeGoal=redactText(String(goal||"")),modality=sequence.searchAsClick?{action:"click",value:undefined}:inferModality(safeGoal),action=modality.action;
+  const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)&&(!sequence.searchAsClick||SEARCH_CONTROL.test(String(el.accessibleName||el.label||""))));
+  // Phase 26: "search flights to Oslo" on a page with no field to type in is a click on one of its Search controls
+  // ("Search flights"), ranked like any click; only a control named for searching qualifies. With a search field it is
+  // still typed there.
+  if(action==="fill"&&modality.intent==="search"&&!controls.length)return deterministicPlan(goal,snapshot,{...sequence,searchAsClick:true});
+  const candidates=getAgentCandidates(goal,{elements:controls},action);
   if(action==="fill"){const named=namedFillTarget(modality.value,controls);if(named)return named;}
   // Phase 15: a goal placeholder's type ("email") is useful signal for ranking; its index digit is not, and used to
   // match unrelated labels that contain the same number ("Unrelated control 1").
   const scoringGoal=safeGoal.replace(GOAL_TOKEN,token=>` ${token.slice(6,-1).replace(/_\d+$/,"").replace(/_/g," ").toLowerCase()} `);
-  const scores=scoreDescriptors(scoringGoal.slice(0,1200),candidates.map(item=>item.descriptor));
+  // Phase 26: a row or card the goal does not name ("Delete" in the "Trip plan" row for "delete the draft") does not
+  // move a control's score; it used to, so the shorter row name won a choice that is the user's.
+  const goalTermsForItems=scoringGoal.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+  const scoringDescriptors=candidates.map((c,index)=>{const item=String(controls[index].item||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[];return item.length&&!sharesWord(goalTermsForItems,item)?c.descriptor.replace(/\s*\(item [^()]*\)/,""):c.descriptor;});
+  const scores=scoreDescriptors(scoringGoal.slice(0,1200),scoringDescriptors);
   // Phase 24: a meaning match covers only part of a goal when another control names, word for word, a goal word it
   // lacks ("open sent mail": "Inbox" means mail, "Sent" names sent). Its meaning score is then scaled by how much of the
   // goal it covers, so the control that names the goal wins. Without such a rival nothing changes.
@@ -194,7 +208,10 @@ function action_isLink(element){return String(element.tag||"").toLowerCase()==="
 function sameDestination(a,b){return typeof a?.destination==="string"&&a.destination.length>0&&a.destination===b?.destination;}
 
 function searchFirstFallback(goal,snapshot,sequence={}){
-  if(sequence.phase!=="discovery")return null;const topic=redactText(String(sequence.targetTopic||goal||"").trim()).slice(0,100);if(!topic)return null;
+  // Phase 26: typing the topic into the site's search box finds pages and items; it never creates, changes or deletes
+  // anything, so a create, edit or delete step does not fall back to it ("create a playlist" typed "playlist").
+  // An optional "reach the area" step only navigates; it does not search either.
+  if(sequence.phase!=="discovery"||sequence.optional||["create","edit","delete"].includes(sequence.terminalIntent))return null;const topic=redactText(String(sequence.targetTopic||goal||"").trim()).slice(0,100);if(!topic)return null;
   const pathname=sequence.pathname||(()=>{try{return new URL(snapshot?.url||"").pathname;}catch{return"";}})();
   const fields=(snapshot?.elements||[]).filter(el=>/^r\d{1,8}$/.test(el.rid||"")&&!el.disabled&&!el.readOnly&&isCandidateType(el,"fill")&&(String(el.role||"").toLowerCase()==="searchbox"||(String(el.tag||"").toLowerCase()==="input"&&String(el.type||"").toLowerCase()==="search")||(String(el.tag||"").toLowerCase()==="input"&&/\b(search|find)\b/i.test(`${el.accessibleName||""} ${el.placeholder||""}`)))&&!alreadyCompleted(el,sequence.completedSteps,pathname));
   if(!fields.length)return null;const scores=scoreDescriptors(topic,fields.map(el=>String(el.semanticDescriptor||`${el.role||el.tag}: ${el.accessibleName||el.placeholder||""}`))),ranked=fields.map((element,index)=>({element,score:scores[index]})).sort((a,b)=>b.score-a.score);
@@ -228,7 +245,7 @@ function accountHub(snapshot,objective,sequence){
   return{action:"click",score:0.15,rid:hub.rid,targetName:redactText(String(hub.accessibleName||"")).slice(0,120),targetRole:String(hub.role||"").slice(0,40),reason:`Matched '${redactText(String(hub.accessibleName||"")).slice(0,80)}' (account topics are found there)`};
 }
 export function planStep(snapshot,{phase,objective="",optional=false,sequence={}}){
-  sequence={...sequence,actionText:objective||phase.planningGoal};
+  sequence={...sequence,actionText:objective||phase.planningGoal,terminalIntent:phase.terminalIntent,optional:!!optional};
   const found=deterministicPlan(phase.planningGoal,snapshot,sequence);
   const first=planStrength(found)<0?accountHub(snapshot,objective||phase.planningGoal,sequence)||found:found;
   if(phase.phase!=="discovery"||planStrength(first)>=STRONG_MATCH||!objective||optional)return first;

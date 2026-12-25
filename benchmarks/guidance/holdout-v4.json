@@ -1,0 +1,1663 @@
+{
+ "about": "Held-out set v4 (Phase 26). Written after Phase 25 and before any Phase 26 code change; first scored on the unchanged Phase 25 code (results/holdout-v4-before.json). Goals check the goal parser (intents, topic words, words that must not be in the topic, and whether the task planner, the step planner and the fill detector agree). Pages are judged through the task planner first (goal -> first step objective -> step planner), as the service worker does. Categories: verbs the parser did not know (download, export, print, upload, share, cancel), search as a click, no search-box fallback for create/edit/delete goals, ordinals (never picked by position: a choice), resume/continue, synonyms, look-alikes and 10 hard negatives (4 with an opposite-verb trap). Report only; never gated; not to be tuned against.",
+ "version": "4.0",
+ "via": "task",
+ "goals": [
+  {
+   "id": "v01",
+   "category": "verbs",
+   "goal": "download my invoice",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open"
+    ],
+    "words": [
+     [
+      "invoice"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v02",
+   "category": "verbs",
+   "goal": "export my data",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open"
+    ],
+    "words": [
+     [
+      "data"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v03",
+   "category": "verbs",
+   "goal": "print my boarding pass",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open"
+    ],
+    "words": [
+     [
+      "boarding",
+      "pass"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v04",
+   "category": "verbs",
+   "goal": "upload my resume",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "create"
+    ],
+    "words": [
+     [
+      "resume"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v05",
+   "category": "resume",
+   "goal": "resume my course",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open"
+    ],
+    "words": [
+     [
+      "course"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v06",
+   "category": "resume",
+   "goal": "resume the podcast",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "play"
+    ],
+    "words": [
+     [
+      "podcast"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v07",
+   "category": "search",
+   "goal": "search flights to Oslo",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "fill"
+    ],
+    "value": "flights to Oslo"
+   }
+  },
+  {
+   "id": "v08",
+   "category": "ordinal",
+   "goal": "delete the second draft",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "delete"
+    ],
+    "words": [
+     [
+      "draft"
+     ]
+    ],
+    "notWords": [
+     [
+      "second"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v09",
+   "category": "ordinal",
+   "goal": "remove the first item from my cart",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "delete"
+    ],
+    "words": [
+     [
+      "cart"
+     ]
+    ],
+    "notWords": [
+     [
+      "first"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v10",
+   "category": "verbs",
+   "goal": "cancel my subscription",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "delete"
+    ],
+    "words": [
+     [
+      "subscription"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v11",
+   "category": "verbs",
+   "goal": "unsubscribe from the newsletter",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "delete"
+    ],
+    "words": [
+     [
+      "newsletter"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v12",
+   "category": "verbs",
+   "goal": "turn on dark mode",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "edit"
+    ],
+    "words": [
+     [
+      "dark",
+      "mode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v13",
+   "category": "verbs",
+   "goal": "enable two-factor authentication",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "edit"
+    ],
+    "words": [
+     [
+      "two",
+      "factor"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v14",
+   "category": "verbs",
+   "goal": "book a table for two",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "create"
+    ],
+    "words": [
+     [
+      "table"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v15",
+   "category": "create-change",
+   "goal": "rename the project to Orion",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "edit"
+    ],
+    "words": [
+     [
+      "project"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v16",
+   "category": "multi",
+   "goal": "open settings and download my data",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open",
+     "open"
+    ],
+    "words": [
+     [
+      "settings"
+     ],
+     [
+      "data"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v17",
+   "category": "multi",
+   "goal": "go to orders then cancel the last order",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open",
+     "delete"
+    ],
+    "words": [
+     [
+      "orders"
+     ],
+     [
+      "order"
+     ]
+    ],
+    "notWords": [
+     [],
+     [
+      "last"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v18",
+   "category": "topic-verb",
+   "goal": "find the export page",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open"
+    ],
+    "words": [
+     [
+      "export"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v19",
+   "category": "verbs",
+   "goal": "print the receipt",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open"
+    ],
+    "words": [
+     [
+      "receipt"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v20",
+   "category": "verbs",
+   "goal": "save this recipe",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "edit"
+    ],
+    "words": [
+     [
+      "recipe"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v21",
+   "category": "verbs",
+   "goal": "follow this podcast",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "create"
+    ],
+    "words": [
+     [
+      "podcast"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v22",
+   "category": "verbs",
+   "goal": "subscribe to the newsletter",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "create"
+    ],
+    "words": [
+     [
+      "newsletter"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v23",
+   "category": "simple",
+   "goal": "check my data usage",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open"
+    ],
+    "words": [
+     [
+      "data",
+      "usage"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v24",
+   "category": "ordinal",
+   "goal": "view the third invoice",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "open"
+    ],
+    "words": [
+     [
+      "invoice"
+     ]
+    ],
+    "notWords": [
+     [
+      "third"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v25",
+   "category": "explain",
+   "goal": "how do I download my payslip?",
+   "expect": {
+    "mode": "explain",
+    "intents": [
+     "open"
+    ],
+    "words": [
+     [
+      "payslip"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v26",
+   "category": "explain",
+   "goal": "where can I cancel my plan?",
+   "expect": {
+    "mode": "explain",
+    "intents": [
+     "delete"
+    ],
+    "words": [
+     [
+      "plan"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v27",
+   "category": "clarify",
+   "goal": "download it",
+   "expect": {
+    "mode": "clarify"
+   }
+  },
+  {
+   "id": "v28",
+   "category": "clarify",
+   "goal": "cancel",
+   "expect": {
+    "mode": "clarify"
+   }
+  },
+  {
+   "id": "v29",
+   "category": "create-change",
+   "goal": "update my shipping address",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "edit"
+    ],
+    "words": [
+     [
+      "shipping",
+      "address"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v30",
+   "category": "search",
+   "goal": "search my emails for receipts",
+   "expect": {
+    "mode": "do",
+    "intents": [
+     "fill"
+    ],
+    "value": "receipts"
+   }
+  }
+ ],
+ "pages": [
+  {
+   "id": "e01",
+   "category": "same-words",
+   "url": "https://recipes.test/r/41",
+   "title": "Lemon pasta",
+   "objective": "save this recipe",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Save recipe",
+     "Recipe"
+    ],
+    [
+     "r2",
+     "button",
+     "Print",
+     "Recipe"
+    ],
+    [
+     "r3",
+     "button",
+     "Share",
+     "Recipe"
+    ],
+    [
+     "r4",
+     "button",
+     "Rate",
+     "Recipe"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e02",
+   "category": "verbs",
+   "url": "https://recipes.test/r/41",
+   "title": "Lemon pasta",
+   "objective": "print the recipe",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Save recipe",
+     "Recipe"
+    ],
+    [
+     "r2",
+     "button",
+     "Print",
+     "Recipe"
+    ],
+    [
+     "r3",
+     "button",
+     "Share",
+     "Recipe"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "e03",
+   "category": "verbs",
+   "url": "https://card.test/",
+   "title": "Card account",
+   "objective": "download my statement",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Statements",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Payments",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Rewards",
+     "Navigation"
+    ],
+    [
+     "r4",
+     "link",
+     "Help",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e04",
+   "category": "verbs",
+   "url": "https://sales.test/contacts",
+   "title": "Contacts",
+   "objective": "export contacts to csv",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Export",
+     "Contacts toolbar"
+    ],
+    [
+     "r2",
+     "button",
+     "Import",
+     "Contacts toolbar"
+    ],
+    [
+     "r3",
+     "link",
+     "Reports",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e05",
+   "category": "verbs",
+   "url": "https://market.test/",
+   "title": "Marketplace",
+   "objective": "sell my bike",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Buy",
+     "Header"
+    ],
+    [
+     "r2",
+     "button",
+     "Sell",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Messages",
+     "Header"
+    ],
+    [
+     "r4",
+     "searchbox",
+     "Search listings",
+     "Header"
+    ]
+   ],
+   "expect": "r2"
+  },
+  {
+   "id": "e06",
+   "category": "search",
+   "url": "https://boards.test/",
+   "title": "Community",
+   "objective": "search posts about routers",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Latest",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Categories",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "searchbox",
+     "Search posts",
+     "Header"
+    ]
+   ],
+   "expect": "r3"
+  },
+  {
+   "id": "e07",
+   "category": "search",
+   "url": "https://fly.test/",
+   "title": "Home",
+   "objective": "search flights to Oslo",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Search flights",
+     "Home"
+    ],
+    [
+     "r2",
+     "link",
+     "Manage trips",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Check in",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e08",
+   "category": "search",
+   "url": "https://pros.test/",
+   "title": "Find a pro",
+   "objective": "search for a plumber",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Search",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Categories",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Become a pro",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e09",
+   "category": "same-words",
+   "url": "https://care.test/",
+   "title": "Health centre",
+   "objective": "find a doctor",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Find a doctor",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Locations",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Billing",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e10",
+   "category": "no-search-fallback",
+   "url": "https://music.test/",
+   "title": "Home",
+   "objective": "create a new playlist",
+   "controls": [
+    [
+     "r1",
+     "searchbox",
+     "Search",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Home",
+     "Sidebar"
+    ],
+    [
+     "r3",
+     "link",
+     "Radio",
+     "Sidebar"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e11",
+   "category": "no-search-fallback",
+   "url": "https://shop2.test/",
+   "title": "Home",
+   "objective": "delete my old address",
+   "controls": [
+    [
+     "r1",
+     "searchbox",
+     "Search products",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Orders",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Wishlist",
+     "Header"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e12",
+   "category": "no-search-fallback",
+   "url": "https://social2.test/",
+   "title": "Home",
+   "objective": "edit my bio",
+   "controls": [
+    [
+     "r1",
+     "searchbox",
+     "Search",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Home",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Explore",
+     "Navigation"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e13",
+   "category": "synonym",
+   "url": "https://social2.test/",
+   "title": "Home",
+   "objective": "change my profile picture",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Edit profile",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Messages",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "searchbox",
+     "Search",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e14",
+   "category": "ordinal",
+   "url": "https://mail2.test/drafts",
+   "title": "Drafts",
+   "objective": "delete the second draft",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Delete",
+     "Drafts",
+     null,
+     {
+      "item": "Budget notes"
+     }
+    ],
+    [
+     "r2",
+     "button",
+     "Delete",
+     "Drafts",
+     null,
+     {
+      "item": "Trip plan"
+     }
+    ],
+    [
+     "r3",
+     "link",
+     "Inbox",
+     "Navigation"
+    ]
+   ],
+   "expect": "choice"
+  },
+  {
+   "id": "e15",
+   "category": "ordinal",
+   "url": "https://shop2.test/cart",
+   "title": "Cart",
+   "objective": "remove the third item from my cart",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Remove",
+     "Cart",
+     null,
+     {
+      "item": "Socks"
+     }
+    ],
+    [
+     "r2",
+     "button",
+     "Remove",
+     "Cart",
+     null,
+     {
+      "item": "Hat"
+     }
+    ],
+    [
+     "r3",
+     "button",
+     "Remove",
+     "Cart",
+     null,
+     {
+      "item": "Scarf"
+     }
+    ],
+    [
+     "r4",
+     "button",
+     "Checkout",
+     "Cart"
+    ]
+   ],
+   "expect": "choice"
+  },
+  {
+   "id": "e16",
+   "category": "resume",
+   "url": "https://tv.test/",
+   "title": "Home",
+   "objective": "continue watching my show",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Continue watching",
+     "Home"
+    ],
+    [
+     "r2",
+     "link",
+     "Movies",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "New releases",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e17",
+   "category": "resume",
+   "url": "https://gym.test/",
+   "title": "Home",
+   "objective": "resume my workout plan",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "My plan",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Explore",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Shop",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e18",
+   "category": "synonym",
+   "url": "https://video.test/c/9",
+   "title": "Channel",
+   "objective": "unsubscribe from this channel",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Subscribed",
+     "Channel header"
+    ],
+    [
+     "r2",
+     "button",
+     "Join",
+     "Channel header"
+    ],
+    [
+     "r3",
+     "button",
+     "Share",
+     "Channel header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e19",
+   "category": "opposite",
+   "url": "https://tv.test/account",
+   "title": "Account",
+   "objective": "cancel my subscription",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Membership",
+     "Account"
+    ],
+    [
+     "r2",
+     "link",
+     "Profiles",
+     "Account"
+    ],
+    [
+     "r3",
+     "button",
+     "Subscribe to newsletter",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e20",
+   "category": "verbs",
+   "url": "https://pics.test/",
+   "title": "Library",
+   "objective": "upload a photo",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Upload",
+     "Toolbar"
+    ],
+    [
+     "r2",
+     "link",
+     "Albums",
+     "Sidebar"
+    ],
+    [
+     "r3",
+     "link",
+     "Trash",
+     "Sidebar"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e21",
+   "category": "verbs",
+   "url": "https://maps.test/",
+   "title": "Map",
+   "objective": "share my location",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Share location",
+     "Map"
+    ],
+    [
+     "r2",
+     "button",
+     "Directions",
+     "Map"
+    ],
+    [
+     "r3",
+     "searchbox",
+     "Search maps",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e22",
+   "category": "same-words",
+   "url": "https://maps.test/place/3",
+   "title": "City museum",
+   "objective": "get directions to the museum",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Directions",
+     "Place"
+    ],
+    [
+     "r2",
+     "button",
+     "Save",
+     "Place"
+    ],
+    [
+     "r3",
+     "button",
+     "Share",
+     "Place"
+    ],
+    [
+     "r4",
+     "searchbox",
+     "Search maps",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e23",
+   "category": "synonym",
+   "url": "https://app2.test/",
+   "title": "Home",
+   "objective": "report a problem",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Report an issue",
+     "Footer"
+    ],
+    [
+     "r2",
+     "link",
+     "Blog",
+     "Footer"
+    ],
+    [
+     "r3",
+     "link",
+     "Careers",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e24",
+   "category": "same-words",
+   "url": "https://app2.test/",
+   "title": "Home",
+   "objective": "change the language",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Language",
+     "Footer"
+    ],
+    [
+     "r2",
+     "link",
+     "Privacy",
+     "Footer"
+    ],
+    [
+     "r3",
+     "link",
+     "Terms",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e25",
+   "category": "navigation-first",
+   "url": "https://shop2.test/account",
+   "title": "Your account",
+   "objective": "add a payment method",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Wallet",
+     "Account"
+    ],
+    [
+     "r2",
+     "link",
+     "Orders",
+     "Account"
+    ],
+    [
+     "r3",
+     "link",
+     "Addresses",
+     "Account"
+    ],
+    [
+     "r4",
+     "link",
+     "Help",
+     "Footer"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e26",
+   "category": "same-words",
+   "url": "https://shop2.test/",
+   "title": "Home",
+   "objective": "view my order history",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Your orders",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Account",
+     "Header"
+    ],
+    [
+     "r3",
+     "link",
+     "Deals",
+     "Header"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e27",
+   "category": "synonym",
+   "url": "https://dine.test/r/12",
+   "title": "Bistro 12",
+   "objective": "book a table for two",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Reserve",
+     "Restaurant"
+    ],
+    [
+     "r2",
+     "button",
+     "Menu",
+     "Restaurant"
+    ],
+    [
+     "r3",
+     "button",
+     "Reviews",
+     "Restaurant"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e28",
+   "category": "navigation-first",
+   "url": "https://ride.test/",
+   "title": "Home",
+   "objective": "rate my driver",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Your trips",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Wallet",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Help",
+     "Navigation"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e29",
+   "category": "look-alikes",
+   "url": "https://mail2.test/m/4",
+   "title": "Re: invoice",
+   "objective": "reply to the message",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Reply",
+     "Message"
+    ],
+    [
+     "r2",
+     "button",
+     "Reply all",
+     "Message"
+    ],
+    [
+     "r3",
+     "button",
+     "Forward",
+     "Message"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e30",
+   "category": "look-alikes",
+   "url": "https://boards.test/t/8",
+   "title": "Thread",
+   "objective": "delete this comment",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Delete",
+     "Comment"
+    ],
+    [
+     "r2",
+     "button",
+     "Delete post",
+     "Post header"
+    ],
+    [
+     "r3",
+     "button",
+     "Edit",
+     "Comment"
+    ]
+   ],
+   "expect": "r1"
+  },
+  {
+   "id": "e31",
+   "category": "hard-negative",
+   "url": "https://recipes.test/r/41",
+   "title": "Lemon pasta",
+   "objective": "print the recipe",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Save recipe",
+     "Recipe"
+    ],
+    [
+     "r2",
+     "button",
+     "Share",
+     "Recipe"
+    ],
+    [
+     "r3",
+     "button",
+     "Rate",
+     "Recipe"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e32",
+   "category": "hard-negative",
+   "url": "https://sales.test/contacts",
+   "title": "Contacts",
+   "objective": "export contacts",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Import",
+     "Contacts toolbar"
+    ],
+    [
+     "r2",
+     "link",
+     "Reports",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Calendar",
+     "Navigation"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e33",
+   "category": "hard-negative",
+   "url": "https://tv.test/account",
+   "title": "Account",
+   "objective": "cancel my subscription",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Subscribe now",
+     "Account"
+    ],
+    [
+     "r2",
+     "link",
+     "Profiles",
+     "Account"
+    ],
+    [
+     "r3",
+     "link",
+     "Downloads",
+     "Account"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e34",
+   "category": "hard-negative",
+   "url": "https://pics.test/",
+   "title": "Library",
+   "objective": "upload a photo",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Albums",
+     "Sidebar"
+    ],
+    [
+     "r2",
+     "link",
+     "Trash",
+     "Sidebar"
+    ],
+    [
+     "r3",
+     "button",
+     "Download",
+     "Toolbar"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e35",
+   "category": "hard-negative",
+   "url": "https://pros.test/",
+   "title": "Find a pro",
+   "objective": "search for a plumber",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Categories",
+     "Header"
+    ],
+    [
+     "r2",
+     "link",
+     "Become a pro",
+     "Footer"
+    ],
+    [
+     "r3",
+     "link",
+     "Blog",
+     "Footer"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e36",
+   "category": "hard-negative",
+   "url": "https://dine.test/r/12",
+   "title": "Bistro 12",
+   "objective": "book a table",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Menu",
+     "Restaurant"
+    ],
+    [
+     "r2",
+     "button",
+     "Reviews",
+     "Restaurant"
+    ],
+    [
+     "r3",
+     "button",
+     "Photos",
+     "Restaurant"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e37",
+   "category": "hard-negative",
+   "url": "https://social2.test/u/5",
+   "title": "Profile",
+   "objective": "unfollow this user",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Follow",
+     "Profile"
+    ],
+    [
+     "r2",
+     "button",
+     "Message",
+     "Profile"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e38",
+   "category": "hard-negative",
+   "url": "https://card.test/",
+   "title": "Card account",
+   "objective": "download my statement",
+   "controls": [
+    [
+     "r1",
+     "link",
+     "Payments",
+     "Navigation"
+    ],
+    [
+     "r2",
+     "link",
+     "Rewards",
+     "Navigation"
+    ],
+    [
+     "r3",
+     "link",
+     "Offers",
+     "Navigation"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e39",
+   "category": "hard-negative",
+   "url": "https://mail2.test/m/4",
+   "title": "Re: invoice",
+   "objective": "reply to the message",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Archive",
+     "Message"
+    ],
+    [
+     "r2",
+     "button",
+     "Mark unread",
+     "Message"
+    ],
+    [
+     "r3",
+     "button",
+     "Move",
+     "Message"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "id": "e40",
+   "category": "hard-negative",
+   "url": "https://shop2.test/account/wallet",
+   "title": "Wallet",
+   "objective": "add a payment method",
+   "controls": [
+    [
+     "r1",
+     "button",
+     "Remove card",
+     "Wallet"
+    ],
+    [
+     "r2",
+     "link",
+     "Orders",
+     "Account"
+    ]
+   ],
+   "expect": null
+  }
+ ]
+}

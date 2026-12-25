@@ -1,3 +1,5 @@
+import { leadingVerb } from "./goalParser.js";
+
 const TOKEN=/[\p{L}\p{N}]+/gu;
 function terms(text){return(String(text||"").toLocaleLowerCase().match(TOKEN)||[]);}
 function grams(text){const value=`  ${String(text||"").toLocaleLowerCase().replace(/\s+/g," ")}  `;const result=[];for(let i=0;i<value.length-2;i++)result.push(value.slice(i,i+3));return result;}
@@ -20,9 +22,12 @@ export function scoreDescriptors(goal,descriptors){
   // Character similarity counts only when the control shares a word with the goal (Phase 24: held-out set v2).
   return descriptors.map((descriptor,index)=>Math.max(cosine(goalWords,vector(corpus[index],idf)),sharesWord(gTerms,corpus[index])?cosine(goalChars,vector(grams(descriptor))):0));
 }
+// Phase 26: a goal is typed only when its own verb is a typing verb (src/goalParser.js, the same reading as the task
+// planner). Any typing word anywhere used to count, so "find the search page" typed "page". The value is what follows
+// that verb ("search for X" types X).
 export function inferModality(goal){
-  const text=String(goal||"").trim();
-  const entry=text.match(/\b(search|type|enter|fill|write|input)\s+(.+)$/i);
-  if(entry&&entry[2].trim())return{action:"fill",intent:entry[1].toLocaleLowerCase()==="search"?"search":"text-entry",value:entry[2].trim().slice(0,500)};
+  const text=String(goal||"").trim(),verb=leadingVerb(text);
+  const value=verb?.intent==="fill"?text.slice(verb.index+verb.word.length).trim():"";
+  if(value)return{action:"fill",intent:/^search/i.test(verb.word)?"search":"text-entry",value:value.slice(0,500)};
   return{action:"click",value:undefined};
 }

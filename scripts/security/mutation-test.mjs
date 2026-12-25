@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/goalParser.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -261,7 +261,7 @@ const MUTATIONS = [
     find: `if (understood.mode === "clarify") {`, replace: `if (understood.mode === "never") {` },
   { id: "M106", inv: "P21", what: "a correction ('no wait, open invoices') is ignored and both clauses run", file: "src/taskEngine.js",
     find: "for (let guard = 0; guard < 5; guard++) {", replace: "for (let guard = 0; guard < 0; guard++) {" },
-  { id: "M107", inv: "P21", what: "the first intent in a fixed list decides, not the clause's own verb", file: "src/taskEngine.js",
+  { id: "M107", inv: "P21", what: "the first intent in a fixed list decides, not the clause's own verb", file: "src/goalParser.js",
     find: "if (match && (!best || match.index < best.index))", replace: "if (match && !best)" },
   { id: "M108", inv: "P21", what: "a refused element sets aside every control with its name, including its re-created copy", file: "src/background.js",
     find: "? excludeElement(currentTask, proposed.proposal.groundedRid || action.rid, action.targetName, stepPath)", replace: "? excludeTarget(currentTask, action.targetName, stepPath)" },
@@ -316,6 +316,30 @@ const MUTATIONS = [
     find: "if(route){const result=redactText(route,", replace: "if(false){const result=redactText(route," },
   { id: "M132", inv: "P25", what: "the popup is not told a task is paused", file: "src/background.js",
     find: `agentState.running !== true && currentTask?.state === "PAUSED"`, replace: `false` },
+  { id: "M133", inv: "P26", what: "\"upload\" is not an adding verb (the noun \"resume\" reads as play)", file: "src/goalParser.js",
+    find: "launch|new|upload|follow|subscribe|book|reserve)\\b/i]", replace: "launch|new|follow|subscribe|book|reserve)\\b/i]" },
+  { id: "M134", inv: "P26", what: "a position in a list stays in the topic", file: "src/goalParser.js",
+    find: "export const isOrdinal = word => ORDINAL.test(word);", replace: "export const isOrdinal = word => false && ORDINAL.test(word);" },
+  { id: "M135", inv: "P26", what: "\"resume my application\" is a play request", file: "src/goalParser.js",
+    find: `if (verb.intent === "play" && /^resume$/i.test(verb.word) && !MEDIA.test(clause)) return "open";`, replace: "" },
+  { id: "M136", inv: "P26", what: "any typing word anywhere makes a goal a fill", file: "src/semanticFallback.js",
+    find: "const text=String(goal||\"\").trim(),verb=leadingVerb(text);", replace: "const text=String(goal||\"\").trim(),verb=(m=>m&&{intent:\"fill\",index:m.index,word:m[1]})(/\\b(search|type|enter|fill|write|input)\\b/i.exec(text));" },
+  { id: "M137", inv: "P26", what: "the step planner's own word list overrides the clause's verb", file: "src/agentLoop.js",
+    find: "terminalIntent=TERMINAL[intentOf(safe)]||\"open\";", replace: "terminalIntent=/\\b(create|generate|add|build|launch|make)\\b/.test(text)?\"create\":TERMINAL[intentOf(safe)]||\"open\";" },
+  { id: "M138", inv: "P26", what: "a create, edit or delete step types its topic into search", file: "src/agentLoop.js",
+    find: `||sequence.optional||["create","edit","delete"].includes(sequence.terminalIntent))return null;`, replace: `||sequence.optional)return null;` },
+  { id: "M139", inv: "P26", what: "an optional reach-the-area step searches", file: "src/agentLoop.js",
+    find: `if(sequence.phase!=="discovery"||sequence.optional||`, replace: `if(sequence.phase!=="discovery"||` },
+  { id: "M140", inv: "P26", what: "search as a click may press a control not named for searching", file: "src/agentLoop.js",
+    find: "&&(!sequence.searchAsClick||SEARCH_CONTROL.test(", replace: "&&(true||SEARCH_CONTROL.test(" },
+  { id: "M141", inv: "P26", what: "a search with no field to type in is not tried as a click", file: "src/agentLoop.js",
+    find: `if(action==="fill"&&modality.intent==="search"&&!controls.length)return deterministicPlan(`, replace: `if(false)return deterministicPlan(` },
+  { id: "M142", inv: "P26", what: "a row the goal does not name moves a control's score", file: "src/agentLoop.js",
+    find: "return item.length&&!sharesWord(goalTermsForItems,item)?", replace: "return false?" },
+  { id: "M143", inv: "P26", what: "every adding verb becomes reach, open-form and commit steps", file: "src/taskEngine.js",
+    find: `if (step.intent === "create" && FORM_CREATE.test(leadingVerb(step.clause)?.word || "")) {`, replace: `if (step.intent === "create") {` },
+  { id: "M144", inv: "P26", what: "a getting verb is dropped from its step (\"open history\")", file: "src/taskEngine.js",
+    find: `if (intent === "open" && GET_VERB.test(leadingVerb(clause)?.word || "")) return tidy(clause).slice(0, 160);`, replace: "" },
 ];
 
 const filters = process.argv.slice(2);
