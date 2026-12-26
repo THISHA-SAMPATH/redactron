@@ -33,6 +33,8 @@
 
 **Gates.** npm test 614/614; lint, typecheck and format clean; e2e 46/46; native 16/16; mutations 165/165 (all 31 on `src/agentLoop.js` re-run this phase); package 42 files, SHA-256 `7feeb846bbaba174d1af4ff7e92a4252fc3699c8097de2e351454df600a71acd`, the same on two builds.
 
+**Build matches the package.** `npm run build` no longer bundles the dormant NER worker or copies ONNX Runtime's WebAssembly; `npm run build:ner` does, for research or a future NER-bundled release, and `scripts/verify-runtime-build.mjs` checks those files only then (`--ner`, or once `src/nerRelease.js` bundles a model). `onnxruntime-web` 1.31.1 moved to `devDependencies` (lockfile: dev flags only, no version change). The NER code, its gates and mutations M28/M33/M34/M44/M45 stay, so a NER retry needs no rebuild of that groundwork. Package unchanged: SHA-256 `7feeb846…`, with and without the NER outputs in `dist/`. npm test 615/615 (new supply-chain test), lint and typecheck clean, e2e 46/46, native 16/16, those five mutations killed.
+
 **Next.** Value matching for sensitive-value targets (needs a go-ahead), then the open-menu lift. A fresh held-out v7 is needed for an honest measure of this phase.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls

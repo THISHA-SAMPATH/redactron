@@ -16,7 +16,7 @@ Redactron is not in the Chrome Web Store. You install it from this repository as
    npm ci
    npm run build
    ```
-   `npm ci` installs the exact versions in `package-lock.json`. `npm run build` writes `popup/popup.bundle.js`, the dormant NER worker in `dist/`, and `THIRD_PARTY_NOTICES.txt`.
+   `npm ci` installs the exact versions in `package-lock.json`. `npm run build` writes `popup/popup.bundle.js` and `THIRD_PARTY_NOTICES.txt`. It builds no NER worker and copies no WebAssembly (`npm run build:ner` does, for research only).
 3. Open `chrome://extensions` and turn on **Developer mode** (top right).
 4. Click **Load unpacked** and choose the repository folder (the one that contains `manifest.json`). Do not choose `dist/`.
 5. Pin Redactron from the puzzle-piece menu, so its icon is in the toolbar.

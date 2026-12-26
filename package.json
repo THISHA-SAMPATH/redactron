@@ -4,9 +4,10 @@
   "private": true,
   "license": "Apache-2.0",
   "scripts": {
-    "build": "npm run build:popup && npm run build:workers && node scripts/copy-ort-assets.js && node scripts/verify-runtime-build.mjs && node scripts/build-notices.mjs",
+    "build": "npm run build:popup && node scripts/verify-runtime-build.mjs && node scripts/build-notices.mjs",
     "build:popup": "esbuild popup-src/main.jsx --bundle --minify --format=iife --outfile=popup/popup.bundle.js --loader:.jsx=jsx --jsx=automatic --metafile=dist/meta/popup.json",
     "build:workers": "esbuild src/workers/nerWorker.js --bundle --format=iife --platform=browser --conditions=onnxruntime-web-use-extern-wasm --outfile=dist/nerWorker.bundle.js --metafile=dist/meta/nerWorker.json",
+    "build:ner": "npm run build:workers && node scripts/copy-ort-assets.js && node scripts/verify-runtime-build.mjs --ner",
     "test": "vitest run --exclude \"tests/e2e/**\"",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
@@ -28,7 +29,6 @@
   },
   "dependencies": {
     "lucide-react": "^1.31.0",
-    "onnxruntime-web": "1.31.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
@@ -38,6 +38,7 @@
     "esbuild": "^0.28.2",
     "eslint": "10.16.0",
     "globals": "17.14.0",
+    "onnxruntime-web": "1.31.1",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   }

@@ -76,7 +76,7 @@ for (const page of [manifestJson.action.default_popup, manifestJson.side_panel.d
   }
 }
 const missing = runtimeNeeds.filter(file => !names.has(file));
-if (missing.length) throw new Error(`package would miss runtime files: ${missing.join(", ")}`);
+if (missing.length) throw new Error(`package would miss runtime files: ${missing.join(", ")}${NER_MODEL_BUNDLED ? " (a NER build needs npm run build:ner first)" : ""}`);
 const entries = [...new Set(packaged)].sort().map(path => ({
   name: path.split(sep).join("/"),
   data: readFile(join(root, path)),

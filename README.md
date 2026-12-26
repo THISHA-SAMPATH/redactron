@@ -153,7 +153,7 @@ These come from the real extension in Google Chrome 159, on a synthetic local te
 | **Playwright** | Loads the real extension in Chromium and Chrome for end-to-end, native side-panel, worker-lifecycle and screenshot runs. | No |
 | **Mutation runner** (`scripts/security/mutation-test.mjs`) | Injects 165 known security bugs, one at a time; the tests must catch every one. | No |
 | **Python, PyTorch, Hugging Face Transformers, ONNX, ONNX Runtime, seqeval** | The offline research pipeline that trained and evaluated the NER models that were rejected ([ai/README.md](ai/README.md)). | No |
-| **onnxruntime-web** (pinned 1.31.1) | Used only by the unshipped NER worker kept for research. | No |
+| **onnxruntime-web** (pinned 1.31.1, development dependency) | Used only by the unshipped NER worker kept for research, built only by `npm run build:ner`. `npm run build` bundles no ONNX Runtime and copies no WebAssembly. | No |
 
 Full inventory, versions and licences: [docs/SUPPLY_CHAIN.md](docs/SUPPLY_CHAIN.md).
 

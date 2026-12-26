@@ -12,11 +12,12 @@ npx playwright install chromium   # only for test:e2e and the headed checks with
 npm run build
 ```
 
-`npm run build` does four things:
+`npm run build` does three things:
 - bundles the popup (`popup-src/` → `popup/popup.bundle.js`);
-- bundles the inference workers into `dist/`;
-- copies the ONNX Runtime WASM files;
-- verifies that every path the manifest and service worker reference exists.
+- verifies that every path the manifest and service worker reference exists;
+- writes `THIRD_PARTY_NOTICES.txt`.
+
+It builds no NER worker and copies no ONNX Runtime WebAssembly: the rules-only extension uses neither. `npm run build:ner` builds the dormant NER worker into `dist/`, copies the ONNX Runtime WASM files and checks them; only research, or a future NER-bundled release (`src/nerRelease.js`), needs it.
 
 Load the **repository root** as the unpacked extension (`chrome://extensions` → Developer mode → Load unpacked). After changing:
 - `popup-src/`: run `npm run build:popup`, then reload the extension;

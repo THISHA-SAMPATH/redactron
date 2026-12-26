@@ -64,7 +64,20 @@ describe("supply chain", () => {
     for (const [key, info] of ort) expect(info.version, key).toMatch(/^\d+\.\d+\.\d+$/);
     expect(entries.filter(([key]) => /node_modules\/@huggingface\//.test(key))).toEqual([]);
     const pkg = JSON.parse(await read("package.json"));
-    expect(pkg.dependencies["onnxruntime-web"]).toMatch(/^\d+\.\d+\.\d+$/); // exact pin, no range
+    expect(pkg.devDependencies["onnxruntime-web"]).toMatch(/^\d+\.\d+\.\d+$/); // exact pin, no range
+  });
+
+  // Phase 28 close-out: the default build matches the rules-only package. ONNX Runtime is a development dependency of
+  // the unshipped NER worker, built only by `npm run build:ner`; nothing in `npm run build` bundles or copies it.
+  it("ONNX Runtime is a development dependency, and only build:ner builds the NER worker and copies its WASM", async () => {
+    const pkg = JSON.parse(await read("package.json"));
+    expect(Object.keys(pkg.dependencies)).not.toContain("onnxruntime-web");
+    expect(pkg.scripts.build).not.toMatch(/build:workers|build:ner|copy-ort-assets/);
+    expect(pkg.scripts["build:ner"]).toMatch(/build:workers/);
+    expect(pkg.scripts["build:ner"]).toMatch(/copy-ort-assets\.js/);
+    expect(pkg.scripts["build:ner"]).toMatch(/verify-runtime-build\.mjs --ner/);
+    const verify = await read("scripts/verify-runtime-build.mjs");
+    expect(verify).toContain('NER_MODEL_BUNDLED || process.argv.includes("--ner")');
   });
 
   it("the vendored ONNX Runtime licence record names the installed release", async () => {

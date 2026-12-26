@@ -10,7 +10,7 @@ It is regenerated or rechecked with:
 ## Phase 15 dependency changes
 
 - **Removed: `framer-motion` (and `motion-dom`, `motion-utils`).** The restrained UI has no spring animations; the busy spinner is CSS. The popup bundle went from 304,297 to 172,440 bytes. Bundled third-party packages: 7 → 4.
-- **Kept, unchanged: Vitest 4.1.12 (exact pin), `onnxruntime-web` 1.31.1 (exact pin).** ONNX Runtime is still needed only to build the dormant NER worker (`dist/nerWorker.bundle.js`), which the rules-only package leaves out. Removing it would remove the NER path itself, together with the offscreen permission whose removal the owner deferred; that decision is left to the owner.
+- **Kept, unchanged: Vitest 4.1.12 (exact pin), `onnxruntime-web` 1.31.1 (exact pin).** ONNX Runtime is still needed only to build the dormant NER worker (`dist/nerWorker.bundle.js`, `npm run build:ner` since Phase 28), which the rules-only package leaves out. Removing it would remove the NER path itself, together with the offscreen permission whose removal the owner deferred; that decision is left to the owner.
 - **Not added: an accessibility engine (axe-core).** The real-browser accessibility checks are written out in `tests/e2e/uiAccessibility.spec.mjs` instead, so no new dependency enters the tree.
 
 ## 1. What ships in the extension package
@@ -27,10 +27,10 @@ The bundled set is taken from esbuild metafiles of the **shipped** bundles, not 
 
 ```
 popup:      react react-dom scheduler lucide-react
-nerWorker:  onnxruntime-web 1.31.1 (built, but packaged and listed only when src/nerRelease.js bundles a NER model)
+nerWorker:  onnxruntime-web 1.31.1 (built only by npm run build:ner; packaged and listed only when src/nerRelease.js bundles a NER model)
 ```
 
-**Built but not shipped: the NER worker and ONNX Runtime Web 1.31.1.** `dist/nerWorker.bundle.js` and `dist/ort-wasm-simd-threaded.{wasm,mjs}` are built for a future NER-bundled release and left out of the rules-only package.
+**Not built by default, not shipped: the NER worker and ONNX Runtime Web 1.31.1.** `dist/nerWorker.bundle.js` and `dist/ort-wasm-simd-threaded.{wasm,mjs}` are built only by `npm run build:ner`, for research or a future NER-bundled release, and left out of the rules-only package. Since Phase 28, `onnxruntime-web` is a development dependency.
 - **Provenance.** 1.31.1 is a stable release, not a nightly:
   - GitHub release "ONNX Runtime v1.31.1": not a draft, not a prerelease, published 2026-10-26;
   - tag `v1.31.1` points at commit `6af1a932e2286d5c58166085d24c68783033edee`;
@@ -104,7 +104,7 @@ nerWorker:  onnxruntime-web 1.31.1 (built, but packaged and listed only when src
 - **npm dev dependencies:** esbuild 0.28.2 (MIT), vitest **4.1.12** pinned exactly (MIT; it brings vite 8.4.5 and rolldown 1.5.1), @playwright/test 1.66.0 (Apache-2.0).
 - **Phase 17 lint and type check (dev only, pinned exactly):** eslint 10.16.0, @eslint/js 10.0.1, globals 17.14.0 (all MIT) and typescript 6.0.3 (Apache-2.0). Each was the newest release at least two weeks old when added (2026-12-23). They add 79 packages to the lockfile, all under permissive licences (54 MIT, 13 Apache-2.0, 5 BSD-2-Clause, 1 BSD-3-Clause, 4 ISC, 2 BlueOak-1.0.0); no existing package changed version. None reaches the extension package. `npm audit` still reports 0 vulnerabilities. Prettier 3.3.3 runs through `npx` and is not a dependency.
 - **CI actions** are pinned to full commit SHAs (`actions/checkout`, `setup-node`, `setup-python` and `upload-artifact`, at the SHAs their v4/v5 tags pointed to on 2026-12-23, resolved read-only with `git ls-remote`). Newer majors exist (v7); moving to them is a separate, reviewed change.
-- **npm production dependency built but not shipped:** `onnxruntime-web` 1.31.1 (exact pin) and its dependencies (`protobufjs`, `flatbuffers`, `long`, `guid-typescript`, `platform`), used only by the NER worker.
+- **npm development dependency, built only by `npm run build:ner`, not shipped:** `onnxruntime-web` 1.31.1 (exact pin) and its dependencies (`protobufjs`, `flatbuffers`, `long`, `guid-typescript`, `platform`), used only by the NER worker.
 - **Whole lockfile:** 129 packages: 94 MIT, 12 MPL-2.0 (lightningcss, dev only), 11 BSD-3-Clause, 7 Apache-2.0, 4 ISC, 1 0BSD.
 - **Python, benchmark:** `presidio-analyzer` / `presidio-anonymizer` 2.2.366 (MIT, reference arm only).
   - The spaCy model `en_core_web_lg` is used only for the reference predictions. It is trained on OntoNotes 5, which is LDC-licensed; it is not redistributed by Redactron.
