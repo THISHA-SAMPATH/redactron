@@ -1651,7 +1651,7 @@
       "id": "n03",
       "split": "name-target",
       "source": "live",
-      "goal": "show the commits by Dmitriy Vasyura",
+      "goal": "show the commits by Contributor 01",
       "expect": "r32",
       "R": {
         "picked": "r32",

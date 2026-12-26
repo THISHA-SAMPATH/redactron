@@ -9,6 +9,7 @@ import { chromium } from "@playwright/test";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { scrubPeople } from "./scrubPeople.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const out = path.resolve(ROOT, process.argv.find(a => a.startsWith("--out="))?.slice(6) || "benchmarks/guidance/live-v6/captures.json");
@@ -61,9 +62,11 @@ async function capture(url) {
       return (await window.Redactron.extractSnapshot({})).snapshot;
     });
     delete snapshot.capturedAt;
+    // People's handles and names are replaced by stand-ins before anything is saved (scripts/bench/scrubPeople.mjs).
+    const scrubbed = scrubPeople(snapshot).snapshot;
     const status = response?.status() ?? 0;
     const reason = status >= 400 ? `HTTP ${status}` : WALL.test(snapshot.title) ? `wall: ${snapshot.title}` : snapshot.elements.length < MIN_CONTROLS ? `only ${snapshot.elements.length} controls` : "";
-    return { url, status, reason, snapshot };
+    return { url, status, reason, snapshot: scrubbed };
   } catch (error) {
     return { url, reason: `load failed: ${String(error.message).split("\n")[0].slice(0, 120)}` };
   } finally {
@@ -87,7 +90,7 @@ for (const site of SITES) {
   }
 }
 await browser.close();
-const doc = { about: "Phase 28 held-out v6 live captures. Raw extractor snapshots of public pages, signed out. Frozen: never edited, only replaced by a new set.", capturedOn: new Date().toISOString().slice(0, 10), browser: `Chromium ${browser.version()} headless`, viewport: "1300x900", wanted: WANT, pages, excluded };
+const doc = { about: "Phase 28 held-out v6 live captures. Raw extractor snapshots of public pages, signed out, with people's handles and names replaced by stand-ins (scripts/bench/scrubPeople.mjs). Frozen: never edited, only replaced by a new set.", capturedOn: new Date().toISOString().slice(0, 10), browser: `Chromium ${browser.version()} headless`, viewport: "1300x900", wanted: WANT, pages, excluded };
 await mkdir(path.dirname(out), { recursive: true });
 await writeFile(out, JSON.stringify(doc, null, 1) + "\n", "utf8");
 console.log(`${pages.length}/${WANT} captured, ${excluded.length} excluded -> ${path.relative(ROOT, out)}`);

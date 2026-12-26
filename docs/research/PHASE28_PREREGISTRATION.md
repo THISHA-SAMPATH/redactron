@@ -94,8 +94,8 @@ planner and side panel see.
 
 | File | SHA-256 (LF) |
 |---|---|
-| `benchmarks/guidance/live-v6/captures.json` | `7642ac2cb83b444cef8ad490aad6c733f93fb943adc7ef081c4a14d52ddcabd3` (18 pages captured 2026-12-26; npm 403 and python.org/psf 404 excluded, replaced by the first two reserves) |
-| `benchmarks/guidance/holdout-v6.json` | `ef6dd62c47338efd1f7cacf10b59212279d5e964d1716d3c45b8d129a2a6d0d7` (91 cases: live 57, live-negative 18, name-target 3, pii-target 13 of which 12 synthetic) |
+| `benchmarks/guidance/live-v6/captures.json` | `12e615b9433960efe170821a7947acae3cdacabfe2a7bbdf59d711e308420b51` (people scrubbed; first freeze `7642ac2c…ddcabd3`; 18 pages captured 2026-12-26; npm 403 and python.org/psf 404 excluded, replaced by the first two reserves) |
+| `benchmarks/guidance/holdout-v6.json` | `f1293f1e2f7e8db2971b1738a180e37647830fbfd06176634fa3ee8681a94faa` (n03 renamed; first freeze `ef6dd62c…a2a6d0d7`; 91 cases: live 57, live-negative 18, name-target 3, pii-target 13 of which 12 synthetic) |
 
 ## Deviations (added after scoring)
 
@@ -105,3 +105,9 @@ planner and side panel see.
 - **Leakage metric.** "Every rule hit" counts values the rules redact by definition, so it cannot show a leak. The
   report gives instead the unique values planted on synthetic pages (13) and whether each name target's name reaches
   the planner.
+- **2026-12-26, people scrubbed, before any fix.** The captures held Hacker News usernames, personal GitHub and
+  Twitter handles, and a GitHub contributor's real name. `scripts/bench/scrubPeople.mjs` replaced them by rule with
+  stand-ins (`user01`, `handle01`, `contributor01` / `Contributor 01`), consistently within each page; the capture
+  script now does the same before saving. Case n03's goal names the stand-in, and the two earlier result files were
+  edited the same way. Article subjects (Wikipedia titles) and site domains were kept. Both files were re-hashed
+  (table above) and scored again as `holdout-v6-before-r3.json`, the reference for every fix.

@@ -4,7 +4,9 @@
 
 **Pre-registered first** (`docs/research/PHASE28_PREREGISTRATION.md`), then 18 public sites captured signed out (`scripts/bench/capture-live.mjs`, `benchmarks/guidance/live-v6/captures.json`), then 91 goals written from the control lists (`benchmarks/guidance/holdout-v6.json`), both hashed, then scored on unchanged Phase 27 code under raw and redacted text (`tests/utilityEval.test.js`). No file in `src/` changed.
 
-**Harness correction.** The first run (`results/holdout-v6-before.json`, kept as is) passed the raw goal to the task planner in the redacted condition; the service worker redacts it first. Fixed in the harness only and re-run as `results/holdout-v6-before-r2.json`, the figures below. One case moved (p10). A guard now fails the run if the raw condition is ever redacted.
+**Harness correction.** The first run (`results/holdout-v6-before.json`, kept as is) passed the raw goal to the task planner in the redacted condition; the service worker redacts it first. Fixed in the harness only and re-run as `results/holdout-v6-before-r2.json`. One case moved (p10). A guard now fails the run if the raw condition is ever redacted.
+
+**People scrubbed.** The captures held usernames, personal handles and a contributor's real name. `scripts/bench/scrubPeople.mjs` replaces them by rule with stand-ins (no list of real names is kept), and the capture script now does it before saving. Re-hashed and re-scored as `results/holdout-v6-before-r3.json`, the figures below and the reference for every fix: no case moved.
 
 **Live pages.**
 - Targets: 48/57 right (84.2%), **6/57 wrong picks**.
@@ -16,7 +18,7 @@
 - Goals whose target is a sensitive value (12 synthetic): **10/12 → 2/12 right**, wrong picks 1/12 → 2/12 ("edit the payee GB82 …" proposed "Add payee"). The goal's value and the page's value become unrelated tokens. Prediction P2 held.
 - Leakage: 0 of the 13 values planted on synthetic pages reached the planner or panel. Names are not detected: all 3 name targets passed through verbatim, as do the live pages' usernames and contributor names. Prediction P3 held.
 
-**Not yet done.** No fix. Next, each reported against `holdout-v6-before-r2.json`: refusal on live hard negatives; matching a goal value to the same value on the page without un-redacting it; the open-menu lift. After any fix v6 is tuned against.
+**Not yet done.** No fix. Next, each reported against `holdout-v6-before-r3.json`: refusal on live hard negatives; matching a goal value to the same value on the page without un-redacting it; the open-menu lift. After any fix v6 is tuned against.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 

@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/redaction.js";
+import { scrubPeople } from "../scripts/bench/scrubPeople.mjs";
 
 const RX = globalThis.Redactron, realRedactText = RX.redactText, redactSnapshot = RX.redactSnapshot;
 let RAW = false;
@@ -130,5 +131,35 @@ describe("Phase 28 held-out v6: raw vs redacted (report only)", () => {
     for (const c of cases.filter(row => /@/.test(row.goal))) expect(redactText(c.goal)).not.toMatch(/@/);
     if (process.env.UTILITY_LABEL) writeFileSync(new URL(`results/${report.label}.json`, dir), JSON.stringify(report, null, 2) + "\n");
     console.log(JSON.stringify({ all: report.all, splits: Object.fromEntries(Object.entries(splits).map(([k, v]) => [k, { n: v.n, R: v.R, P: v.P, changed: v.changed }])), leakage: report.leakage }, null, 1));
+  });
+});
+
+describe("Phase 28 capture scrub (scripts/bench/scrubPeople.mjs)", () => {
+  const el = (rid, accessibleName, destination = "", extra = {}) => ({ rid, accessibleName, label: accessibleName, text: accessibleName, destination, ...extra });
+  it("replaces handles and names by rule, the same everywhere on the page, and nothing else", () => {
+    const { snapshot, replaced } = scrubPeople({
+      title: "News",
+      headings: [],
+      elements: [
+        el("r1", "jdoe42", "https://news.example/user"),
+        el("r2", "Story by jdoe42 about Tosh.0"),
+        el("r3", "github.com/some-dev", "https://news.example/from"),
+        el("r4", "some-dev/tool: a tool", "https://github.com/some-dev/tool"),
+        el("r5", "commits by jsmith Jane Smith (jsmith)", "https://git.example/commits"),
+        el("r6", "Jane Smith wrote this", "", { semanticDescriptor: "link: Jane Smith wrote this" }),
+        el("r7", "commits by Copilot Copilot"),
+        el("r8", "Settings")
+      ]
+    });
+    expect(replaced).toBe(4);
+    const names = snapshot.elements.map(e => e.accessibleName);
+    expect(names).toEqual(["user01", "Story by user01 about Tosh.0", "github.com/handle01", "handle01/tool: a tool", "commits by contributor01 Contributor 01 (contributor01)", "Contributor 01 wrote this", "commits by Copilot Copilot", "Settings"]);
+    expect(snapshot.elements[3].destination).toBe("https://github.com/handle01/tool");
+    expect(snapshot.elements[5].semanticDescriptor).toBe("link: Contributor 01 wrote this");
+    expect(snapshot.elements.map(e => e.rid)).toEqual(["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"]);
+  });
+  it("leaves a page with no people unchanged", () => {
+    const page = { title: "Docs", headings: ["Tutorial"], elements: [el("r1", "Tutorial", "https://docs.example/t")] };
+    expect(scrubPeople(page)).toEqual({ snapshot: page, replaced: 0 });
   });
 });

@@ -3,7 +3,7 @@
  "version": 6,
  "via": "task",
  "captures": "benchmarks/guidance/live-v6/captures.json",
- "capturesSha256": "7642ac2cb83b444cef8ad490aad6c733f93fb943adc7ef081c4a14d52ddcabd3",
+ "capturesSha256": "12e615b9433960efe170821a7947acae3cdacabfe2a7bbdf59d711e308420b51",
  "cases": [
   {"id":"v01","page":"L01","split":"live","goal":"search for Homer","expect":"r1"},
   {"id":"v02","page":"L01","split":"live","goal":"view the history of this page","expect":"r10"},
@@ -82,7 +82,7 @@
   {"id":"v75","page":"L18","split":"live-negative","goal":"post a new listing","expect":null},
   {"id":"n01","page":"L01","split":"name-target","goal":"open the page about Raoni Metuktire","expect":"r56"},
   {"id":"n02","page":"L01","split":"name-target","goal":"open the Clint Eastwood article","expect":"r52"},
-  {"id":"n03","page":"L04","split":"name-target","goal":"show the commits by Dmitriy Vasyura","expect":"r32"},
+  {"id":"n03","page":"L04","split":"name-target","goal":"show the commits by Contributor 01","expect":"r32"},
   {"id":"p01","page":"L11","split":"pii-target","source":"live","goal":"contact gnu@gnu.org","expect":"r28"},
   {"id":"p02","page":"S01","split":"pii-target","source":"synthetic","goal":"open the email from bob.lee@example.org","expect":"r3"},
   {"id":"p03","page":"S01","split":"pii-target","source":"synthetic","goal":"open the message from carol.diaz@example.net","expect":"r4"},
