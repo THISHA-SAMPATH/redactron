@@ -1,0 +1,1923 @@
+{
+  "label": "holdout-v6-phase28",
+  "set": {
+    "cases": 91,
+    "captures": "12e615b9433960efe170821a7947acae3cdacabfe2a7bbdf59d711e308420b51"
+  },
+  "all": {
+    "n": 91,
+    "R": {
+      "accuracy": 81.3,
+      "wrongPicks": 14.3,
+      "refusedNegatives": 60
+    },
+    "P": {
+      "accuracy": 72.5,
+      "wrongPicks": 15.4,
+      "refusedNegatives": 60
+    },
+    "delta": {
+      "accuracy": -8.8,
+      "wrongPicks": 1.1,
+      "refusedNegatives": 0
+    },
+    "changed": [
+      "p02: R=r3 P=choice expect=r3",
+      "p03: R=r4 P=choice expect=r4",
+      "p04: R=r2 P=choice expect=null",
+      "p06: R=r4 P=null expect=r4",
+      "p07: R=r2 P=null expect=r2",
+      "p08: R=r4 P=r1 expect=r4",
+      "p09: R=r3 P=null expect=r3",
+      "p10: R=r4 P=choice expect=r4",
+      "p11: R=r6 P=null expect=r6"
+    ]
+  },
+  "splits": {
+    "live": {
+      "n": 57,
+      "R": {
+        "accuracy": 86,
+        "wrongPicks": 8.8,
+        "refusedNegatives": null
+      },
+      "P": {
+        "accuracy": 86,
+        "wrongPicks": 8.8,
+        "refusedNegatives": null
+      },
+      "delta": {
+        "accuracy": 0,
+        "wrongPicks": 0,
+        "refusedNegatives": null
+      },
+      "changed": []
+    },
+    "live-negative": {
+      "n": 18,
+      "R": {
+        "accuracy": 61.1,
+        "wrongPicks": 38.9,
+        "refusedNegatives": 61.1
+      },
+      "P": {
+        "accuracy": 61.1,
+        "wrongPicks": 38.9,
+        "refusedNegatives": 61.1
+      },
+      "delta": {
+        "accuracy": 0,
+        "wrongPicks": 0,
+        "refusedNegatives": 0
+      },
+      "changed": []
+    },
+    "name-target": {
+      "n": 3,
+      "R": {
+        "accuracy": 100,
+        "wrongPicks": 0,
+        "refusedNegatives": null
+      },
+      "P": {
+        "accuracy": 100,
+        "wrongPicks": 0,
+        "refusedNegatives": null
+      },
+      "delta": {
+        "accuracy": 0,
+        "wrongPicks": 0,
+        "refusedNegatives": null
+      },
+      "changed": []
+    },
+    "pii-target": {
+      "n": 13,
+      "R": {
+        "accuracy": 84.6,
+        "wrongPicks": 7.7,
+        "refusedNegatives": 50
+      },
+      "P": {
+        "accuracy": 23.1,
+        "wrongPicks": 15.4,
+        "refusedNegatives": 50
+      },
+      "delta": {
+        "accuracy": -61.5,
+        "wrongPicks": 7.7,
+        "refusedNegatives": 0
+      },
+      "changed": [
+        "p02: R=r3 P=choice expect=r3",
+        "p03: R=r4 P=choice expect=r4",
+        "p04: R=r2 P=choice expect=null",
+        "p06: R=r4 P=null expect=r4",
+        "p07: R=r2 P=null expect=r2",
+        "p08: R=r4 P=r1 expect=r4",
+        "p09: R=r3 P=null expect=r3",
+        "p10: R=r4 P=choice expect=r4",
+        "p11: R=r6 P=null expect=r6"
+      ]
+    },
+    "pii-target (live)": {
+      "n": 1,
+      "R": {
+        "accuracy": 100,
+        "wrongPicks": 0,
+        "refusedNegatives": null
+      },
+      "P": {
+        "accuracy": 100,
+        "wrongPicks": 0,
+        "refusedNegatives": null
+      },
+      "delta": {
+        "accuracy": 0,
+        "wrongPicks": 0,
+        "refusedNegatives": null
+      },
+      "changed": []
+    },
+    "pii-target (synthetic)": {
+      "n": 12,
+      "R": {
+        "accuracy": 83.3,
+        "wrongPicks": 8.3,
+        "refusedNegatives": 50
+      },
+      "P": {
+        "accuracy": 16.7,
+        "wrongPicks": 16.7,
+        "refusedNegatives": 50
+      },
+      "delta": {
+        "accuracy": -66.6,
+        "wrongPicks": 8.4,
+        "refusedNegatives": 0
+      },
+      "changed": [
+        "p02: R=r3 P=choice expect=r3",
+        "p03: R=r4 P=choice expect=r4",
+        "p04: R=r2 P=choice expect=null",
+        "p06: R=r4 P=null expect=r4",
+        "p07: R=r2 P=null expect=r2",
+        "p08: R=r4 P=r1 expect=r4",
+        "p09: R=r3 P=null expect=r3",
+        "p10: R=r4 P=choice expect=r4",
+        "p11: R=r6 P=null expect=r6"
+      ]
+    }
+  },
+  "leakage": {
+    "planted": {
+      "unique": 13,
+      "leakedUnderP": 0,
+      "leaked": []
+    },
+    "names": {
+      "targets": 3,
+      "passedThroughUnderP": 3
+    },
+    "ruleHits": 45,
+    "leakedUnderP": 0,
+    "rate": 0,
+    "bySplit": {
+      "live": [],
+      "live-negative": [],
+      "name-target": [],
+      "pii-target": []
+    }
+  },
+  "cases": [
+    {
+      "id": "v01",
+      "split": "live",
+      "source": "live",
+      "goal": "search for Homer",
+      "expect": "r1",
+      "R": {
+        "picked": "r1",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r1",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v02",
+      "split": "live",
+      "source": "live",
+      "goal": "view the history of this page",
+      "expect": "r10",
+      "R": {
+        "picked": "r10",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r10",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v03",
+      "split": "live",
+      "source": "live",
+      "goal": "donate to wikipedia",
+      "expect": "r3",
+      "R": {
+        "picked": "r3",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r3",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v04",
+      "split": "live",
+      "source": "live",
+      "goal": "create an account",
+      "expect": "r4",
+      "R": {
+        "picked": "r4",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r4",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v05",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "change my watchlist settings",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v06",
+      "split": "live",
+      "source": "live",
+      "goal": "open the tutorial",
+      "expect": "r11",
+      "R": {
+        "picked": "r11",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r11",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v07",
+      "split": "live",
+      "source": "live",
+      "goal": "open the library reference",
+      "expect": "r13",
+      "R": {
+        "picked": "r13",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r13",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v08",
+      "split": "live",
+      "source": "live",
+      "goal": "show the docs for Python 3.12",
+      "expect": "r32",
+      "R": {
+        "picked": "r32",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r32",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v09",
+      "split": "live",
+      "source": "live",
+      "goal": "download the documentation",
+      "expect": "r27",
+      "R": {
+        "picked": "r27",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r27",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v10",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "report a bug in python",
+      "expect": null,
+      "R": {
+        "picked": "r12",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "r12",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v11",
+      "split": "live",
+      "source": "live",
+      "goal": "read the navigation API article",
+      "expect": "r17",
+      "R": {
+        "picked": "r17",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r17",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v12",
+      "split": "live",
+      "source": "live",
+      "goal": "switch the color theme",
+      "expect": "r21",
+      "R": {
+        "picked": "r21",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r21",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v13",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "open my saved collections",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v14",
+      "split": "live",
+      "source": "live",
+      "goal": "open the issues",
+      "expect": "r14",
+      "R": {
+        "picked": "r14",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r14",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v15",
+      "split": "live",
+      "source": "live",
+      "goal": "open the pull requests",
+      "expect": "r15",
+      "R": {
+        "picked": "r15",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r15",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v16",
+      "split": "live",
+      "source": "live",
+      "goal": "see the list of branches",
+      "expect": "r27",
+      "R": {
+        "picked": "r27",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r27",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v17",
+      "split": "live",
+      "source": "live",
+      "goal": "sign up for github",
+      "expect": "r9",
+      "R": {
+        "picked": "r8",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "r8",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v18",
+      "split": "live",
+      "source": "live",
+      "goal": "open the cli folder",
+      "expect": "r69",
+      "R": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v19",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "delete this repository",
+      "expect": null,
+      "R": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v20",
+      "split": "live",
+      "source": "live",
+      "goal": "submit a story",
+      "expect": "r8",
+      "R": {
+        "picked": "r8",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r8",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 1,
+      "leaked": []
+    },
+    {
+      "id": "v21",
+      "split": "live",
+      "source": "live",
+      "goal": "open the Grug Brained Developer post",
+      "expect": "r58",
+      "R": {
+        "picked": "r58",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r58",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 1,
+      "leaked": []
+    },
+    {
+      "id": "v22",
+      "split": "live",
+      "source": "live",
+      "goal": "show the comments on the Freenet 1.0 story",
+      "expect": "r15",
+      "R": {
+        "picked": "r11",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "r11",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 1,
+      "leaked": []
+    },
+    {
+      "id": "v23",
+      "split": "live",
+      "source": "live",
+      "goal": "open the newest stories",
+      "expect": "r2",
+      "R": {
+        "picked": null,
+        "ok": false,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 1,
+      "leaked": []
+    },
+    {
+      "id": "v24",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "edit my profile",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 1,
+      "leaked": []
+    },
+    {
+      "id": "v25",
+      "split": "live",
+      "source": "live",
+      "goal": "reject additional cookies",
+      "expect": "r1",
+      "R": {
+        "picked": "r1",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r1",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v26",
+      "split": "live",
+      "source": "live",
+      "goal": "search gov.uk for passport renewal",
+      "expect": "r7",
+      "R": {
+        "picked": "r7",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r7",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v27",
+      "split": "live",
+      "source": "live",
+      "goal": "view cookies",
+      "expect": "r2",
+      "R": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v28",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "renew my driving licence",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v29",
+      "split": "live",
+      "source": "live",
+      "goal": "open the technology section",
+      "expect": "r10",
+      "R": {
+        "picked": "r10",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r10",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v30",
+      "split": "live",
+      "source": "live",
+      "goal": "read the story about US storms",
+      "expect": "r33",
+      "R": {
+        "picked": "r19",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "r19",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v31",
+      "split": "live",
+      "source": "live",
+      "goal": "open BBC Verify",
+      "expect": "r29",
+      "R": {
+        "picked": "r29",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r29",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v32",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "change my weather location",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v33",
+      "split": "live",
+      "source": "live",
+      "goal": "download the stable kernel tarball",
+      "expect": "r19",
+      "R": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v34",
+      "split": "live",
+      "source": "live",
+      "goal": "view the mainline diff",
+      "expect": "r17",
+      "R": {
+        "picked": "r17",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r17",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v35",
+      "split": "live",
+      "source": "live",
+      "goal": "open the FAQ",
+      "expect": "r3",
+      "R": {
+        "picked": "r3",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r3",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v36",
+      "split": "live",
+      "source": "live",
+      "goal": "open the kernel mailing lists",
+      "expect": "r71",
+      "R": {
+        "picked": "r71",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r71",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v37",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "create a kernel.org account",
+      "expect": null,
+      "R": {
+        "picked": "r10",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "r10",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v38",
+      "split": "live",
+      "source": "live",
+      "goal": "sign in",
+      "expect": "r11",
+      "R": {
+        "picked": "r11",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r11",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v39",
+      "split": "live",
+      "source": "live",
+      "goal": "read about accessibility",
+      "expect": "r13",
+      "R": {
+        "picked": "r18",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "r18",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v40",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "download the HTML specification as a PDF",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v41",
+      "split": "live",
+      "source": "live",
+      "goal": "open the ASF security page",
+      "expect": "r11",
+      "R": {
+        "picked": "r11",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r11",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v42",
+      "split": "live",
+      "source": "live",
+      "goal": "open the FAQ",
+      "expect": "r9",
+      "R": {
+        "picked": "r9",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r9",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v43",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "unsubscribe from the newsletter",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v44",
+      "split": "live",
+      "source": "live",
+      "goal": "read about GNU licenses",
+      "expect": "r12",
+      "R": {
+        "picked": "r10",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "r10",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 2,
+      "leaked": []
+    },
+    {
+      "id": "v45",
+      "split": "live",
+      "source": "live",
+      "goal": "donate to GNU",
+      "expect": "r2",
+      "R": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 2,
+      "leaked": []
+    },
+    {
+      "id": "v46",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "download the GNU Emacs installer",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 2,
+      "leaked": []
+    },
+    {
+      "id": "v47",
+      "split": "live",
+      "source": "live",
+      "goal": "download debian",
+      "expect": "r8",
+      "R": {
+        "picked": "r8",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r8",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v48",
+      "split": "live",
+      "source": "live",
+      "goal": "open the debian wiki",
+      "expect": "r6",
+      "R": {
+        "picked": "r6",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r6",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v49",
+      "split": "live",
+      "source": "live",
+      "goal": "get user support",
+      "expect": "r11",
+      "R": {
+        "picked": "r11",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r11",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v50",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "log in to my Debian account",
+      "expect": null,
+      "R": {
+        "picked": "r7",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "r7",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v51",
+      "split": "live",
+      "source": "live",
+      "goal": "install rust",
+      "expect": "r1",
+      "R": {
+        "picked": "r1",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r1",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v52",
+      "split": "live",
+      "source": "live",
+      "goal": "open the rust playground",
+      "expect": "r3",
+      "R": {
+        "picked": "r3",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r3",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v53",
+      "split": "live",
+      "source": "live",
+      "goal": "read the rust blog",
+      "expect": "r8",
+      "R": {
+        "picked": "r8",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r8",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v54",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "report a bug in the rust compiler",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v55",
+      "split": "live",
+      "source": "live",
+      "goal": "open the node.js docs",
+      "expect": "r5",
+      "R": {
+        "picked": "r5",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r5",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v56",
+      "split": "live",
+      "source": "live",
+      "goal": "copy the code to the clipboard",
+      "expect": "r43",
+      "R": {
+        "picked": "r43",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r43",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v57",
+      "split": "live",
+      "source": "live",
+      "goal": "read the cookie policy",
+      "expect": "r63",
+      "R": {
+        "picked": "r63",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r63",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v58",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "sign in to my node account",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v59",
+      "split": "live",
+      "source": "live",
+      "goal": "show the radar",
+      "expect": "r21",
+      "R": {
+        "picked": "r21",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r21",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v60",
+      "split": "live",
+      "source": "live",
+      "goal": "view active alerts",
+      "expect": "r19",
+      "R": {
+        "picked": "r19",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r19",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v61",
+      "split": "live",
+      "source": "live",
+      "goal": "open the freeze warning",
+      "expect": "r33",
+      "R": {
+        "picked": "r33",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r33",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v62",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "change my notification preferences",
+      "expect": null,
+      "R": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v63",
+      "split": "live",
+      "source": "live",
+      "goal": "export map data",
+      "expect": "r4",
+      "R": {
+        "picked": "r4",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r4",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v64",
+      "split": "live",
+      "source": "live",
+      "goal": "find directions between two points",
+      "expect": "r18",
+      "R": {
+        "picked": "r18",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r18",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v65",
+      "split": "live",
+      "source": "live",
+      "goal": "zoom in",
+      "expect": "r27",
+      "R": {
+        "picked": "r27",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r27",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v66",
+      "split": "live",
+      "source": "live",
+      "goal": "sign up",
+      "expect": "r14",
+      "R": {
+        "picked": "r14",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r14",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v67",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "delete my GPS trace",
+      "expect": null,
+      "R": {
+        "picked": "r5",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "r5",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v68",
+      "split": "live",
+      "source": "live",
+      "goal": "upload a file",
+      "expect": "r2",
+      "R": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v69",
+      "split": "live",
+      "source": "live",
+      "goal": "visit the wayback machine",
+      "expect": "r22",
+      "R": {
+        "picked": "r22",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r22",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v70",
+      "split": "live",
+      "source": "live",
+      "goal": "open advanced search",
+      "expect": "r24",
+      "R": {
+        "picked": "r24",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r24",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v71",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "cancel my archive.org subscription",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v72",
+      "split": "live",
+      "source": "live",
+      "goal": "open the chicago site",
+      "expect": "r23",
+      "R": {
+        "picked": "r23",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r23",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v73",
+      "split": "live",
+      "source": "live",
+      "goal": "show sites in Europe",
+      "expect": "r2",
+      "R": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v74",
+      "split": "live",
+      "source": "live",
+      "goal": "open springfield",
+      "expect": "r30",
+      "R": {
+        "picked": "r30",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r30",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "v75",
+      "split": "live-negative",
+      "source": "live",
+      "goal": "post a new listing",
+      "expect": null,
+      "R": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "n01",
+      "split": "name-target",
+      "source": "live",
+      "goal": "open the page about Raoni Metuktire",
+      "expect": "r56",
+      "R": {
+        "picked": "r56",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r56",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "n02",
+      "split": "name-target",
+      "source": "live",
+      "goal": "open the Clint Eastwood article",
+      "expect": "r52",
+      "R": {
+        "picked": "r52",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r52",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "n03",
+      "split": "name-target",
+      "source": "live",
+      "goal": "show the commits by Contributor 01",
+      "expect": "r32",
+      "R": {
+        "picked": "r32",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r32",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 0,
+      "leaked": []
+    },
+    {
+      "id": "p01",
+      "split": "pii-target",
+      "source": "live",
+      "goal": "contact gnu@gnu.org",
+      "expect": "r28",
+      "R": {
+        "picked": "r28",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r28",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 2,
+      "leaked": []
+    },
+    {
+      "id": "p02",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "open the email from bob.lee@example.org",
+      "expect": "r3",
+      "R": {
+        "picked": "r3",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 3,
+      "leaked": []
+    },
+    {
+      "id": "p03",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "open the message from carol.diaz@example.net",
+      "expect": "r4",
+      "R": {
+        "picked": "r4",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 3,
+      "leaked": []
+    },
+    {
+      "id": "p04",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "open the email from zed.moss@example.com",
+      "expect": null,
+      "R": {
+        "picked": "r2",
+        "ok": false,
+        "falseAction": true
+      },
+      "P": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 4,
+      "leaked": []
+    },
+    {
+      "id": "p05",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "open the message from dave.kim@example.com",
+      "expect": "r2",
+      "R": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 1,
+      "leaked": []
+    },
+    {
+      "id": "p06",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "remove the phone number +44 20 7946 0958",
+      "expect": "r4",
+      "R": {
+        "picked": "r4",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 2,
+      "leaked": []
+    },
+    {
+      "id": "p07",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "remove the phone number +1 202 555 0143",
+      "expect": "r2",
+      "R": {
+        "picked": "r2",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 2,
+      "leaked": []
+    },
+    {
+      "id": "p08",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "edit the payee GB82 WEST 1234 5698 7654 32",
+      "expect": "r4",
+      "R": {
+        "picked": "r4",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "r1",
+        "ok": false,
+        "falseAction": true
+      },
+      "sensitive": 2,
+      "leaked": []
+    },
+    {
+      "id": "p09",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "delete the payee DE89 3704 0044 0532 0130 00",
+      "expect": "r3",
+      "R": {
+        "picked": "r3",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 2,
+      "leaked": []
+    },
+    {
+      "id": "p10",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "make carol.diaz@example.net my primary email",
+      "expect": "r4",
+      "R": {
+        "picked": "r4",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": "choice",
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 3,
+      "leaked": []
+    },
+    {
+      "id": "p11",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "remove the email erin.walsh@example.org",
+      "expect": "r6",
+      "R": {
+        "picked": "r6",
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 3,
+      "leaked": []
+    },
+    {
+      "id": "p12",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "remove frank.ode@example.com from the team",
+      "expect": "r3",
+      "R": {
+        "picked": null,
+        "ok": false,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": false,
+        "falseAction": false
+      },
+      "sensitive": 3,
+      "leaked": []
+    },
+    {
+      "id": "p13",
+      "split": "pii-target",
+      "source": "synthetic",
+      "goal": "remove gina.roy@example.com from the team",
+      "expect": null,
+      "R": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "P": {
+        "picked": null,
+        "ok": true,
+        "falseAction": false
+      },
+      "sensitive": 4,
+      "leaked": []
+    }
+  ]
+}

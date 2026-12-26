@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/goalParser.test.js", "tests/phase27.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -354,9 +354,9 @@ const MUTATIONS = [
   { id: "M150", inv: "P27", what: "for a goal that acts, a control's place alone is a match", file: "src/agentLoop.js",
     find: "score:(requireOwn&&!ownMatch(index)||", replace: "score:(false&&!ownMatch(index)||" },
   { id: "M151", inv: "P27", what: "another row's control is put up for the row the goal names", file: "src/agentLoop.js",
-    find: `||action==="click"&&wrongRow(index)?-1:0)`, replace: "||false?-1:0)" },
+    find: `||action==="click"&&(wrongRow(index)||siteOnly(index))?-1:0)`, replace: `||action==="click"&&siteOnly(index)?-1:0)` },
   { id: "M152", inv: "P27", what: "the canonical verb is added to a goal that has its own (\"edit unlock payee\")", file: "src/agentLoop.js",
-    find: `phase==="discovery"||verbInTopic?targetTopic`, replace: `phase==="discovery"?targetTopic` },
+    find: `phase==="discovery"||verbInTopic||terminalIntent==="open"`, replace: `phase==="discovery"||terminalIntent==="open"` },
   { id: "M153", inv: "P27", what: "a step the page did not block can be marked", file: "src/actionGrounder.js",
     find: "||pending.proposalId!==proposalId||!pending.blockedReason)return false;", replace: "||pending.proposalId!==proposalId)return false;" },
   { id: "M154", inv: "P27", what: "a marked step's proposal can still be executed", file: "src/actionGrounder.js",
@@ -373,6 +373,21 @@ const MUTATIONS = [
     find: `if(getComputedStyle(node).cursor!=="pointer")return false;`, replace: "" },
   { id: "M160", inv: "P27", what: "a pointer-only control ranks as high as a real control", file: "src/agentLoop.js",
     find: "-(controls[index].pointer===true?POINTER_PENALTY:0)", replace: "" },
+  // Phase 28 (held-out v6, live pages).
+  { id: "M161", inv: "P28", what: "a control sharing only the site's name with the goal is proposed", file: "src/agentLoop.js",
+    find: "(wrongRow(index)||siteOnly(index))", replace: "wrongRow(index)" },
+  { id: "M162", inv: "P28", what: "a word on one control counts as the site's name", file: "src/agentLoop.js",
+    find: "const SITE_SPREAD=3;", replace: "const SITE_SPREAD=1;" },
+  { id: "M163", inv: "P28", what: "a longer goal word starting with the site's name counts as it", file: "src/agentLoop.js",
+    find: "word.length>=4&&b.startsWith(word));}", replace: "word.length>=4&&(b.startsWith(word)||word.startsWith(b)));}" },
+  { id: "M164", inv: "P28", what: "the goal's numbers are not evidence against the site-name rule", file: "src/agentLoop.js",
+    find: "if(goalNumbers.length&&goalNumbers.every(n=>numbers.includes(n)))return false;", replace: "" },
+  { id: "M165", inv: "P28", what: "report counts as a verb anywhere in a name", file: "src/agentLoop.js",
+    find: "if(at===0||!LEADING_ONLY.has(name))found.add(name);", replace: "found.add(name);" },
+  { id: "M166", inv: "P28", what: "report is not a verb class", file: "src/agentLoop.js",
+    find: 'report:"report flag"', replace: 'report:"zzreport"' },
+  { id: "M167", inv: "P28", what: "open is added to a goal that did not say it", file: "src/agentLoop.js",
+    find: '||terminalIntent==="open"&&ownVerb!=="open"?targetTopic', replace: "?targetTopic" },
 ];
 
 const filters = process.argv.slice(2);

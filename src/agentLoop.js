@@ -55,7 +55,9 @@ export function getGuidePhase(goal,snapshot,completedSteps=[]){
   // Phase 27: when the goal's own verb is already part of the topic ("unlock payee", "archive email"), no canonical
   // verb is added: "edit unlock payee" matched "Edit nickname" by the word Redactron added, not one the user wrote.
   const ownVerb=String(leadingVerb(safeGoal)?.word||"").toLocaleLowerCase(),verbInTopic=!!ownVerb&&!GOAL_NOISE.has(ownVerb)&&topicTokens.includes(ownVerb);
-  const planningGoal=terminalIntent==="fill"?safeGoal:phase==="discovery"||verbInTopic?targetTopic:terminalIntent==="open"?`open ${targetTopic}`:`${terminalIntent} ${targetTopic}`;
+  // Phase 28 (held-out v6, live pages): nor is "open" added to a goal that did not say it. "sign in to my node account"
+  // matched "OpenJS Foundation", and "post a new listing" "OpenStreetMap", by that added word.
+  const planningGoal=terminalIntent==="fill"?safeGoal:phase==="discovery"||verbInTopic||terminalIntent==="open"&&ownVerb!=="open"?targetTopic:`${terminalIntent} ${targetTopic}`;
   return{targetTopic,terminalIntent,phase,planningGoal};
 }
 
@@ -109,10 +111,26 @@ const ACTION_CLASSES=Object.freeze({
   print:"print",
   export:"export download",
   import:"import upload",
-  keep:"save bookmark favorite favourite"
+  keep:"save bookmark favorite favourite",
+  // Phase 28 (held-out v6): "Report repository" was proposed for "delete this repository". Only as the first word
+  // (an imperative): "report" is also a common noun ("Quarterly report"), which must not change a verb's fit.
+  report:"report flag"
 });
+const LEADING_ONLY=new Set(["report"]);
 const CLASS_OF=new Map();for(const[name,words]of Object.entries(ACTION_CLASSES))for(const word of words.split(" "))CLASS_OF.set(word,[...(CLASS_OF.get(word)||[]),name]);
-export function actionClasses(text){const found=new Set();for(const word of String(text||"").toLocaleLowerCase().match(/\p{L}+/gu)||[])for(const name of CLASS_OF.get(word)||CLASS_OF.get(word.replace(/(?:s|es|ing|ed)$/u,""))||[])found.add(name);return found;}
+export function actionClasses(text){const found=new Set(),words=String(text||"").toLocaleLowerCase().match(/\p{L}+/gu)||[];words.forEach((word,at)=>{for(const name of CLASS_OF.get(word)||CLASS_OF.get(word.replace(/(?:s|es|ing|ed)$/u,""))||[])if(at===0||!LEADING_ONLY.has(name))found.add(name);});return found;}
+// Phase 28 (held-out v6, live pages): the site's own name, from its address ("python" on docs.python.org, "kernel" and
+// "org" on kernel.org), is on nearly every control of the site, so sharing it alone says nothing. "report a bug in
+// python" proposed "Python developer's guide"; "log in to my Debian account" proposed "Why Debian".
+const SECOND_LEVEL=new Set(["co","com","org","net","gov","ac","edu"]);
+export function siteWords(url){let host;try{host=new URL(String(url||"")).hostname.toLocaleLowerCase();}catch{return new Set();}const labels=host.split(".").filter(Boolean);if(labels.length<2)return new Set();
+  const tld=labels.at(-1),second=labels.length>=3&&tld.length===2&&SECOND_LEVEL.has(labels.at(-2)),own=labels.at(second?-3:-2);
+  return new Set([...own.split("-"),tld,...(second?[labels.at(-2)]:[])].filter(w=>w.length>=3));}
+// A goal word is the site's name when it is a label of the address or its start ("node" for nodejs.org; "newsletter" is
+// not "news"), and it says nothing only when at least three controls carry it: "tickets" on tickets.test names one link,
+// "My tickets", and is the topic there.
+const SITE_SPREAD=3;
+function isSiteWord(word,site){return site.has(word)||[...site].some(b=>word.length>=4&&b.startsWith(word));}
 // The lift is skipped when the control's score already came from its meaning (the concept match counts the verb).
 // Phase 27: "Save" is how a create, edit or delete step is committed, so for a goal that acts it is no opposite; for a
 // goal that gets something ("print the recipe") it is a different verb.
@@ -170,7 +188,17 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   // proposed for "delete the May invoice"; another row's control is never put up in place of the one asked for.
   const wrongRow=index=>{const item=String(controls[index].item||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[];if(!item.length||!sharesWord(topicWords,item))return false;
     const own=[...item,...ownWords[index],...(placeOf(controls[index]).toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[])];return topicWords.some(w=>!sharesWord([w],own));};
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)||action==="click"&&wrongRow(index)?-1:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  // Phase 28: a click target that shares only the site's own name with the goal is not one, while the goal names
+  // something else that it does not match (its name, row or where it leads; the site's address is not counted).
+  const address=action==="click"?siteWords(snapshot?.url):new Set(),nameWords=controls.map(el=>String(el.accessibleName||el.label||"").toLocaleLowerCase().match(/\p{L}+/gu)||[]);
+  const site=new Set([...address].filter(b=>nameWords.filter(words=>words.some(w=>w===b||w.length>=4&&b.startsWith(w))).length>=SITE_SPREAD)),otherTopic=topicWords.filter(w=>!isSiteWord(w,site)),goalNumbers=scoringGoal.match(/\d+/g)||[];
+  const siteOnly=index=>{if(!site.size||!otherTopic.length||otherTopic.length===topicWords.length)return false;const el=controls[index];let path="";try{path=new URL(String(el.destination||"")).pathname;}catch{/* no destination */}
+    const own=[...ownWords[index],...(String(el.item||"").toLocaleLowerCase().match(/\p{L}+/gu)||[]),...(path.toLocaleLowerCase().match(/\p{L}+/gu)||[])];
+    const shared=topicWords.filter(w=>sharesWord([w],own));if(!shared.length||!shared.every(w=>isSiteWord(w,site)))return false;
+    // The numbers the goal names are evidence too, all of them ("Python 3.12", not "Python 3.15").
+    const numbers=String(el.accessibleName||el.label||"").match(/\d+/g)||[];if(goalNumbers.length&&goalNumbers.every(n=>numbers.includes(n)))return false;
+    return conceptOverlap(otherTopic.join(" "),own.join(" "))===0;};
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)||action==="click"&&(wrongRow(index)||siteOnly(index))?-1:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   // Phase 24: only same-named controls that scored about as well compete; a look-alike the ranking put far below (its

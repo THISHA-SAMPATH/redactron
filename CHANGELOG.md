@@ -18,7 +18,22 @@
 - Goals whose target is a sensitive value (12 synthetic): **10/12 → 2/12 right**, wrong picks 1/12 → 2/12 ("edit the payee GB82 …" proposed "Add payee"). The goal's value and the page's value become unrelated tokens. Prediction P2 held.
 - Leakage: 0 of the 13 values planted on synthetic pages reached the planner or panel. Names are not detected: all 3 name targets passed through verbatim, as do the live pages' usernames and contributor names. Prediction P3 held.
 
-**Not yet done.** No fix. Next, each reported against `holdout-v6-before-r3.json`: refusal on live hard negatives; matching a goal value to the same value on the page without un-redacting it; the open-menu lift. After any fix v6 is tuned against.
+**Fixed: refusing on live pages when nothing fits** (`src/agentLoop.js`; v6 is now tuned against).
+- **The site's own name is not evidence.** A click target that shares only the site's name with the goal (a label of its address, carried by at least three controls: "Python" on docs.python.org, "GNU", "Debian") is not proposed while the goal names something else it does not match. Every number the goal names still counts ("Python 3.12"). A word starting with the site's name is not it ("newsletter" on news.example), and a site word on fewer than three controls is the topic ("My tickets" on tickets.example).
+- **"Report" and "Flag" are a verb class, only as a name's first word**: "Report repository" is no longer proposed for "delete this repository"; "Quarterly report" stays a noun.
+- **No added "open".** As Phase 27 did for other verbs, the planner no longer adds "open" to a goal that did not say it: "sign in to my node account" matched "OpenJS Foundation" by that word.
+
+**Results** (redacted condition, against `holdout-v6-before-r3.json`; `results/holdout-v6-phase28.json`):
+- Live hard negatives refused: **8/18 → 11/18**. Two still get a wrong action instead of a question (v10 "Built-ins reference" for "report a bug in python", v50 "People" for "log in to my Debian account"): fuzzy letter and meaning matches, left alone rather than fitted to this set.
+- Live targets: 48/57 → 49/57, wrong picks 6 → 5.
+- Development sets, tasks and held-out v1–v5: unchanged from `phase27.json` (`results/phase28.json`).
+- Sensitive-value targets: unchanged (2/12). Not addressed yet; the fix needs a decision on the value-matching design.
+
+**Tests.** `tests/phase28.test.js` (9 tests, pages written for them, not copied from v6). Mutations M161–M167; M151 and M152 re-anchored to the changed lines.
+
+**Gates.** npm test 614/614; lint, typecheck and format clean; e2e 46/46; native 16/16; mutations 165/165 (all 31 on `src/agentLoop.js` re-run this phase); package 42 files, SHA-256 `7feeb846bbaba174d1af4ff7e92a4252fc3699c8097de2e351454df600a71acd`, the same on two builds.
+
+**Next.** Value matching for sensitive-value targets (needs a go-ahead), then the open-menu lift. A fresh held-out v7 is needed for an honest measure of this phase.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 
