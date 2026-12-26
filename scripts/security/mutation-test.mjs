@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/goalParser.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/goalParser.test.js", "tests/phase27.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -317,7 +317,7 @@ const MUTATIONS = [
   { id: "M132", inv: "P25", what: "the popup is not told a task is paused", file: "src/background.js",
     find: `agentState.running !== true && currentTask?.state === "PAUSED"`, replace: `false` },
   { id: "M133", inv: "P26", what: "\"upload\" is not an adding verb (the noun \"resume\" reads as play)", file: "src/goalParser.js",
-    find: "launch|new|upload|follow|subscribe|book|reserve)\\b/i]", replace: "launch|new|follow|subscribe|book|reserve)\\b/i]" },
+    find: "launch|new|upload|follow|subscribe|book|reserve|join)\\b/i]", replace: "launch|new|follow|subscribe|book|reserve|join)\\b/i]" },
   { id: "M134", inv: "P26", what: "a position in a list stays in the topic", file: "src/goalParser.js",
     find: "export const isOrdinal = word => ORDINAL.test(word);", replace: "export const isOrdinal = word => false && ORDINAL.test(word);" },
   { id: "M135", inv: "P26", what: "\"resume my application\" is a play request", file: "src/goalParser.js",
@@ -340,6 +340,39 @@ const MUTATIONS = [
     find: `if (step.intent === "create" && FORM_CREATE.test(leadingVerb(step.clause)?.word || "")) {`, replace: `if (step.intent === "create") {` },
   { id: "M144", inv: "P26", what: "a getting verb is dropped from its step (\"open history\")", file: "src/taskEngine.js",
     find: `if (intent === "open" && GET_VERB.test(leadingVerb(clause)?.word || "")) return tidy(clause).slice(0, 160);`, replace: "" },
+  // Phase 27: held-out v5 root causes, the highlight-only fallback and pointer-only controls.
+  { id: "M145", inv: "P27", what: "\"join\" is not an adding verb", file: "src/goalParser.js",
+    find: "book|reserve|join)\\b/i]", replace: "book|reserve)\\b/i]" },
+  { id: "M146", inv: "P27", what: "\"leave a review\" reads as a removal", file: "src/goalParser.js",
+    find: "if (/^leave$/i.test(verb.word) &&", replace: "if (false &&" },
+  { id: "M147", inv: "P27", what: "donate and transfer are done by Redactron instead of handed over", file: "src/goalParser.js",
+    find: "checkout|donate|transfer|place", replace: "checkout|place" },
+  { id: "M148", inv: "P27", what: "\"Delete\" is not the opposite of \"restore\"", file: "src/agentLoop.js",
+    find: `restore:"restore recover undelete unarchive untrash",`, replace: "" },
+  { id: "M149", inv: "P27", what: "\"Mute\" is not the opposite of \"unmute\"", file: "src/agentLoop.js",
+    find: `unmute:"unmute",`, replace: "" },
+  { id: "M150", inv: "P27", what: "for a goal that acts, a control's place alone is a match", file: "src/agentLoop.js",
+    find: "score:(requireOwn&&!ownMatch(index)||", replace: "score:(false&&!ownMatch(index)||" },
+  { id: "M151", inv: "P27", what: "another row's control is put up for the row the goal names", file: "src/agentLoop.js",
+    find: `||action==="click"&&wrongRow(index)?-1:0)`, replace: "||false?-1:0)" },
+  { id: "M152", inv: "P27", what: "the canonical verb is added to a goal that has its own (\"edit unlock payee\")", file: "src/agentLoop.js",
+    find: `phase==="discovery"||verbInTopic?targetTopic`, replace: `phase==="discovery"?targetTopic` },
+  { id: "M153", inv: "P27", what: "a step the page did not block can be marked", file: "src/actionGrounder.js",
+    find: "||pending.proposalId!==proposalId||!pending.blockedReason)return false;", replace: "||pending.proposalId!==proposalId)return false;" },
+  { id: "M154", inv: "P27", what: "a marked step's proposal can still be executed", file: "src/actionGrounder.js",
+    find: "const node=pending.node;pending=null;removeSpotlights();", replace: "const node=pending.node;removeSpotlights();" },
+  { id: "M155", inv: "P27", what: "every blocked step is marked, a cross-site link or a plan mismatch too", file: "src/background.js",
+    find: `blockRules.every(id => MARKABLE_BLOCKS.has(id)) && blockRules.some(id => id !== "PAGE_POLICY_BLOCK")`, replace: "true" },
+  { id: "M156", inv: "P27", what: "the policy does not ask for the box for a pointer-only control", file: "src/actionPolicy.js",
+    find: `if (planned?.pointerOnly === true || flags.pointerOnly) fired.add("POINTER_ONLY_CONTROL");`, replace: "" },
+  { id: "M157", inv: "P27", what: "the service worker does not mark the planned control as pointer-only", file: "src/background.js",
+    find: "item.rid === pageAction.rid && item.pointer === true)", replace: "item.rid === pageAction.rid && false)" },
+  { id: "M158", inv: "P27", what: "the grounder does not ask for the box for a pointer-only click", file: "src/actionGrounder.js",
+    find: "requiresAcknowledgement:navigation||highRisk||unknownEffect||sensitiveValue||pointer};", replace: "requiresAcknowledgement:navigation||highRisk||unknownEffect||sensitiveValue};" },
+  { id: "M159", inv: "P27", what: "the grounder accepts an element without the pointer cursor as pointer-only", file: "src/actionGrounder.js",
+    find: `if(getComputedStyle(node).cursor!=="pointer")return false;`, replace: "" },
+  { id: "M160", inv: "P27", what: "a pointer-only control ranks as high as a real control", file: "src/agentLoop.js",
+    find: "-(controls[index].pointer===true?POINTER_PENALTY:0)", replace: "" },
 ];
 
 const filters = process.argv.slice(2);

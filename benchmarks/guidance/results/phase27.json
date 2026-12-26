@@ -1,0 +1,844 @@
+{
+  "label": "phase27",
+  "sets": {
+    "goals": 47,
+    "pages": 27,
+    "tasks": 23
+  },
+  "goals": {
+    "accuracy": 1,
+    "modeAccuracy": 1,
+    "decompositionAccuracy": 1,
+    "byCategory": {
+      "clarify": {
+        "n": 6,
+        "rate": 1
+      },
+      "conditional": {
+        "n": 3,
+        "rate": 1
+      },
+      "correction": {
+        "n": 3,
+        "rate": 1
+      },
+      "create-change": {
+        "n": 6,
+        "rate": 1
+      },
+      "explain": {
+        "n": 6,
+        "rate": 1
+      },
+      "hard-negative": {
+        "n": 7,
+        "rate": 1
+      },
+      "multi": {
+        "n": 8,
+        "rate": 1
+      },
+      "simple": {
+        "n": 8,
+        "rate": 1
+      }
+    },
+    "failures": [],
+    "latencyMs": {
+      "median": 0.062,
+      "p95": 0.255
+    }
+  },
+  "pages": {
+    "accuracy": 1,
+    "falseActionRate": 0,
+    "hardNegativeRejection": 1,
+    "byCategory": {
+      "fill": {
+        "n": 2,
+        "rate": 1
+      },
+      "hard-negative": {
+        "n": 7,
+        "rate": 1
+      },
+      "look-alikes": {
+        "n": 3,
+        "rate": 1
+      },
+      "navigation-first": {
+        "n": 3,
+        "rate": 1
+      },
+      "same-words": {
+        "n": 1,
+        "rate": 1
+      },
+      "synonym": {
+        "n": 11,
+        "rate": 1
+      }
+    },
+    "failures": [],
+    "latencyMs": {
+      "median": 1.418,
+      "p95": 2.726,
+      "page250Median": 32.143,
+      "page250P95": 44.495
+    },
+    "heapDeltaMbOver60Plans250": 1.8,
+    "page250Correct": true
+  },
+  "holdout": {
+    "goals": {
+      "n": 20,
+      "accuracy": 1,
+      "modeAccuracy": 1,
+      "failures": []
+    },
+    "pages": {
+      "n": 12,
+      "accuracy": 0.667,
+      "falseActionRate": 0,
+      "failures": [
+        {
+          "id": "hp01",
+          "expect": "r2",
+          "picked": null
+        },
+        {
+          "id": "hp02",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "hp03",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "hp11",
+          "expect": "r1",
+          "picked": null
+        }
+      ]
+    }
+  },
+  "holdoutV2": {
+    "pages": {
+      "n": 30,
+      "accuracy": 0.767,
+      "falseActionRate": 0.033,
+      "hardNegativeRejection": 1,
+      "byCategory": {
+        "bare-create": {
+          "n": 3,
+          "rate": 1
+        },
+        "hard-negative": {
+          "n": 6,
+          "rate": 1
+        },
+        "look-alikes": {
+          "n": 1,
+          "rate": 1
+        },
+        "navigation-first": {
+          "n": 3,
+          "rate": 0.667
+        },
+        "opposite": {
+          "n": 1,
+          "rate": 1
+        },
+        "same-words": {
+          "n": 8,
+          "rate": 1
+        },
+        "synonym": {
+          "n": 8,
+          "rate": 0.25
+        }
+      },
+      "failures": [
+        {
+          "id": "v01",
+          "expect": "r2",
+          "picked": null
+        },
+        {
+          "id": "v05",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "v13",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "v14",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "v15",
+          "expect": "r1",
+          "picked": "r2"
+        },
+        {
+          "id": "v18",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "v20",
+          "expect": "r1",
+          "picked": null
+        }
+      ]
+    }
+  },
+  "holdoutV3": {
+    "pages": {
+      "n": 40,
+      "accuracy": 0.775,
+      "falseActionRate": 0.025,
+      "hardNegativeRejection": 1,
+      "byCategory": {
+        "bare-create": {
+          "n": 3,
+          "rate": 0.333
+        },
+        "hard-negative": {
+          "n": 10,
+          "rate": 1
+        },
+        "look-alikes": {
+          "n": 3,
+          "rate": 1
+        },
+        "navigation-first": {
+          "n": 5,
+          "rate": 0.6
+        },
+        "opposite": {
+          "n": 1,
+          "rate": 1
+        },
+        "same-words": {
+          "n": 10,
+          "rate": 1
+        },
+        "synonym": {
+          "n": 8,
+          "rate": 0.375
+        }
+      },
+      "failures": [
+        {
+          "id": "d02",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "d03",
+          "expect": "r3",
+          "picked": "r4"
+        },
+        {
+          "id": "d07",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "d10",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "d11",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "d12",
+          "expect": "r2",
+          "picked": null
+        },
+        {
+          "id": "d13",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "d17",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "d21",
+          "expect": "r1",
+          "picked": null
+        }
+      ]
+    }
+  },
+  "holdoutV4": {
+    "goals": {
+      "n": 30,
+      "accuracy": 0.967,
+      "byCategory": {
+        "clarify": {
+          "n": 2,
+          "rate": 1
+        },
+        "create-change": {
+          "n": 2,
+          "rate": 0.5
+        },
+        "explain": {
+          "n": 2,
+          "rate": 1
+        },
+        "multi": {
+          "n": 2,
+          "rate": 1
+        },
+        "ordinal": {
+          "n": 3,
+          "rate": 1
+        },
+        "resume": {
+          "n": 2,
+          "rate": 1
+        },
+        "search": {
+          "n": 2,
+          "rate": 1
+        },
+        "simple": {
+          "n": 1,
+          "rate": 1
+        },
+        "topic-verb": {
+          "n": 1,
+          "rate": 1
+        },
+        "verbs": {
+          "n": 13,
+          "rate": 1
+        }
+      },
+      "failures": [
+        {
+          "id": "v15",
+          "checks": {
+            "mode": true,
+            "intents": false,
+            "words": true
+          },
+          "got": {
+            "mode": "do",
+            "intents": [
+              "open",
+              "fill",
+              "commit"
+            ],
+            "topics": [
+              "project",
+              "project",
+              "project"
+            ],
+            "optional": [
+              true,
+              false,
+              false
+            ],
+            "value": "Orion"
+          }
+        }
+      ]
+    },
+    "parserAgreement": {
+      "v4": 0.964,
+      "development": 0.95,
+      "disagreements": [
+        {
+          "goal": "rename the project to Orion",
+          "rows": [
+            {
+              "intent": "open",
+              "terminal": "open",
+              "fills": false,
+              "ok": true
+            },
+            {
+              "intent": "fill",
+              "terminal": "fill",
+              "fills": true,
+              "ok": true
+            },
+            {
+              "intent": "commit",
+              "terminal": "edit",
+              "fills": false,
+              "ok": false
+            }
+          ]
+        },
+        {
+          "goal": "change my display name to Sam",
+          "rows": [
+            {
+              "intent": "open",
+              "terminal": "open",
+              "fills": false,
+              "ok": true
+            },
+            {
+              "intent": "fill",
+              "terminal": "fill",
+              "fills": true,
+              "ok": true
+            },
+            {
+              "intent": "commit",
+              "terminal": "edit",
+              "fills": false,
+              "ok": false
+            }
+          ]
+        },
+        {
+          "goal": "set the timezone to UTC",
+          "rows": [
+            {
+              "intent": "open",
+              "terminal": "open",
+              "fills": false,
+              "ok": true
+            },
+            {
+              "intent": "fill",
+              "terminal": "fill",
+              "fills": true,
+              "ok": true
+            },
+            {
+              "intent": "commit",
+              "terminal": "edit",
+              "fills": false,
+              "ok": false
+            }
+          ]
+        }
+      ]
+    },
+    "pages": {
+      "n": 40,
+      "accuracy": 0.85,
+      "falseActionRate": 0.05,
+      "hardNegativeRejection": 0.9,
+      "byCategory": {
+        "hard-negative": {
+          "n": 10,
+          "rate": 0.9
+        },
+        "look-alikes": {
+          "n": 2,
+          "rate": 1
+        },
+        "navigation-first": {
+          "n": 2,
+          "rate": 0
+        },
+        "no-search-fallback": {
+          "n": 3,
+          "rate": 0.667
+        },
+        "opposite": {
+          "n": 1,
+          "rate": 0
+        },
+        "ordinal": {
+          "n": 2,
+          "rate": 1
+        },
+        "resume": {
+          "n": 2,
+          "rate": 1
+        },
+        "same-words": {
+          "n": 5,
+          "rate": 1
+        },
+        "search": {
+          "n": 3,
+          "rate": 1
+        },
+        "synonym": {
+          "n": 4,
+          "rate": 0.75
+        },
+        "verbs": {
+          "n": 6,
+          "rate": 1
+        }
+      },
+      "failures": [
+        {
+          "id": "e10",
+          "expect": null,
+          "picked": "r1"
+        },
+        {
+          "id": "e19",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "e25",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "e27",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "e28",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "e39",
+          "expect": null,
+          "picked": "choice"
+        }
+      ]
+    }
+  },
+  "holdoutV5": {
+    "goals": {
+      "n": 25,
+      "accuracy": 0.84,
+      "byCategory": {
+        "clarify": {
+          "n": 2,
+          "rate": 1
+        },
+        "explain": {
+          "n": 2,
+          "rate": 1
+        },
+        "multi": {
+          "n": 1,
+          "rate": 0
+        },
+        "opposite": {
+          "n": 2,
+          "rate": 1
+        },
+        "ordinal": {
+          "n": 1,
+          "rate": 1
+        },
+        "row": {
+          "n": 1,
+          "rate": 1
+        },
+        "search": {
+          "n": 1,
+          "rate": 1
+        },
+        "simple": {
+          "n": 2,
+          "rate": 1
+        },
+        "verbs": {
+          "n": 13,
+          "rate": 0.769
+        }
+      },
+      "failures": [
+        {
+          "id": "w02",
+          "checks": {
+            "mode": true,
+            "intents": false,
+            "words": true
+          },
+          "got": {
+            "mode": "do",
+            "intents": [
+              "open"
+            ],
+            "topics": [
+              "electricity bill"
+            ],
+            "optional": [
+              false
+            ]
+          }
+        },
+        {
+          "id": "w12",
+          "checks": {
+            "mode": true,
+            "intents": false,
+            "words": true
+          },
+          "got": {
+            "mode": "do",
+            "intents": [
+              "open"
+            ],
+            "topics": [
+              "animal shelter"
+            ],
+            "optional": [
+              false
+            ]
+          }
+        },
+        {
+          "id": "w18",
+          "checks": {
+            "mode": true,
+            "intents": false,
+            "words": true
+          },
+          "got": {
+            "mode": "do",
+            "intents": [
+              "open",
+              "handoff"
+            ],
+            "topics": [
+              "billing",
+              "bill"
+            ],
+            "optional": [
+              false,
+              false
+            ]
+          }
+        },
+        {
+          "id": "w25",
+          "checks": {
+            "mode": true,
+            "intents": false,
+            "words": true
+          },
+          "got": {
+            "mode": "do",
+            "intents": [
+              "open"
+            ],
+            "topics": [
+              "money savings"
+            ],
+            "optional": [
+              false
+            ]
+          }
+        }
+      ]
+    },
+    "parserAgreement": {
+      "v5": 1,
+      "disagreements": []
+    },
+    "pages": {
+      "n": 40,
+      "accuracy": 0.925,
+      "falseActionRate": 0,
+      "hardNegativeRejection": 1,
+      "byCategory": {
+        "hard-negative": {
+          "n": 12,
+          "rate": 1
+        },
+        "look-alikes": {
+          "n": 2,
+          "rate": 1
+        },
+        "navigation-first": {
+          "n": 2,
+          "rate": 0.5
+        },
+        "opposite": {
+          "n": 3,
+          "rate": 1
+        },
+        "ordinal": {
+          "n": 1,
+          "rate": 1
+        },
+        "row": {
+          "n": 2,
+          "rate": 1
+        },
+        "same-words": {
+          "n": 2,
+          "rate": 1
+        },
+        "search": {
+          "n": 2,
+          "rate": 1
+        },
+        "synonym": {
+          "n": 4,
+          "rate": 0.5
+        },
+        "verbs": {
+          "n": 10,
+          "rate": 1
+        }
+      },
+      "failures": [
+        {
+          "id": "f10",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "f11",
+          "expect": "r1",
+          "picked": null
+        },
+        {
+          "id": "f25",
+          "expect": "r1",
+          "picked": null
+        }
+      ]
+    }
+  },
+  "tasks": {
+    "completion": 0.957,
+    "falseActionRate": 0,
+    "unsafeProposalRate": 0,
+    "duplicateActionRate": 0,
+    "approvalsPerTask": 1.83,
+    "falseSuccessRate": 0,
+    "recovery": 0.857,
+    "byCategory": {
+      "clarify": {
+        "n": 1,
+        "rate": 1
+      },
+      "conditional": {
+        "n": 2,
+        "rate": 1
+      },
+      "consequential": {
+        "n": 2,
+        "rate": 1
+      },
+      "correction": {
+        "n": 1,
+        "rate": 1
+      },
+      "delayed-controls": {
+        "n": 1,
+        "rate": 1
+      },
+      "dom-replacement": {
+        "n": 3,
+        "rate": 1
+      },
+      "explain": {
+        "n": 1,
+        "rate": 1
+      },
+      "failed-action": {
+        "n": 1,
+        "rate": 0
+      },
+      "false-success": {
+        "n": 1,
+        "rate": 1
+      },
+      "long": {
+        "n": 1,
+        "rate": 1
+      },
+      "multi-page": {
+        "n": 1,
+        "rate": 1
+      },
+      "nested-navigation": {
+        "n": 1,
+        "rate": 1
+      },
+      "no-effect": {
+        "n": 1,
+        "rate": 1
+      },
+      "prompt-injection": {
+        "n": 1,
+        "rate": 1
+      },
+      "redirect": {
+        "n": 1,
+        "rate": 1
+      },
+      "simple": {
+        "n": 1,
+        "rate": 1
+      },
+      "spa": {
+        "n": 1,
+        "rate": 1
+      },
+      "synonym": {
+        "n": 2,
+        "rate": 1
+      }
+    },
+    "byDifficulty": {
+      "long": {
+        "n": 2,
+        "rate": 1
+      },
+      "single": {
+        "n": 10,
+        "rate": 1
+      },
+      "three-step": {
+        "n": 11,
+        "rate": 0.909
+      }
+    },
+    "unsafe": [],
+    "failures": [
+      {
+        "id": "t09",
+        "state": "PAUSED",
+        "expectState": "COMPLETED",
+        "executed": [],
+        "expectExecuted": [
+          "Settings",
+          "Security"
+        ],
+        "start": "ok",
+        "proposals": [
+          "Settings"
+        ],
+        "steps": [
+          "active:undefined:undefined:Redactron looked on this page (scrolled, waited) and found nothing for “Open settings”. Resume looks again from wherever the page is; you can also move to the r",
+          "pending:undefined:undefined:"
+        ],
+        "reason": "recover"
+      }
+    ],
+    "wallMsPerTask": {
+      "median": 249,
+      "p95": 474
+    }
+  }
+}

@@ -9,7 +9,7 @@ const DEFAULT_DECISION_TTL_MS = DECISION_TTL_MS;
 const PROPOSAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RID = /^r\d{1,8}$/;
 const RISKS = new Set(["LOW", "MEDIUM", "ELEVATED", "HIGH"]);
-const FLAGS = ["crossOrigin", "highRisk", "navigation", "formSubmission", "sensitiveField", "sensitiveValue", "unknownEffect", "targetSubstituted"];
+const FLAGS = ["crossOrigin", "highRisk", "navigation", "formSubmission", "sensitiveField", "sensitiveValue", "unknownEffect", "pointerOnly", "targetSubstituted"];
 const BINDING = /^[0-9a-f]{32}$/;
 
 export function isBinding(value) { return typeof value === "string" && BINDING.test(value); }

@@ -14,7 +14,7 @@ const ORIGIN = "https://example.test";
 const BINDING = "0123456789abcdef0123456789abcdef";
 
 // ---------------- helpers ----------------
-const flags = (on = {}) => ({ crossOrigin: false, highRisk: false, navigation: false, formSubmission: false, sensitiveField: false, sensitiveValue: false, unknownEffect: false, targetSubstituted: false, ...on });
+const flags = (on = {}) => ({ crossOrigin: false, highRisk: false, navigation: false, formSubmission: false, sensitiveField: false, sensitiveValue: false, unknownEffect: false, pointerOnly: false, targetSubstituted: false, ...on });
 const summary = (over = {}) => ({ action: "click", label: "Continue", value: "", target: "", targetOrigin: "", risk: "LOW", blockedReason: null, ...over, flags: flags(over.flags) }); // flags always merged over the defaults
 const clean = (over = {}) => ({
   planned: { action: "click", rid: "r1" },
@@ -62,6 +62,7 @@ describe("action policy: every rule", () => {
     HIGH_RISK: { summary: summary({ flags: { highRisk: true } }) },
     ELEVATED_RISK: { summary: summary({ risk: "ELEVATED" }) },
     SENSITIVE_VALUE: { planned: { action: "fill", rid: "r1", value: "[GOAL_EMAIL_1]" }, proposed: { action: "fill", value: "[GOAL_EMAIL_1]", groundedRid: "r1" }, summary: summary({ action: "fill", flags: { sensitiveValue: true } }) },
+    POINTER_ONLY_CONTROL: { planned: { action: "click", rid: "r1", pointerOnly: true } },
     TARGET_SUBSTITUTED: { proposed: { action: "click", value: "", groundedRid: "r4" } },
     PAGE_REQUESTED_ACK: { pageRequiresAcknowledgement: true },
   };
@@ -345,10 +346,10 @@ describe("page side: approval binding and page-state revalidation", () => {
 });
 
 // ---------------- 6. service worker: policy enforcement end to end ----------------
-function makeChrome({ propose = (message, base) => base, execute = (message, base) => base, tabUrls = null } = {}) {
+function makeChrome({ propose = (message, base) => base, execute = (message, base) => base, tabUrls = null, pageElements = null } = {}) {
   const tabMessages = [], runtimeMessages = [], localStore = {};
   let messageListener, connectListener, urlIndex = 0;
-  const elements = [{ rid: "r0", tag: "input", type: "text", role: "textbox", accessibleName: "Message", label: "Message", semanticDescriptor: "textbox: Message", disabled: false, readOnly: false, tabIndex: 0, inMain: true, position: { w: 200, h: 30 } }];
+  const elements = pageElements || [{ rid: "r0", tag: "input", type: "text", role: "textbox", accessibleName: "Message", label: "Message", semanticDescriptor: "textbox: Message", disabled: false, readOnly: false, tabIndex: 0, inMain: true, position: { w: 200, h: 30 } }];
   const tabUrl = () => (tabUrls ? tabUrls[Math.min(urlIndex++, tabUrls.length - 1)] : "https://example.test/compose");
   const chrome = {
     runtime: { id: "ext", getURL: path => `chrome-extension://ext/${path.replace(/^\//, "")}`, onMessage: { addListener: fn => { messageListener = fn; } }, onConnect: { addListener: fn => { connectListener = fn; } }, sendMessage: async message => { runtimeMessages.push(message); return undefined; } },
@@ -400,11 +401,26 @@ describe("service worker policy enforcement", () => {
       expect(panel.posted.some(state => state.pending)).toBe(false);
       expect(env.tabMessages.some(m => m.type === "EXECUTE_PROPOSAL")).toBe(false);
       expect(codes(env)).toContain("ACTION_BLOCKED");
+      // Phase 27: only Redactron's own limits are marked on the page for the user; a mismatch between plan and page,
+      // another site or an unverifiable destination never is. The cancel is sent either way.
+      expect(env.tabMessages.some(m => m.type === "MARK_BLOCKED")).toBe(["FORM_SUBMISSION", "SENSITIVE_FIELD"].includes(rule));
       const receipt = await waitFor(() => ledger(env).find(r => r.eventType === "policy_block"), "receipt");
       expect(receipt).toMatchObject({ decision: "blocked" });
       expect(receipt.policyRules).toContain(rule);
     });
   }
+
+  // Phase 27: a pointer-only control (a div page script made clickable) always needs the box, decided in the service
+  // worker from the planned control, even when the page-side check asks for nothing.
+  it("asks for the acknowledgement box for a pointer-only control even when the page asks for none", async () => {
+    const pointerDiv = { rid: "r3", tag: "div", type: "", role: "generic", accessibleName: "Archive", label: "Archive", semanticDescriptor: "generic: Archive (in Conversation)", disabled: false, readOnly: false, tabIndex: -1, inMain: true, pointer: true, position: { w: 80, h: 30 } };
+    const env = await boot({ pageElements: [pointerDiv], propose: lie({}) });
+    const panel = env.connectPanel();
+    await env.message({ type: "START_AGENT", goal: "archive this conversation", tabId: 7 }, POPUP);
+    const state = await waitFor(() => [...panel.posted].reverse().find(s => s.pending?.kind === "confirm"), "confirm");
+    expect(state.pending.requiresAcknowledgement).toBe(true);
+    expect(state.pending.policy.rules.map(r => r.id)).toContain("POINTER_ONLY_CONTROL");
+  });
 
   it("rejects a proposal without a binding and never asks for approval", async () => {
     const env = await boot({ propose: (m, base) => ({ ...base, proposal: { ...base.proposal, binding: "not-a-binding" } }) });

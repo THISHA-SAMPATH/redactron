@@ -67,6 +67,13 @@ describe("target choice: what a verb does, where a control is", () => {
       el("r2", "link", "Support", "Account")
     ]);
     expect(deterministicPlan("create team member", home, { completedSteps: [], pathname: "/" }).action).toBe("unclear");
+    // Phase 27: a link that matches the goal only by where it leads passes "must match by itself", so there the lift
+    // (which needs the link's own score) is what keeps it from being proposed on the dashboard.
+    const led = page("https://c.test/", "Console Home", [
+      el("r1", "link", "Billing", "Account", "https://c.test/team"),
+      el("r2", "link", "Support", "Account")
+    ]);
+    expect(deterministicPlan("create team member", led, { completedSteps: [], pathname: "/" }).action).toBe("unclear");
   });
 
   it("among tied controls with different names, the one whose place fits the goal; same-named look-alikes stay a choice", () => {

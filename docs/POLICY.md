@@ -77,8 +77,11 @@ Rule IDs are stable. The texts are extension constants shown in the side panel.
 | `HIGH_RISK` | acknowledge | it contains high-impact words (delete, pay, send money, …) or the risk is HIGH |
 | `ELEVATED_RISK` | acknowledge | the page-side check rated the risk ELEVATED |
 | `SENSITIVE_VALUE` | acknowledge | the fill contains goal placeholders, i.e. protected originals |
+| `POINTER_ONLY_CONTROL` | acknowledge | the planned control is a pointer-only element (a `div` or `span` page script made clickable, with no role, tabindex or inline handler; Phase 27). Decided in the service worker from the planned control, and also requested by the page-side check |
 | `TARGET_SUBSTITUTED` | acknowledge | the page changed after planning and a control with the same name and role was matched |
 | `PAGE_REQUESTED_ACK` | acknowledge | the page-side check asked for acknowledgement, or gave no answer (fail closed) |
+
+**Blocked steps marked on the page (Phase 27).** When every block rule that fired is one of Redactron's own limits (`FORM_SUBMISSION`, `SENSITIVE_FIELD`, `UNVERIFIED_EFFECT`, with the page-side `PAGE_POLICY_BLOCK`), the service worker asks the page to mark the control. The page-side grounder marks it only if it blocked the step itself. Marking destroys the parked proposal, so nothing can execute it afterwards. The mark is a dashed ring in the closed, pointer-transparent overlay: no event is sent to the page, nothing is focused or clicked, and no value is shown. The side panel says the control is marked, so the user can use it themselves. The mark outlives the guide's end and follows scrolling. It goes at the user's next trusted click or key press (page script cannot remove it), at a new proposal, or after 2 minutes. A block for a plan/page mismatch, a link to another site or an unverifiable destination is never marked. The cancel message is sent in every case.
 
 The outcome is `block` if any block rule fires. Otherwise it is `acknowledge` if any rule fires, and `approve` if none does. All three outcomes need a side-panel approval.
 

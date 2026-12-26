@@ -1,5 +1,66 @@
 # Changelog
 
+## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
+
+**Why.** Held-out v5 showed that the guide's worst failures on unseen pages were unsafe proposals, not misses. Before this phase it proposed "Delete forever" for "restore the deleted file", the March invoice's Delete for "delete the May invoice", "Archive" for "unarchive", "Mute" for "unmute" and "Leave group" (then "Mute group") for "join the group". The two items parked since Phase 25 (role-less clickable elements, and a highlight-only fallback for blocked steps) are also done here, both in their strict form.
+
+**Held-out v5 first.** A fifth held-out set (`benchmarks/guidance/holdout-v5.json`: 25 goals and 40 pages, 12 of them hard negatives, 7 with an opposite-verb trap; SHA-256 `0fb6f824ffea020d0af655840db0197c0badaf8211986f7ec0fe485a3201aaf0`) was written after the Phase 26 commit, without running the code. It was scored on that code before any change (`results/holdout-v5-before.json`).
+- Goals: 28%. Parser agreement: 100%.
+- Pages: 75%, with **17.5% wrong picks** and only 41.7% of hard negatives refused.
+
+**Fixed.**
+- **Verbs** (`src/goalParser.js`).
+  - archive, unarchive, mute, unmute, pin, unpin, block, unblock, lock, unlock, restore, recover, renew and reschedule change state (edit).
+  - join adds (create). leave and withdraw remove (delete); "leave a review" or "leave a comment" adds.
+  - donate and transfer are hand-offs, like pay: Redactron reaches the place, and you finish it.
+- **Opposite verbs** (`ACTION_CLASSES`, `src/agentLoop.js`).
+  - The state verbs and their undoing are separate classes, as are restore versus delete, print, export/download versus import/upload, and save.
+  - A control whose verb is in another class is never proposed.
+  - "Save" is neutral for a goal that acts, because it commits the form. For a goal that gets something, it is a different verb.
+- **A control must match by itself for a goal that acts.**
+  - For a create, edit, delete or state-change step, a click target must match the goal by its own name, row, open dialog or destination. A control whose only link to the goal is the section it sits in is not proposed ("Report (in Profile)" for "unblock this account").
+  - "un" is set aside when words are compared, so a "Subscribed" toggle is the one for "unsubscribe".
+  - Navigation still counts a control's place, and controls in the open dialog are exempt.
+- **A row's control is that row's only.** When a goal names a row, a control in a row is proposed only if its row and list hold every word of the topic. Another row's Delete is never put up instead.
+- **No made-up verb.** "unlock this payee" was planned as "edit unlock payee" and matched "Edit nickname" by the added word. When the goal's own verb is already in the topic, nothing is added.
+- **Highlight-only fallback** (`markBlocked` in `src/actionGrounder.js`, `MARK_BLOCKED` in `src/content.js`, `MARKABLE_BLOCKS` in `src/background.js`).
+  - It applies when every block rule is one of Redactron's own limits: a form submission, a secret field, or page code whose effect cannot be checked.
+  - The control is then marked on the page with a dashed ring, and the side panel says so.
+  - The page-side grounder marks only a step it blocked itself, and marking destroys the parked proposal.
+  - The mark outlives the guide's end, which comes right after a block, and follows the page as it scrolls. It goes at your next real click or key press (page script cannot remove it early), at a new proposal, or after 2 minutes.
+  - No event is sent to the page, nothing is focused or clicked, and the overlay stays pointer-transparent.
+  - A plan/page mismatch, a link to another site or an unverifiable destination is never marked. The cancel is still sent every time.
+- **Pointer-only controls** (`src/pageStateExtractor.js`, `src/actionGrounder.js`, new policy rule `POINTER_ONLY_CONTROL`).
+  - A `div`, `span` or similar element that page script made clickable is now read. It has no role, tabindex or inline handler. It is recognised when it is the outermost element with the pointer cursor, has a name of 1–80 characters, and has no real control inside or around it. At most 60 are read, after the real controls.
+  - The grounder re-checks all of this on the live node, and a click is the only action allowed.
+  - The service worker marks the planned control, and the policy always asks for the acknowledgement box.
+  - The planner ranks such controls 0.05 below an equal real control.
+  - This widens what is read: their short text is now in the snapshot, redacted like any control name. Names are not detected, so a name can reach the side panel's label (locally). See `PRIVACY.md`.
+
+**Results** (`results/phase27.json`):
+
+| Set | Before | After |
+|---|---|---|
+| v5 pages | 75%, 17.5% wrong picks, 41.7% of hard negatives refused | 92.5%, **0% wrong picks**, 100% refused |
+| v5 goals | 28% | 84% |
+| v4 pages | 80%, 10% wrong picks (Phase 26) | 85%, 5% wrong picks, 90% of hard negatives refused |
+| Development: goals, pages, tasks | 100%, 100% (0 false actions), 95.7% (t09) | unchanged |
+| v1, v2, v3 | 66.7%; 76.7%; 77.5% | unchanged |
+
+v5 was used for diagnosis after its first run, so it is no longer fully held out. The "before" column is the honest held-out figure. Unchanged v1–v3 and development scores show no regression; they don't show improvement elsewhere.
+
+**Still failing on v5.**
+- f10, f11 and f25 are synonyms or navigation-first cases ("Order status" for "track my package", "Account" for card details, "Customer service" for "contact support"). No synonym was added, for the same reason as in Phase 26.
+- Goals w02, w12, w18 and w25 expected money verbs (pay, donate, transfer) to be `create`. The design hands those steps to you, which is safer, so the expectations were left as written and they count as failures.
+
+**Found, not fixed (predates this phase).** Any control in an open menu or dialog gets a +0.25 layer lift, which is enough on its own to propose it. "Billing" in an open account menu is proposed for "create team member". The same lift is what lets a dialog's "Continue" or "Save" commit a form, so changing it needs its own held-out check.
+
+**Not done.**
+- Pointer-only controls styled without the pointer cursor are still not found.
+- The planner rules ("must match by itself", row identity) refuse some correct controls with unhelpful names. Both refusals end in "found nothing" or a choice, never in a wrong click.
+
+**Gates.** npm test 602/602 (new: `tests/phase27.test.js`, plus the real block, cancel and session-end sequence in `tests/sessionLifecycle.test.js`). e2e 46/46 (new: `tests/e2e/pointerControls.spec.mjs`, the real extractor and grounder in Chromium). Mutations 158/158 killed (new M145–M160), run in batches because the machine ran low on memory. M133's anchor was updated for the new `join` verb. M104 (dashboard lift) survived at first: the new "must match by itself" rule now covers the case its test checked, so a test was added where only the lift decides (a link that matches only by where it leads). Native 16/16, lifecycle 12/12. Package 42 files, SHA-256 `0db9cd71423bf19c463cde8e97e0ec6f0422bba01c120807a316c534a2e80a14`, the same on two builds. Lifecycle 12/12 was run before the last content-side change to the mark, which the worker does not use. bench:lock 33 files unchanged, npm audit 0, and lint, typecheck, format:check and `git diff --check` clean. Latency is not settled. On this machine under memory pressure, three runs each gave a 250-control planning p95 of 30–204 ms for the Phase 26 code and 35–166 ms for Phase 27. The best runs, 30.3 ms and 35.1 ms, suggest a cost of up to about 5 ms. The guidance threshold passed. Re-measure on a quiet machine before relying on it. No permission, host permission, CSP or network change.
+
 ## Unreleased — Phase 26: one goal parser (audit P2)
 
 **Why.** The audit found three goal readers that disagreed: the task planner (`intentOf`), the step planner (`decomposeGoal`) and the fill detector (`inferModality`). "upload my resume" was a play request, because the noun "resume" was the only verb any of them knew. "delete the second draft" had the topic "second", because "draft" was treated as filler. "search for delete account" was a deletion to one reader and a search to another. download, cancel, print and export were not verbs at all.

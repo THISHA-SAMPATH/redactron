@@ -215,7 +215,8 @@ describe("service worker: reaching the tab", () => {
     await new Promise(r => setTimeout(r, 20));
     const last = [...panel.posted].reverse().find(s => s.last)?.last;
     expect(last).toMatchObject({ kind: "blocked", code: "ACTION_BLOCKED" });
-    expect(last.reason).toMatch(/^Submitting forms is not allowed\. Nothing was done on the page\. \(fill · Message\)$/);
+    // Phase 27: a form submission is one of Redactron's own limits, so the control may also be marked on the page.
+    expect(last.reason).toMatch(/^Submitting forms is not allowed\. Nothing was done on the page\. \(fill · Message\)( The control is marked on the page with a dashed ring, so you can use it yourself if you choose\.)?$/);
     expect(env.tabMessages.some(m => m.type === "EXECUTE_PROPOSAL")).toBe(false);
   });
 

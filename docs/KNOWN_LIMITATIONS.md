@@ -24,7 +24,7 @@ Last reviewed: 2026-12-23 (Phase 18). Each limitation says what fails, why, and 
 ## Detection
 
 - **Names and street addresses are not detected** (0% in every evaluation; `benchmarks/README.md`, `docs/research/`). No NER model ships.
-- **Only on-screen controls and headings are read**, up to 250, inside the current viewport. Body text is never read. "Check this page" reads only what is on screen. During a guide, when nothing on screen matches the next step well (planner score under 0.40), Redactron scrolls down up to six screens to look, then returns to the best match or to where the page was; a control further down than that is not found.
+- **Only on-screen controls and headings are read**, up to 250, inside the current viewport. Body text is not read, except the short text (1–80 characters) of up to 60 pointer-only controls on screen (Phase 27; a `div` or `span` page script made clickable), which is redacted like any control name. Names are not detected, so a name in such text can reach the planner and the side-panel label (locally). "Check this page" reads only what is on screen. During a guide, when nothing on screen matches the next step well (planner score under 0.40), Redactron scrolls down up to six screens to look, then returns to the best match or to where the page was; a control further down than that is not found.
 - **Rules miss formats they do not know**: obfuscated values ("alice at example dot com"), split values, images of text, values inside canvas or closed shadow roots.
 - **Measured gaps on the harder synthetic set** (`benchmarks/results/phase17/RULES_REPORT.md`, challenge v1, page profile; synthetic text, not real pages):
   - SSNs written with dots or plain spaces ("123.45.6789", "123 45 6789") are missed: dev recall 0/10. Not added, because the same shapes are common in version, reference and phone numbers.
@@ -45,6 +45,7 @@ Redactron never submits a form itself, blocks clicks that would submit one, and 
 - **Navigation or requests without a form**: `location.assign`, `window.open`, `fetch`, `XMLHttpRequest`, `navigator.sendBeacon` started by page script in reaction to an approved click.
 - **A submission scheduled more than 1.5 s after the action.**
 - **Handlers added with `addEventListener`.** They are invisible to inspection, so a control that looks inert can do anything when clicked. Inline handlers are detected and blocked; listener-based ones are not.
+- **Pointer-only controls (Phase 27) are recognised by their cursor.** A `div`, `span` or similar element with no role, tabindex or inline handler is read as a control only when the page gives it the pointer cursor, it has a name of 1–80 characters, and no real control is inside it or around it. Only the outermost such element is read, at most 60 on screen, after the real controls. A clickable element styled without the pointer cursor is still not found. One with the cursor but no click handler is read, and its click does nothing. A click on one always asks for the acknowledgement box (`POINTER_ONLY_CONTROL`), because what its listener does cannot be checked. Only a click is ever proposed on one.
 
 Evidence: `tests/e2e/formSubmission.spec.mjs` (what is blocked and cancelled, in Chromium). Rationale: `docs/ARCHITECTURE.md`, Form submissions.
 
@@ -64,6 +65,11 @@ Evidence: `tests/e2e/formSubmission.spec.mjs` (what is blocked and cancelled, in
 - **A page that reports the same element as changed, then accepts it,** is not retried on that element (evaluation case t09). The real extension reports a change only for a replaced node, which has a new rid and is found again.
 - **Tested on synthetic sites.** The cross-site suite uses mocked pages with different layouts and words. Signed-in consoles (cloud providers, code hosting, shops) were not tested live.
 - **A fill goal must name the field exactly** (or the start of its name) for the value to be split from it: "type X into Note" works; "type X into the comment box" does not when the field is labelled "Note". Without a match the whole text after the verb is the value, and the side panel shows it before you approve.
+- **A control in an open menu or dialog gets a large lift** (+0.25). On its own that is enough for it to be proposed, so an unrelated item in an open menu ("Billing" for "create team member") can be put up for approval. The same lift is what lets a dialog's "Continue" or "Save" commit a form. Found in Phase 27, not changed.
+- **Opposite verbs are a fixed list (Phase 27).** Archive/unarchive, mute/unmute, pin/unpin, block/unblock, lock/unlock, restore/delete, print/export/import and add/remove are known opposites, and a control with the opposite verb is never proposed. An opposite pair outside the list can still share a noun with the goal and be proposed for approval.
+- **For a goal that acts, a control must match by itself** (its name, row, dialog or destination; Phase 27). A control whose only link to the goal is the section it sits in is not proposed for a create, edit, delete or state-change step. That refuses some correct controls with unhelpful names (an icon button labelled only by its section).
+- **A row's control is that row's only** (Phase 27). When a goal names a row ("delete the March invoice"), a control in a row is proposed only if its row and list together hold every word of the goal's topic. A row named differently from the goal ("Mar 2026" for "March") is not matched.
+- **Money verbs are handed over.** "pay", "donate" and "transfer" reach the place; the final step is always the user's.
 - **At most 12 steps per guide**, one origin, 30 minutes in total, 15 minutes without a decision.
 
 ## Browser and platform

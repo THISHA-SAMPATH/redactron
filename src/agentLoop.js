@@ -1,6 +1,6 @@
 import { inferModality, scoreDescriptors, sharesWord } from "./semanticFallback.js";
 import { conceptOverlap, fullMeaning, sameConcept } from "./semanticConcepts.js";
-import { intentOf, isOrdinal } from "./goalParser.js";
+import { intentOf, isOrdinal, leadingVerb } from "./goalParser.js";
 
 import "./redaction.js";
 
@@ -52,7 +52,10 @@ export function getGuidePhase(goal,snapshot,completedSteps=[]){
   const pageMatches=topicTokens.length>0&&topicTokens.some(token=>context.includes(token));
   const progressMatches=(completedSteps||[]).some(step=>topicTokens.some(token=>String(step.label||"").toLocaleLowerCase().includes(token))||String(step.pathname||"").toLocaleLowerCase().includes(topicTokens[0]||"\u0000"));
   const phase=!targetTopic||pageMatches||progressMatches?"action":"discovery";
-  const planningGoal=terminalIntent==="fill"?safeGoal:phase==="discovery"?targetTopic:terminalIntent==="open"?`open ${targetTopic}`:`${terminalIntent} ${targetTopic}`;
+  // Phase 27: when the goal's own verb is already part of the topic ("unlock payee", "archive email"), no canonical
+  // verb is added: "edit unlock payee" matched "Edit nickname" by the word Redactron added, not one the user wrote.
+  const ownVerb=String(leadingVerb(safeGoal)?.word||"").toLocaleLowerCase(),verbInTopic=!!ownVerb&&!GOAL_NOISE.has(ownVerb)&&topicTokens.includes(ownVerb);
+  const planningGoal=terminalIntent==="fill"?safeGoal:phase==="discovery"||verbInTopic?targetTopic:terminalIntent==="open"?`open ${targetTopic}`:`${terminalIntent} ${targetTopic}`;
   return{targetTopic,terminalIntent,phase,planningGoal};
 }
 
@@ -89,16 +92,40 @@ const ACTION_CLASSES=Object.freeze({
   remove:"remove delete erase destroy close cancel unsubscribe leave unfollow disable disconnect uninstall revoke deactivate terminate",
   dismiss:"close dismiss hide skip",
   consent:"accept agree allow consent",
-  refuse:"reject decline deny refuse"
+  refuse:"reject decline deny refuse",
+  // Phase 27 (held-out v5): state changes and their undoing are opposite verbs too. "Archive" for "unarchive this
+  // conversation", "Mute" for "unmute", "Pin message" for "unpin", "Delete forever" for "restore the deleted file" and
+  // "Mute group" for "join the group" were proposed because they share the noun; each is now a different verb.
+  archive:"archive",
+  restore:"restore recover undelete unarchive untrash",
+  mute:"mute silence",
+  unmute:"unmute",
+  pin:"pin",
+  unpin:"unpin",
+  block:"block",
+  unblock:"unblock",
+  lock:"lock",
+  unlock:"unlock",
+  print:"print",
+  export:"export download",
+  import:"import upload",
+  keep:"save bookmark favorite favourite"
 });
 const CLASS_OF=new Map();for(const[name,words]of Object.entries(ACTION_CLASSES))for(const word of words.split(" "))CLASS_OF.set(word,[...(CLASS_OF.get(word)||[]),name]);
 export function actionClasses(text){const found=new Set();for(const word of String(text||"").toLocaleLowerCase().match(/\p{L}+/gu)||[])for(const name of CLASS_OF.get(word)||CLASS_OF.get(word.replace(/(?:s|es|ing|ed)$/u,""))||[])found.add(name);return found;}
 // The lift is skipped when the control's score already came from its meaning (the concept match counts the verb).
-function verbFit(goalClasses,name,meaningCounted=false){if(!goalClasses.size)return 0;const own=actionClasses(name);if(!own.size)return 0;return[...own].some(c=>goalClasses.has(c))?(meaningCounted?0:0.05):-1;}
+// Phase 27: "Save" is how a create, edit or delete step is committed, so for a goal that acts it is no opposite; for a
+// goal that gets something ("print the recipe") it is a different verb.
+function verbFit(goalClasses,name,meaningCounted=false,acting=false){if(!goalClasses.size)return 0;const own=actionClasses(name);if(!own.size)return 0;if(acting&&[...own].every(c=>c==="keep"))return 0;return[...own].some(c=>goalClasses.has(c))?(meaningCounted?0:0.05):-1;}
 // Phase 21: among controls that tie, a different-named one whose place on the page ("in Repositories") shares the
 // goal's words is the one meant. Same-named look-alikes are still the user's choice.
 const placeWords=element=>new Set((placeOf(element).toLocaleLowerCase().match(/\p{L}{4,}/gu)||[]).map(w=>w.slice(0,5)));
 const SEARCH_CONTROL=/\b(?:search|find)\b/i;
+// Phase 27: words that say nothing about what a control is ("the", "my"), left out when its own name is matched.
+// Phase 27: a pointer-only control (src/pageStateExtractor.js) ranks below a real control that matches as well.
+const POINTER_PENALTY=0.05;
+const ACTING=new Set(["create","start","commit","edit","delete","play"]);
+const OWN_STOP=new Set("the and for this that these those with from into onto your you my our its their his her them all any".split(" "));
 function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=sequence.searchAsClick?{action:"click",value:undefined}:inferModality(safeGoal),action=modality.action;
   const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)&&(!sequence.searchAsClick||SEARCH_CONTROL.test(String(el.accessibleName||el.label||""))));
@@ -126,7 +153,24 @@ function deterministicPlan(goal,snapshot,sequence={}) {
     const rival=topicWords.some(w=>!covered.includes(w)&&ownWords.some((words,other)=>other!==index&&sharesWord([w],words)));
     return rival?raw*covered.length/topicWords.length:raw;});
   const goalClasses=action==="click"?actionClasses(redactText(String(sequence.actionText||safeGoal))):new Set();
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index])+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  // Phase 27 (held-out v5): for a goal that acts (a create, edit, delete or play step, or any goal verb the verb
+  // classes know), a click target must match the goal by what it is itself: its own name, its row or card, the dialog
+  // it is in, or where it leads (a word, a meaning or the goal's verb). Its place on the page only breaks ties.
+  // "Report (in Profile)" was proposed for "unblock this account" and "Share (in Recipe)" for "print the recipe"
+  // because the place alone matched. Going somewhere ("open repository settings": a repository link named for the
+  // repository, in Repositories) still counts its place, and a control in the open dialog has the dialog as evidence.
+  // "un" is set aside when words are compared, so a "Subscribed" toggle is the one for "unsubscribe"; an imperative
+  // opposite ("Mute" for "unmute") is still a different verb class (verbFit).
+  const acting=ACTING.has(String(sequence.terminalIntent||intentOf(safeGoal))),requireOwn=action==="click"&&(goalClasses.size>0||acting);
+  const goalOwnTerms=(scoringGoal.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!OWN_STOP.has(w)).flatMap(w=>/^un\p{L}{4}/u.test(w)?[w,w.slice(2)]:[w]);
+  const ownMatch=index=>{const el=controls[index];if(el.inActiveLayer)return true;const words=[...(String(el.accessibleName||el.label||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.item||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.dialogName||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.destination||"").toLocaleLowerCase().match(/\p{L}+/gu)||[])];
+    return sharesWord(goalOwnTerms,words)||conceptOverlap(scoringGoal,words.join(" "))>0||[...actionClasses(el.accessibleName||el.label||"")].some(c=>goalClasses.has(c));};
+  // Phase 27 (held-out v5): a control in a row or card the goal names is that row's control only if the row has every
+  // word of the goal's topic (the list it is in counts: "Drafts" for "draft"). "Delete" in the "March invoice" row was
+  // proposed for "delete the May invoice"; another row's control is never put up in place of the one asked for.
+  const wrongRow=index=>{const item=String(controls[index].item||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[];if(!item.length||!sharesWord(topicWords,item))return false;
+    const own=[...item,...ownWords[index],...(placeOf(controls[index]).toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[])];return topicWords.some(w=>!sharesWord([w],own));};
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)||action==="click"&&wrongRow(index)?-1:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   // Phase 24: only same-named controls that scored about as well compete; a look-alike the ranking put far below (its
@@ -162,7 +206,7 @@ function namedFillTarget(value,controls){
   const pick=choices.sort((a,b)=>b.value.length-a.value.length)[0],winner=[...pick.els].sort((a,b)=>Number(!!b.inActiveLayer)-Number(!!a.inActiveLayer)||Number(b.inMain)-Number(a.inMain)||String(a.rid).localeCompare(String(b.rid)))[0];
   return{action:"fill",rid:winner.rid,value:pick.value.slice(0,500),targetName:redactText(String(winner.accessibleName||"")).slice(0,120),targetRole:String(winner.role||"").slice(0,40),reason:`Matched field '${redactText(String(winner.accessibleName||winner.label||winner.placeholder||"field")).slice(0,80)}'`};
 }
-function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),type=String(element.type||"").toLowerCase(),role=String(element.role||"").toLowerCase();if(action==="fill")return((tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type))&&!element.disabled&&!element.readOnly)||element.contentEditable===true;if(action==="focus")return true;if((tag==="input"&&!/^(button|submit|reset|checkbox|radio|image)$/.test(type)||tag==="textarea"||element.contentEditable===true)&&!["button","link","menuitem","tab"].includes(role))return false;return["a","button","summary","select"].includes(tag)||["button","link","menuitem","tab"].includes(role)||Number(element.tabIndex)>=0;}
+function isCandidateType(element,action){const tag=String(element.tag||"").toLowerCase(),type=String(element.type||"").toLowerCase(),role=String(element.role||"").toLowerCase();if(action==="fill")return((tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type))&&!element.disabled&&!element.readOnly)||element.contentEditable===true;if(action==="focus")return true;if((tag==="input"&&!/^(button|submit|reset|checkbox|radio|image)$/.test(type)||tag==="textarea"||element.contentEditable===true)&&!["button","link","menuitem","tab"].includes(role))return false;return["a","button","summary","select"].includes(tag)||["button","link","menuitem","tab"].includes(role)||Number(element.tabIndex)>=0||action==="click"&&element.pointer===true;}
 // Phase 20: where a control is on the page ("Console header", "Instances"), from the extractor's descriptor, redacted.
 function placeOf(element){const match=/\(in ([^()]*)\)$/.exec(String(element?.semanticDescriptor||""));return match?redactText(match[1]).slice(0,80):"";}
 // Phase 25: a same-named choice is told apart by the row or card it belongs to first ("Delete" for "Quarterly report"),

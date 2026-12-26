@@ -295,14 +295,14 @@ function domNode(tag) {
   return node;
 }
 const flatten = node => [node, ...(node.children || []).flatMap(flatten)];
-async function loadPage({ connectThrows = false } = {}) {
-  const created = [], ports = [];
-  const target = { isConnected: true, nodeType: 1, tagName: "BUTTON", type: "button", innerText: "Continue", disabled: false, readOnly: false, tabIndex: 0, parentElement: null, getAttribute: n => n === "aria-label" ? "Continue" : null, getBoundingClientRect: () => ({ x: 10, y: 10, width: 100, height: 30, right: 110, bottom: 40, top: 10, left: 10 }), closest: () => null, scrollIntoView() {}, click() { this.clicks = (this.clicks || 0) + 1; } };
+async function loadPage({ connectThrows = false, targetMore = {} } = {}) {
+  const created = [], ports = [], pageListeners = {};
+  const target = { isConnected: true, nodeType: 1, tagName: "BUTTON", type: "button", innerText: "Continue", disabled: false, readOnly: false, tabIndex: 0, parentElement: null, getAttribute: n => n === "aria-label" ? "Continue" : null, getBoundingClientRect: () => ({ x: 10, y: 10, width: 100, height: 30, right: 110, bottom: 40, top: 10, left: 10 }), closest: () => null, scrollIntoView() {}, click() { this.clicks = (this.clicks || 0) + 1; }, ...targetMore };
   const elements = [{ rid: "r1", tag: "button", type: "button", role: "button", accessibleName: "Continue", disabled: false }];
   const window = { Redactron: {} };let listener;
   const chrome = { runtime: { id: "ext", onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async () => ({}),
     connect: () => { if (connectThrows) throw new Error("Extension context invalidated."); const port = { posted: [], onDisconnect: { addListener(fn) { port.fire = fn; } }, postMessage(m) { port.posted.push(m); }, disconnect() { port.closed = true; } }; ports.push(port); return port; } } };
-  const context = { window, document: { documentElement: { appendChild: n => created.push(n) }, querySelectorAll: () => [], createElement: domNode }, chrome, crypto: globalThis.crypto, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener() {}, MutationObserver: function () {}, setTimeout, clearTimeout, setInterval, clearInterval };
+  const context = { window, document: { documentElement: { appendChild: n => created.push(n) }, querySelectorAll: () => [], createElement: domNode }, chrome, crypto: globalThis.crypto, location: { href: "https://example.test/", origin: "https://example.test" }, URL, Map, innerHeight: 600, innerWidth: 800, getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }), addEventListener(type, fn) { (pageListeners[type] ||= []).push(fn); }, removeEventListener(type, fn) { pageListeners[type] = (pageListeners[type] || []).filter(f => f !== fn); }, MutationObserver: function () {}, setTimeout, clearTimeout, setInterval, clearInterval };
   for (const file of ["src/tokenVault.js", "src/actionGrounder.js"]) runInNewContext(await source(file), context);
   window.Redactron.resolveElement = () => target;
   window.Redactron.extractSnapshot = async () => ({ snapshot: { elements } });
@@ -310,7 +310,10 @@ async function loadPage({ connectThrows = false } = {}) {
   const call = message => new Promise(resolve => { listener(message, { id: "ext" }, resolve); });
   const hudText = () => { const host = created.filter(n => !n.removed).at(-1); return host ? flatten(host.__root).map(n => n.textContent).join(" ") : ""; };
   const propose = () => call({ type: "PROPOSE_ACTION", sessionId: "s1", proposalId: PID, action: { action: "click", rid: "r1", targetName: "Continue", targetRole: "button" } });
-  return { created, ports, target, call, hudText, propose, window, document: context.document };
+  // Phase 27: the rings on screen, and page events as a real user (trusted) or page script (untrusted) would send them.
+  const rings = () => created.filter(n => !n.removed).flatMap(host => flatten(host.__root || { children: [] })).filter(n => n.attrs?.["data-blocked"] === "true" && !n.removed);
+  const fire = (type, isTrusted) => (pageListeners[type] || []).slice().forEach(fn => fn({ type, isTrusted }));
+  return { created, ports, target, call, hudText, propose, window, document: context.document, rings, fire };
 }
 
 describe("page side: scrolling to look for the next control (Phase 17)", () => {
@@ -396,6 +399,35 @@ describe("page side: stale overlay and stale proposals", () => {
     await page.call({ type: "BEGIN_SESSION", sessionId: "s1" });
     await expect(page.propose()).resolves.toMatchObject({ ok: false, reason: "session_mismatch" });
     expect(page.hudText()).toMatch(/Guide stopped/);
+  });
+
+  // Phase 27: the worker marks a blocked step, cancels it and ends the session right away (reason ENDED). The mark
+  // must outlive all of that, since the side panel says the control is marked, and go only when the user acts.
+  it("a blocked step's mark survives the cancel and the end of the session, and goes at the user's own input", async () => {
+    const form = { getAttribute: () => null, action: "https://example.test/send", method: "post", enctype: "", id: "" };
+    const page = await loadPage({ targetMore: { type: "submit", form } });
+    await page.call({ type: "BEGIN_SESSION", sessionId: "s1" });
+    await expect(page.propose()).resolves.toMatchObject({ ok: true, proposal: { blockedReason: "form_submission_blocked" } });
+    await expect(page.call({ type: "MARK_BLOCKED", sessionId: "s1", proposalId: PID })).resolves.toEqual({ ok: true });
+    await page.call({ type: "CANCEL_PROPOSAL", sessionId: "s1", proposalId: PID });
+    await page.call({ type: "END_SESSION", sessionId: "s1", reason: "ENDED" });
+    expect(page.rings()).toHaveLength(1);
+    page.fire("scroll", true);
+    expect(page.rings()).toHaveLength(1); // redrawn where the control now is, not left behind
+    page.fire("pointerdown", false); // page script cannot remove it
+    expect(page.rings()).toHaveLength(1);
+    page.fire("pointerdown", true);
+    expect(page.rings()).toHaveLength(0);
+    await expect(page.call({ type: "EXECUTE_PROPOSAL", sessionId: "s1", proposalId: PID })).resolves.toMatchObject({ ok: false });
+    expect(page.target.clicks).toBeUndefined();
+  });
+
+  it("a mark is refused for another session", async () => {
+    const form = { getAttribute: () => null, action: "https://example.test/send", method: "post", enctype: "", id: "" };
+    const page = await loadPage({ targetMore: { type: "submit", form } });
+    await page.call({ type: "BEGIN_SESSION", sessionId: "s1" });await page.propose();
+    await expect(page.call({ type: "MARK_BLOCKED", sessionId: "other", proposalId: PID })).resolves.toEqual({ ok: false });
+    expect(page.rings()).toHaveLength(0);
   });
 
   it("a cancelled proposal cannot be executed or replayed", async () => {

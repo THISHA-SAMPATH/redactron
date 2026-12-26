@@ -129,6 +129,11 @@
         return true;
       }
 
+      // Phase 27: mark a step the policy blocked (display only; the parked proposal is destroyed, never executed).
+      case "MARK_BLOCKED": {
+        const marked = msg.sessionId === activeSession && typeof msg.proposalId === "string" && window.Redactron.markBlocked(msg.proposalId) === true;
+        sendResponse({ok:marked}); return false;
+      }
       case "CANCEL_PROPOSAL": {
         if (msg.sessionId === activeSession) window.Redactron.cancelProposal(msg.proposalId);
         sendResponse({ok:true}); return false;

@@ -670,6 +670,9 @@ const capitalize = text =>
     .toLocaleUpperCase() + String(text || "").slice(1);
 // Phase 20: proposal refusals that mean "the control was re-created, moved or is ambiguous", never "unsafe".
 const HANDED_OVER_INTENTS = new Set(["commit", "delete", "edit", "create", "handoff"]);
+// Phase 27: blocks that are Redactron's own limits, not a sign the page or plan is wrong. A step blocked only by these
+// (and the page-side verdict that comes with them) is marked on the page for the user to do themselves.
+const MARKABLE_BLOCKS = new Set(["FORM_SUBMISSION", "SENSITIVE_FIELD", "UNVERIFIED_EFFECT", "PAGE_POLICY_BLOCK"]);
 const STALE_REASONS = new Set([
   "stale_element",
   "stale_or_modified_target",
@@ -1365,7 +1368,12 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       const planned = {
         action: pageAction.action,
         rid: pageAction.rid,
-        ...(pageAction.action === "fill" ? { value: pageAction.value } : {})
+        ...(pageAction.action === "fill" ? { value: pageAction.value } : {}),
+        // Phase 27: the planned control is a pointer-only element (no role, tabindex or inline handler): the policy
+        // always asks for the acknowledgement box, whatever the page-side check says.
+        ...((response.snapshot?.elements || []).some(item => item.rid === pageAction.rid && item.pointer === true)
+          ? { pointerOnly: true }
+          : {})
       };
       // The parked proposal expires in the page no later than the approval window does.
       const parkTtl = decisionTtl();
@@ -1432,10 +1440,23 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         /* Phase 15: name the specific rule (e.g. form submission) before the generic page-side one. */ const blocks =
             explained.rules.filter(rule => rule.effect === "block"),
           first = blocks.find(rule => rule.id !== "PAGE_POLICY_BLOCK") || blocks[0];
+        // Phase 27: highlight-only fallback. When every rule that blocked the step is one of Redactron's own limits
+        // (MARKABLE_BLOCKS), the control is marked on the page so the user can do it themselves; the page's grounder
+        // destroys the parked proposal as it marks it. A block for a mismatch between plan and page, a link to another
+        // site or an unverifiable destination is never marked. The cancel below still runs either way (fail closed).
+        const blockRules = policy.rules.filter(id => explained.rules.find(rule => rule.id === id)?.effect === "block");
+        const markable =
+          blockRules.every(id => MARKABLE_BLOCKS.has(id)) && blockRules.some(id => id !== "PAGE_POLICY_BLOCK");
+        const marked =
+          markable &&
+          (await toPage(tab.id, { type: "MARK_BLOCKED", sessionId, proposalId }).then(
+            reply => reply?.ok === true,
+            () => false
+          ));
         panelEvent(
           "blocked",
           "ACTION_BLOCKED",
-          `${first?.text || userMessage("ACTION_BLOCKED")} Nothing was done on the page. (${summary.action} · ${summary.label})`
+          `${first?.text || userMessage("ACTION_BLOCKED")} Nothing was done on the page. (${summary.action} · ${summary.label})${marked ? ` ${userMessage("BLOCKED_MARKED")}` : ""}`
         );
         log(
           "error",

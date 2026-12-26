@@ -84,6 +84,8 @@ export const MESSAGES = Object.freeze({
   TASK_RESUMED: "Resuming the task from the current step. Each action still needs your approval.",
   TASK_CANCELLED: "The task was stopped. Nothing more will run.",
   TASK_HANDED_OVER: "Redactron got the page ready. The last step is yours: review it and finish it yourself.",
+  // Phase 27: highlight-only fallback for a blocked step (display only; nothing was done).
+  BLOCKED_MARKED: "The control is marked on the page with a dashed ring, so you can use it yourself if you choose.",
   TASK_COMPLETE: "All steps of the task are finished.",
   TASK_EXPLAINED: "Redactron showed the next step on this page. It did not do anything on the page.",
   TASK_STALE: "This paused task is more than 30 minutes old, so it was cleared. Start it again from the popup.",

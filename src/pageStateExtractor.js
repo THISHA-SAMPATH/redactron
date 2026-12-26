@@ -1,6 +1,25 @@
 (function () {
   if (window.Redactron?.extractSnapshot) return; // Phase 8: keep the element registry and rid numbering on re-injection
   const INTERACTIVE_SELECTOR = ["a[href]", "button", "input", "select", "textarea", "[role='button']", "[role='link']", "[role='checkbox']", "[role='radio']", "[role='tab']", "[role='menuitem']", "[role='switch']", "[role='combobox']", "[role='searchbox']", "[tabindex]:not([tabindex='-1'])", "[onclick]", "[contenteditable='true']", "summary"].join(",");
+  // Phase 27: clickable elements with no role, no tabindex and no inline handler: a div or span whose click is wired up
+  // by page script (addEventListener), which the selector above cannot see. The only sign is the pointer cursor the
+  // page gives it. Only the outermost such element is read, only when it has a short name, holds no real control and is
+  // inside none, and only up to POINTER_LIMIT of them on screen. The grounder re-checks all of this on the live node
+  // before a proposal, a click is the only action they get, and the policy always asks for the acknowledgement box.
+  const POINTER_TAGS="div,span,li,p,img,td,h1,h2,h3,h4,h5,h6,i,svg";
+  const REAL_CONTROL="a[href],button,input,select,textarea,summary,label,[role],[tabindex],[onclick],[contenteditable='true']";
+  const POINTER_LIMIT=60;
+  function pointerOnly(el){
+    try{
+      if(el.matches?.(REAL_CONTROL)||el.closest?.(REAL_CONTROL.replace(",[role]",",[role='button'],[role='link'],[role='menuitem'],[role='tab'],[role='option'],[role='checkbox'],[role='switch']"))||el.querySelector?.(REAL_CONTROL))return false;
+      if(window.getComputedStyle(el).cursor!=="pointer")return false;
+      const parent=parentOrHost(el);if(parent&&parent.nodeType===1&&window.getComputedStyle(parent).cursor==="pointer")return false;
+      const text=String(el.innerText||el.textContent||"").replace(/\s+/g," ").trim();
+      const name=text||String(el.getAttribute?.("aria-label")||el.getAttribute?.("title")||el.getAttribute?.("alt")||"").trim();
+      return name.length>0&&name.length<=80;
+    }catch{return false;}
+  }
+  function collectPointerControls(roots,known){const found=[];for(const root of roots){let nodes=[];try{nodes=Array.from(root.querySelectorAll(POINTER_TAGS));}catch{}for(const node of nodes){if(found.length>=POINTER_LIMIT)return found;if(known.has(node)||isRedactronUi(node))continue;if(pointerOnly(node)&&isVisible(node))found.push(node);}}return found;}
   const ACTIVE_LAYER_SELECTOR="[role='dialog'][aria-modal='true'],dialog[open],[role='menu'],[role='listbox']";
   // Phase 15: secret-field hints are matched as whole words (camelCase, snake_case and kebab-case are split first), so
   // "shipping" or "spinner" no longer read as "pin", and the field's visible <label> text and placeholder count too.
@@ -119,7 +138,10 @@
     const roots=collectOpenRoots(document),nodes=collectAcrossOpenRoots(INTERACTIVE_SELECTOR,roots),layers=collectAcrossOpenRoots(ACTIVE_LAYER_SELECTOR,roots).filter(layer=>isVisible(layer));
     activeLayer=layers.length?layers.reduce((top,layer)=>{let zi=0,topZi=0;try{zi=Number.parseInt(window.getComputedStyle(layer).zIndex,10)||0;topZi=Number.parseInt(window.getComputedStyle(top).zIndex,10)||0;}catch{}return zi>=topZi?layer:top;}):null;
     activeLayerName=layerName(activeLayer);
-    const elements=nodes.filter(el=>!isSensitive(el)&&isVisible(el)).slice(0,opts.maxElements||250).map(describeElement);
+    const real=nodes.filter(el=>!isSensitive(el)&&isVisible(el)),max=opts.maxElements||250;
+    // Phase 27: pointer-only controls come after the real ones and only fill what room is left.
+    const pointer=real.length<max?collectPointerControls(roots,new Set(nodes)).filter(el=>!isSensitive(el)).slice(0,max-real.length):[];
+    const elements=[...real.slice(0,max).map(describeElement),...pointer.map(el=>({...describeElement(el),pointer:true}))];
     const headings=collectAcrossOpenRoots("h1,h2,h3,[role='heading']",roots).filter(isVisible).slice(0,30).map(node=>(node.innerText||node.textContent||"").replace(/\s+/g," ").trim().slice(0,120)).filter(Boolean);
     // Phase 25: a hash route ("#/settings/billing") is where a single-page app is; its query part is left out (it often
     // holds values). Redacted with the rest of the snapshot.

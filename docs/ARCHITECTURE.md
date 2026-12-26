@@ -239,6 +239,16 @@ A rid names one live node for as long as that node is connected (`src/pageStateE
 - `item`, `dialogName` and `route` are redacted and verified like every other snapshot field (`src/redaction.js`).
 - Not read: clickable elements with no role, tabindex or interactive tag; iframes; closed shadow roots.
 
+## Held-out v5 fixes, blocked-step marks and pointer-only controls (Phase 27)
+
+- **Verbs** (`src/goalParser.js`): archive, unarchive, mute, unmute, pin, unpin, block, unblock, lock, unlock, restore, recover, renew and reschedule change state (edit). join adds (create). leave and withdraw remove (delete); "leave a review" adds. donate and transfer are hand-offs, like pay.
+- **Opposite verbs** (`ACTION_CLASSES`, `src/agentLoop.js`): the state verbs above, restore versus delete, print, export/download versus import/upload, and save each form a class. A control in a different class from the goal is vetoed. "Save" is neutral for a goal that acts (it commits the form), and a different verb for a goal that gets something.
+- **Own match** (`requireOwn`): for a goal that acts, a click target must match by its own name, row, dialog name or destination (a word, a meaning or the goal's verb, with "un" set aside, so a "Subscribed" toggle is the one for "unsubscribe"). Controls in the open dialog are exempt. Navigation ("open repository settings") still counts the place.
+- **Row identity** (`wrongRow`): a control in a row the goal names is that row's control only if the row and its list hold every word of the topic.
+- **No added verb:** when the goal's own verb is already in the topic ("unlock payee"), the planning goal is the topic alone; "edit unlock payee" matched "Edit nickname" by the added word.
+- **Blocked-step marks:** `markBlocked(proposalId)` in `src/actionGrounder.js`, `MARK_BLOCKED` in `src/content.js`, `MARKABLE_BLOCKS` in `src/background.js`. See `docs/POLICY.md`.
+- **Pointer-only controls:** `collectPointerControls` in `src/pageStateExtractor.js` adds `pointer: true` elements after the real ones. `pointerOnly(node)` in the grounder re-checks the live node; a click is the only action. The worker sets `planned.pointerOnly`, and the policy adds `POINTER_ONLY_CONTROL` (acknowledge). The planner ranks them 0.05 below an equal real control.
+
 ## One goal parser (Phase 26)
 
 - **`src/goalParser.js`** reads a clause's verb, intent and topic. The task planner (`planTask`), the step planner (`decomposeGoal`) and the fill detector (`inferModality`) all use it. Before, they used three word lists and disagreed.

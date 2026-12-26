@@ -11,7 +11,7 @@
  */
 (function(){
   if(window.Redactron?.proposeAction)return; // Phase 8: never replace live grounding state on re-injection
-  let hudHost=null,hudRoot=null,guideContext={},pending=null,endTimer=null;
+  let hudHost=null,hudRoot=null,guideContext={},pending=null,endTimer=null,blockedMark=null;
   // Phase 4: every proposal ID this document has ever parked. An ID is parked at most once and
   // executed at most once, so a replayed PROPOSE/EXECUTE pair can never act twice.
   const consumedProposalIds=new Set();const MAX_PARK_MS=10*60*1000;
@@ -36,9 +36,27 @@
   function removeSpotlights(){if(!hudRoot)return;hudRoot.querySelectorAll(".guide-spotlight").forEach(node=>node.remove());}
   function removePanels(){if(!hudRoot)return;hudRoot.querySelectorAll(".guide-panel,.guide-spotlight").forEach(node=>node.remove());}
   function clearHighlight(){removePanels();pending=null;}
-  function hideGuide(){clearTimeout(endTimer);endTimer=null;pending=null;removePanels();hudHost?.remove();hudHost=null;hudRoot=null;}
+  function hideGuide({keepMark=false}={}){clearTimeout(endTimer);endTimer=null;pending=null;
+    // Phase 27: when the guide's own notice times out, a blocked step's mark stays until its own end (see markBlocked).
+    if(keepMark&&markLive()){removePanels();drawMark();return;}
+    clearMark();removePanels();hudHost?.remove();hudHost=null;hudRoot=null;}
   function visibleConnected(node){if(!node?.isConnected)return false;const r=node.getBoundingClientRect();if(r.width<=0||r.height<=0||r.bottom<=0||r.right<=0||r.top>=innerHeight||r.left>=innerWidth)return false;for(let n=node;n&&n.nodeType===1;n=n.parentElement||n.getRootNode?.().host){const s=getComputedStyle(n);if(s.display==="none"||s.visibility==="hidden"||Number.parseFloat(s.opacity)<.1||n.getAttribute?.("aria-hidden")==="true")return false;}return true;}
-  function typeAllowed(node,action){const tag=node.tagName.toLowerCase(),type=(node.getAttribute("type")||"").toLowerCase();if(action==="fill")return(tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type)||node.isContentEditable)&&!node.disabled&&!node.readOnly&&!secretHint(node);if(action==="focus")return typeof node.focus==="function";return["a","button","input","select","textarea","summary"].includes(tag)||["button","link","menuitem","tab"].includes(node.getAttribute("role"))||node.tabIndex>=0;}
+  // Phase 27: a clickable element with no role, tabindex or inline handler (page script listens on it), recognised the
+  // way the extractor recognised it: the outermost element with the pointer cursor, a short name, no real control in it
+  // and none around it. Click only.
+  const REAL_CONTROL="a[href],button,input,select,textarea,summary,label,[role],[tabindex],[onclick],[contenteditable='true']";
+  const POINTER_TAGS=new Set(["div","span","li","p","img","td","h1","h2","h3","h4","h5","h6","i","svg"]);
+  function pointerOnly(node){
+    try{
+      if(!POINTER_TAGS.has(String(node.tagName||"").toLowerCase())||node.isContentEditable)return false;
+      if(node.matches?.(REAL_CONTROL)||node.closest?.("a[href],button,input,select,textarea,summary,label,[role='button'],[role='link'],[role='menuitem'],[role='tab'],[role='option'],[role='checkbox'],[role='switch'],[tabindex],[onclick]")||node.querySelector?.(REAL_CONTROL))return false;
+      if(getComputedStyle(node).cursor!=="pointer")return false;
+      const parent=node.parentElement;if(parent&&getComputedStyle(parent).cursor==="pointer")return false;
+      const text=String(node.innerText||node.textContent||node.getAttribute?.("aria-label")||"").replace(/\s+/g," ").trim();
+      return text.length>0&&text.length<=80;
+    }catch{return false;}
+  }
+  function typeAllowed(node,action){const tag=node.tagName.toLowerCase(),type=(node.getAttribute("type")||"").toLowerCase();if(action==="fill")return(tag==="textarea"||tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file)$/.test(type)||node.isContentEditable)&&!node.disabled&&!node.readOnly&&!secretHint(node);if(action==="focus")return typeof node.focus==="function";return["a","button","input","select","textarea","summary"].includes(tag)||["button","link","menuitem","tab"].includes(node.getAttribute("role"))||node.tabIndex>=0||action==="click"&&pointerOnly(node);}
   // Phase 20: where a control sits ("in Instances", "in Account settings"), from the extractor's descriptor.
   function contextOf(record){const match=/\(in ([^()]*)\)$/.exec(String(record?.semanticDescriptor||""));return match?match[1]:"";}
   // The same intended control, re-created: same role, element kind, name, destination, place on the page and layer.
@@ -98,8 +116,10 @@
     const handlerAttrs=action.action==="fill"?["onclick","oninput","onchange","onkeydown","onkeyup","onblur"]:["onclick"];
     const inlineHandler=[node,activator].some(item=>handlerAttrs.some(attr=>typeof item?.[attr]==="function"||!!item?.getAttribute?.(attr))),submitHandler=!!form&&(typeof form.onsubmit==="function"||!!form.getAttribute?.("onsubmit"));
     const unknownEffect=inlineHandler||submitHandler||tag.includes("-")||!targetValid;
-    const display={crossOrigin,highRisk,navigation,formSubmission,sensitiveField,sensitiveValue,unknownEffect,target:targetDisplay,targetOrigin,risk:crossOrigin||formSubmission||highRisk||sensitiveField?"HIGH":navigation||unknownEffect||sensitiveValue?"ELEVATED":form||anchor?"MEDIUM":"LOW",formMethod:String(node.getAttribute?.("formmethod")||form?.method||"").toUpperCase(),formEnctype:String(node.getAttribute?.("formenctype")||form?.enctype||""),requiresAcknowledgement:navigation||highRisk||unknownEffect||sensitiveValue};
-    const key=JSON.stringify({rawTarget,targetOrigin,targetValid,navigation,formSubmission,formMethod:display.formMethod,formEnctype:display.formEnctype,highRisk,sensitiveField,sensitiveValue,unknownEffect,inlineHandler,submitHandler,tag,type,anchorTarget:anchor?.target||"",activatorTag:String(activator?.tagName||"").toLowerCase(),activatorType:String(activator?.type||"").toLowerCase(),formOwned:!!form,formId:String(form?.id||"")});
+    // Phase 27: a pointer-only control's click runs page code that cannot be inspected: elevated, with the box.
+    const pointer=action.action==="click"&&pointerOnly(node);
+    const display={crossOrigin,highRisk,navigation,formSubmission,sensitiveField,sensitiveValue,unknownEffect,pointerOnly:pointer,target:targetDisplay,targetOrigin,risk:crossOrigin||formSubmission||highRisk||sensitiveField?"HIGH":navigation||unknownEffect||sensitiveValue||pointer?"ELEVATED":form||anchor?"MEDIUM":"LOW",formMethod:String(node.getAttribute?.("formmethod")||form?.method||"").toUpperCase(),formEnctype:String(node.getAttribute?.("formenctype")||form?.enctype||""),requiresAcknowledgement:navigation||highRisk||unknownEffect||sensitiveValue||pointer};
+    const key=JSON.stringify({pointer,rawTarget,targetOrigin,targetValid,navigation,formSubmission,formMethod:display.formMethod,formEnctype:display.formEnctype,highRisk,sensitiveField,sensitiveValue,unknownEffect,inlineHandler,submitHandler,tag,type,anchorTarget:anchor?.target||"",activatorTag:String(activator?.tagName||"").toLowerCase(),activatorType:String(activator?.type||"").toLowerCase(),formOwned:!!form,formId:String(form?.id||"")});
     const blockedReason=crossOrigin?"cross_origin_blocked":formSubmission?"form_submission_blocked":sensitiveField?"sensitive_field_blocked":!targetValid?"unverified_consequence":unknownEffect?"unverified_page_effect":null;
     return{display,key,blockedReason};
   }
@@ -110,12 +130,38 @@
     // Stop is the only control and only ever reduces capability. Synthetic (page-dispatched) clicks are ignored.
     const stop=el("button","guide-button guide-stop","Stop guide");style(stop,{appearance:"none",border:`1px solid ${colors.border}`,borderRadius:"7px",padding:"6px 10px",font:"600 12px system-ui,sans-serif",color:colors.ink,background:"#303640",cursor:"pointer",pointerEvents:"auto"});
     stop.addEventListener("click",event=>{if(!event?.isTrusted)return;chrome.runtime.sendMessage({type:"STOP_GUIDING_FROM_PAGE",sessionId:context.sessionId}).catch(()=>{});hideGuide();});
-    if(withStop)header.appendChild(stop);panel.appendChild(header);root.appendChild(panel);return panel;
+    if(withStop)header.appendChild(stop);panel.appendChild(header);root.appendChild(panel);
+    // Phase 27: a step policy blocked stays marked while the guide shows anything, so the user can find it.
+    drawMark();
+    return panel;
   }
   // Terminal notice: no controls, any parked proposal is destroyed, overlay removes itself.
-  function showEnded(status){pending=null;clearTimeout(endTimer);const panel=createPanel(guideContext,{withStop:false});const message=el("div","guide-status",String(status).slice(0,200));message.setAttribute("role","status");style(message,{color:"#d3d7df",font:"12px/1.45 system-ui,sans-serif"});panel.appendChild(message);endTimer=setTimeout(hideGuide,8000);}
+  function showEnded(status){pending=null;clearTimeout(endTimer);const panel=createPanel(guideContext,{withStop:false});const message=el("div","guide-status",String(status).slice(0,200));message.setAttribute("role","status");style(message,{color:"#d3d7df",font:"12px/1.45 system-ui,sans-serif"});panel.appendChild(message);endTimer=setTimeout(()=>hideGuide({keepMark:true}),8000);}
   function showGuide(context,status="Finding the next safe step…"){clearTimeout(endTimer);endTimer=null;guideContext={sessionId:typeof context?.sessionId==="string"?context.sessionId:guideContext.sessionId,stepNumber:Number.isSafeInteger(context?.stepNumber)?context.stepNumber:guideContext.stepNumber};const panel=createPanel(guideContext);const message=el("div","guide-status",String(status).slice(0,160));message.setAttribute("role","status");style(message,{color:"#d3d7df",font:"12px/1.45 system-ui,sans-serif"});panel.appendChild(message);}
-  function addSpotlight(node){node.scrollIntoView({behavior:"smooth",block:"center",inline:"center"});const rect=node.getBoundingClientRect(),root=ensureHud(),ring=el("div","guide-spotlight");style(ring,{position:"fixed",top:`${rect.top}px`,left:`${rect.left}px`,width:`${rect.width}px`,height:`${rect.height}px`,boxSizing:"border-box",border:`3px solid ${colors.accent}`,borderRadius:"7px",boxShadow:"0 0 0 5px rgba(242,183,5,.2),0 0 18px rgba(242,183,5,.65)",pointerEvents:"none"});root.appendChild(ring);}
+  function drawRing(node,{scroll=true,blocked=false}={}){if(scroll)node.scrollIntoView({behavior:"smooth",block:"center",inline:"center"});const rect=node.getBoundingClientRect(),root=ensureHud(),ring=el("div","guide-spotlight");style(ring,{position:"fixed",top:`${rect.top}px`,left:`${rect.left}px`,width:`${rect.width}px`,height:`${rect.height}px`,boxSizing:"border-box",border:`3px ${blocked?"dashed":"solid"} ${colors.accent}`,borderRadius:"7px",boxShadow:"0 0 0 5px rgba(242,183,5,.2),0 0 18px rgba(242,183,5,.65)",pointerEvents:"none"});if(blocked)ring.setAttribute("data-blocked","true");root.appendChild(ring);}
+  function addSpotlight(node){drawRing(node);}
+  // Phase 27: highlight-only fallback. A step the policy blocked for a reason that is Redactron's own limit (a form
+  // submission, a secret field, page code whose effect cannot be checked) is marked on the page so the user can do it
+  // themselves. Marking destroys the parked proposal: nothing can execute it afterwards (its ID is already spent, see
+  // proposeAction). The mark is a ring in the closed, pointer-transparent HUD: no event is sent to the page, nothing is
+  // focused or clicked, and no value is shown.
+  function markBlocked(proposalId){
+    if(!pending||!PROPOSAL_ID.test(String(proposalId||""))||pending.proposalId!==proposalId||!pending.blockedReason)return false;
+    const node=pending.node;pending=null;removeSpotlights();
+    if(!node?.isConnected||!visibleConnected(node))return false;
+    clearMark();blockedMark={node,timer:setTimeout(()=>{clearMark();if(!hudRoot?.querySelector?.(".guide-panel"))hideGuide();},MARK_MS)};
+    // It outlives the guide (the worker ends the session right after a block) and follows the page as it scrolls, so it
+    // never sits over another control. It goes at the user's next real click or key press, a new proposal, or MARK_MS.
+    blockedMark.onMove=()=>{removeSpotlights();drawMark();};
+    blockedMark.onUser=event=>{if(event.isTrusted)clearMark();};
+    addEventListener("scroll",blockedMark.onMove,{capture:true,passive:true});addEventListener("resize",blockedMark.onMove,{passive:true});
+    for(const type of ["pointerdown","keydown"])addEventListener(type,blockedMark.onUser,true);
+    showGuide(guideContext,"Redactron will not do this step. It is marked on the page: you can do it yourself.");return true;
+  }
+  const MARK_MS=2*60*1000;
+  function markLive(){return!!blockedMark&&!!blockedMark.node?.isConnected&&visibleConnected(blockedMark.node);}
+  function drawMark(){if(markLive()&&!hudRoot?.querySelector?.("[data-blocked]"))drawRing(blockedMark.node,{scroll:false,blocked:true});}
+  function clearMark(){const mark=blockedMark;if(!mark)return;blockedMark=null;clearTimeout(mark.timer);removeEventListener("scroll",mark.onMove,{capture:true});removeEventListener("resize",mark.onMove);for(const type of ["pointerdown","keydown"])removeEventListener(type,mark.onUser,true);removeSpotlights();}
   function targetIdentity(record){return JSON.stringify({tag:String(record?.tag||""),role:String(record?.role||""),name:String(record?.accessibleName||""),type:String(record?.type||""),destination:String(record?.destination||"")});}
   function recordLabel(record){return String(record?.accessibleName||record?.label||record?.text||record?.placeholder||"control").slice(0,120);}
 
@@ -123,7 +169,7 @@
   // returns a redacted summary for the side panel. Never executes anything.
   function proposeAction(action,snapshotElements,context={}){
     guideContext={...guideContext,...(Number.isSafeInteger(context.stepNumber)?{stepNumber:context.stepNumber}:{}),...(typeof context.sessionId==="string"?{sessionId:context.sessionId}:{})};
-    pending=null;removeSpotlights();
+    pending=null;clearMark();removeSpotlights();
     if(!PROPOSAL_ID.test(String(context.proposalId||"")))return Promise.resolve({ok:false,reason:"invalid_proposal_id"});
     if(consumedProposalIds.has(context.proposalId))return Promise.resolve({ok:false,reason:"proposal_replayed"});
     consumedProposalIds.add(context.proposalId);if(consumedProposalIds.size>512)consumedProposalIds.delete(consumedProposalIds.values().next().value);
@@ -189,5 +235,5 @@
   function executeAction(node,action){node.scrollIntoView({behavior:"smooth",block:"center"});switch(action.action){case"click":node.click();break;case"fill":if("value"in node){const proto=node.tagName.toLowerCase()==="textarea"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;const setter=Object.getOwnPropertyDescriptor(proto,"value")?.set;if(setter)setter.call(node,action.value);node.dispatchEvent(new Event("input",{bubbles:true}));node.dispatchEvent(new Event("change",{bubbles:true}));}else if(node.isContentEditable)node.textContent=action.value;break;case"focus":node.focus();break;}}
   function updateGuide(context,status){showGuide({...guideContext,...context},status);}
   window.Redactron=window.Redactron||{};
-  Object.assign(window.Redactron,{proposeAction,executeProposal,cancelProposal,getConsequence,clearHighlight,hideGuide,showGuide,showEnded,updateGuide,takePreventedSubmissions});
+  Object.assign(window.Redactron,{proposeAction,executeProposal,cancelProposal,markBlocked,getConsequence,clearHighlight,hideGuide,showGuide,showEnded,updateGuide,takePreventedSubmissions});
 })();

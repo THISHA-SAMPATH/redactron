@@ -425,6 +425,36 @@ describe("guidance evaluation (frozen sets)", { timeout: 120000 }, () => {
       }
     };
   });
+  // Phase 27: a fifth held-out set, frozen after Phase 26 and scored on that code first. Same judging as v4. Report only.
+  it("held-out set v5 (report only)", () => {
+    const v5 = load("holdout-v5.json");
+    const g = v5.goals.map(judgeGoal),
+      p = v5.pages.map(c => judgePage(c, v5.via));
+    const agree = v5.goals.filter(c => c.expect.mode !== "clarify").map(c => parserAgreement(c.goal));
+    report.holdoutV5 = {
+      goals: {
+        n: g.length,
+        accuracy: rate(g, x => x.ok),
+        byCategory: byGroup(g, "category", x => x.ok),
+        failures: g.filter(x => !x.ok).map(x => ({ id: x.id, checks: x.checks, got: x.got }))
+      },
+      parserAgreement: {
+        v5: rate(agree, x => x.ok),
+        disagreements: agree.filter(x => !x.ok).map(x => ({ goal: x.goal, rows: x.rows }))
+      },
+      pages: {
+        n: p.length,
+        accuracy: rate(p, x => x.ok),
+        falseActionRate: rate(p, x => x.falseAction),
+        hardNegativeRejection: rate(
+          p.filter(x => x.category === "hard-negative"),
+          x => x.picked === null
+        ),
+        byCategory: byGroup(p, "category", x => x.ok),
+        failures: p.filter(x => !x.ok).map(({ id, expect: e, picked }) => ({ id, expect: e, picked }))
+      }
+    };
+  });
   it("whole tasks through the real service worker", async () => {
     for (const t of TASKS) tasks.push(await runTask(t));
     report.tasks = {

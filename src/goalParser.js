@@ -9,20 +9,31 @@
 // policy and its own approval in the side panel.
 
 // Words that start a new step when they follow "and" ("open settings and find collaborators").
-export const VERB = String.raw`open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|type|enter|fill|write|input|search|put|create|add|invite|make|generate|build|launch|new|upload|follow|subscribe|book|reserve|prepare|start|begin|draft|compose|edit|update|change|modify|rename|set|save|enable|disable|turn\s+(?:on|off)|delete|remove|cancel|unsubscribe|unfollow|close|dismiss|hide|skip|play|resume|download|export|print|complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|help`;
+export const VERB = String.raw`open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|type|enter|fill|write|input|search|put|create|add|invite|make|generate|build|launch|new|upload|follow|subscribe|book|reserve|prepare|start|begin|draft|compose|edit|update|change|modify|rename|set|save|enable|disable|turn\s+(?:on|off)|delete|remove|cancel|unsubscribe|unfollow|leave|withdraw|join|donate|transfer|archive|unarchive|mute|unmute|pin|unpin|block|unblock|lock|unlock|restore|recover|renew|reschedule|close|dismiss|hide|skip|play|resume|download|export|print|complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|help`;
 // Canonical verb for each kind of clause. "prepare an invitation" opens the invitation form; it does not send it.
 /** @type {Array<[string, RegExp]>} */
 const INTENTS = [
-  ["handoff", /\b(complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|place\s+(?:the\s+)?order)\b/i],
+  // Phase 27: "donate" and "transfer" move money like "pay": Redactron may reach the place, the user does it.
+  [
+    "handoff",
+    /\b(complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|donate|transfer|place\s+(?:the\s+)?order)\b/i
+  ],
   ["fill", /\b(type|enter|fill|write|input|put|search(?:\s+for)?)\b/i],
   // Phase 26: "upload", "follow", "subscribe", "book" and "reserve" add something, like "create" (consequential).
-  ["create", /\b(create|add|invite|make|generate|build|launch|new|upload|follow|subscribe|book|reserve)\b/i],
+  // Phase 27: "join" adds a membership, like "follow".
+  ["create", /\b(create|add|invite|make|generate|build|launch|new|upload|follow|subscribe|book|reserve|join)\b/i],
   // Phase 26: "enable", "disable", "turn on" and "turn off" change a setting.
-  ["edit", /\b(edit|update|change|modify|rename|set|save|enable|disable|turn\s+(?:on|off))\b/i],
+  // Phase 27: state changes that keep the thing: archive, mute, pin, block, lock and their undoing, restore, renew,
+  // reschedule.
+  [
+    "edit",
+    /\b(edit|update|change|modify|rename|set|save|enable|disable|turn\s+(?:on|off)|archive|unarchive|mute|unmute|pin|unpin|block|unblock|lock|unlock|restore|recover|renew|reschedule)\b/i
+  ],
   // Phase 21: "close" closes a banner or dialog; "close my account" is a removal (see intentOf).
   ["dismiss", /\b(dismiss|close|hide|skip)\b/i],
   // Phase 26: "cancel my subscription", "unsubscribe", "unfollow" remove something.
-  ["delete", /\b(delete|remove|cancel|unsubscribe|unfollow)\b/i],
+  // Phase 27: "leave the group" and "withdraw my application" end something ("leave a review" adds one: intentOf).
+  ["delete", /\b(delete|remove|cancel|unsubscribe|unfollow|leave|withdraw)\b/i],
   ["play", /\b(play|resume)\b/i],
   // Phase 26: "download", "export" and "print" get something that is already there; nothing is added or changed.
   [
@@ -70,6 +81,9 @@ export function intentOf(clause) {
   // "close my account" removes something; only a banner, dialog or the like is dismissed.
   if (verb.intent === "dismiss" && !OVERLAY.test(clause)) return /close/i.test(verb.word) ? "delete" : "open";
   if (verb.intent === "play" && /^resume$/i.test(verb.word) && !MEDIA.test(clause)) return "open";
+  // Phase 27: "leave a review" or "leave a comment" adds something; "leave the group" ends a membership.
+  if (/^leave$/i.test(verb.word) && /\bleave\s+(?:a|an|some|your|my)\s+(?!group|team|chat|channel|server|community|club|organi[sz]ation|workspace|meeting|call)\w/i.test(clause))
+    return "create";
   return verb.intent;
 }
 // The clause without its own verb: "delete the old board" -> "the old board".

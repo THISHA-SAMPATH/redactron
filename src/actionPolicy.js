@@ -32,6 +32,8 @@ export const RULES = Object.freeze({
   HIGH_RISK:                 { effect: "acknowledge", text: "The control looks consequential (for example delete, pay or send)." },
   ELEVATED_RISK:             { effect: "acknowledge", text: "The page-side check rated this action as elevated risk." },
   SENSITIVE_VALUE:           { effect: "acknowledge", text: "The value includes protected data from your goal." },
+  // Phase 27: a div or span page script made clickable; what its click does cannot be seen before it runs.
+  POINTER_ONLY_CONTROL:      { effect: "acknowledge", text: "The control is not a real button or link, so what it does cannot be checked in advance." },
   TARGET_SUBSTITUTED:        { effect: "acknowledge", text: "The page changed since planning; a control with the same name and role was matched instead." },
   PAGE_REQUESTED_ACK:        { effect: "acknowledge", text: "The page-side check asked for explicit acknowledgement." },
 });
@@ -71,6 +73,7 @@ export function evaluateActionPolicy(/** @type {{planned?: any, proposed?: any, 
   if (flags.sensitiveField) fired.add("SENSITIVE_FIELD");
   if (flags.unknownEffect) fired.add("UNVERIFIED_EFFECT");
   if (flags.navigation) fired.add("NAVIGATION");
+  if (planned?.pointerOnly === true || flags.pointerOnly) fired.add("POINTER_ONLY_CONTROL");
   if (flags.highRisk || summary?.risk === "HIGH") fired.add("HIGH_RISK");
   if (summary?.risk === "ELEVATED") fired.add("ELEVATED_RISK");
   if (flags.sensitiveValue) fired.add("SENSITIVE_VALUE");

@@ -54,7 +54,7 @@ Every step goes through the same six stages:
 
 | # | Stage | What happens, simply | The detail |
 |---|---|---|---|
-| 1 | **Snapshot** | Reads what is on screen. | Up to 250 controls and 30 headings inside the current viewport. Hidden and off-screen elements, password and hidden inputs, and fields marked as secret (OTP, CVV…) are skipped. |
+| 1 | **Snapshot** | Reads what is on screen. | Up to 250 controls and 30 headings inside the current viewport, plus up to 60 pointer-only controls (a `div` or `span` page script made clickable; Phase 27). Hidden and off-screen elements, password and hidden inputs, and fields marked as secret (OTP, CVV…) are skipped. |
 | 2 | **Redact** | Blanks out personal data. | Values become placeholders such as `[EMAIL_1]`. Values you typed in your goal become `[GOAL_EMAIL_1]`; the originals stay in service-worker memory. |
 | 3 | **Plan** | Picks one control. | A built-in deterministic planner (TF-IDF and trigram ranking). No model is downloaded or run. |
 | 4 | **Policy** | Blocks it or asks. | A fixed rule set (`src/actionPolicy.js`) blocks the action, asks for acknowledgement or asks for plain approval. |
@@ -151,7 +151,7 @@ These come from the real extension in Google Chrome 159, on a synthetic local te
 | **Prettier 3.3.3** (via `npx`) | Formats the service worker. | No |
 | **GitHub Actions** | CI on every push: audit, lint, type check, tests, locked benchmarks, a reproducible package (built twice and compared), browser tests. The mutation suite runs nightly. Actions are pinned to commit SHAs. | No |
 | **Playwright** | Loads the real extension in Chromium and Chrome for end-to-end, native side-panel, worker-lifecycle and screenshot runs. | No |
-| **Mutation runner** (`scripts/security/mutation-test.mjs`) | Injects 142 known security bugs, one at a time; the tests must catch every one. | No |
+| **Mutation runner** (`scripts/security/mutation-test.mjs`) | Injects 158 known security bugs, one at a time; the tests must catch every one. | No |
 | **Python, PyTorch, Hugging Face Transformers, ONNX, ONNX Runtime, seqeval** | The offline research pipeline that trained and evaluated the NER models that were rejected ([ai/README.md](ai/README.md)). | No |
 | **onnxruntime-web** (pinned 1.31.1) | Used only by the unshipped NER worker kept for research. | No |
 
@@ -178,11 +178,11 @@ Step-by-step install, update and removal, with what each permission does: [docs/
 ## Run the tests
 
 ```bash
-npm test                 # unit and integration tests, about 547, mocked chrome APIs
+npm test                 # unit and integration tests, about 600, mocked chrome APIs
 npm run test:e2e         # Playwright Chromium: real extension, form-submission bypasses, secret fields, accessibility
 npm run test:native      # headed: real toolbar popup + native side panel (add -- --browser=chrome for Chrome Stable)
 npm run test:lifecycle   # headed, about 4 min: real idle service-worker termination, wake, resource use
-npm run test:mutation    # 142 injected defects; every one must be caught
+npm run test:mutation    # 158 injected defects; every one must be caught
 ```
 
 Development setup, every test, troubleshooting: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
