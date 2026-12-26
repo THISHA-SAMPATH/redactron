@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — Phase 28 (measurement, in progress): live pages and the cost of redaction
+
+**Pre-registered first** (`docs/research/PHASE28_PREREGISTRATION.md`), then 18 public sites captured signed out (`scripts/bench/capture-live.mjs`, `benchmarks/guidance/live-v6/captures.json`), then 91 goals written from the control lists (`benchmarks/guidance/holdout-v6.json`), both hashed, then scored on unchanged Phase 27 code under raw and redacted text (`tests/utilityEval.test.js`). No file in `src/` changed.
+
+**Harness correction.** The first run (`results/holdout-v6-before.json`, kept as is) passed the raw goal to the task planner in the redacted condition; the service worker redacts it first. Fixed in the harness only and re-run as `results/holdout-v6-before-r2.json`, the figures below. One case moved (p10). A guard now fails the run if the raw condition is ever redacted.
+
+**Live pages.**
+- Targets: 48/57 right (84.2%), **6/57 wrong picks**.
+- Hard negatives: **8/18 refused (44.4%)**. The others got an action or a question ("delete this repository" proposed "Report repository"; "log in to my Debian account" proposed a page link). Phase 27's refusal gain did not carry over: v5 went from 41.7% to 100% on the set it was tuned on; on new pages it is 44.4%, about where v5 started.
+- Some non-refusals are debatable (v67 "delete my GPS trace" proposed "GPS Traces", a fair first step). Every label has one author; the frozen labels were not changed.
+
+**Redaction's cost** (raw → redacted).
+- Goals that name nothing sensitive: no change in accuracy (one hard negative changed from one wrong answer to another, v46).
+- Goals whose target is a sensitive value (12 synthetic): **10/12 → 2/12 right**, wrong picks 1/12 → 2/12 ("edit the payee GB82 …" proposed "Add payee"). The goal's value and the page's value become unrelated tokens. Prediction P2 held.
+- Leakage: 0 of the 13 values planted on synthetic pages reached the planner or panel. Names are not detected: all 3 name targets passed through verbatim, as do the live pages' usernames and contributor names. Prediction P3 held.
+
+**Not yet done.** No fix. Next, each reported against `holdout-v6-before-r2.json`: refusal on live hard negatives; matching a goal value to the same value on the page without un-redacting it; the open-menu lift. After any fix v6 is tuned against.
+
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 
 **Why.** Held-out v5 showed that the guide's worst failures on unseen pages were unsafe proposals, not misses. Before this phase it proposed "Delete forever" for "restore the deleted file", the March invoice's Delete for "delete the May invoice", "Archive" for "unarchive", "Mute" for "unmute" and "Leave group" (then "Mute group") for "join the group". The two items parked since Phase 25 (role-less clickable elements, and a highlight-only fallback for blocked steps) are also done here, both in their strict form.

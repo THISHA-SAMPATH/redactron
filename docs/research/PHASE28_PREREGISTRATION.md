@@ -1,0 +1,107 @@
+# Phase 28 pre-registration: live pages and the cost of redaction (written 2026-12-26, before any capture or score)
+
+Phase 28 is **measurement first**. This file fixes what is measured, on what, and what each outcome means, before
+any page is captured or scored. No planner, rule or policy code changes until the "before" report is saved.
+
+## Questions
+
+1. **Live pages (held-out v6).** How does the planner do on control lists that real websites produced, rather than
+   lists written by hand for the benchmark?
+2. **Utility of redaction** (`docs/research/RELATED_WORK.md`, contribution 3, "Hypothesis, unmeasured"). Does
+   planning on redacted text choose differently than planning on raw text, on the same tasks?
+
+## Data
+
+### Live captures (`benchmarks/guidance/live-v6/captures.json`)
+
+- Public pages, **signed out**, captured once by `scripts/bench/capture-live.mjs` in headless Chromium at
+  1300 × 900. The capture runs the shipped `src/pageStateExtractor.js` with the redaction step bypassed **inside the
+  capture page only**, so each capture is the raw snapshot the extractor builds (controls in the viewport, at most
+  250, plus pointer-only controls). Nothing is typed, clicked or signed into.
+- Site list, fixed in advance (`scripts/bench/capture-live.mjs`, `SITES`). A site that shows a bot wall, a consent
+  wall covering the page, or fewer than 5 controls is **excluded and recorded**, not swapped for a friendlier one;
+  only the reserve list written in the same file may replace it, in its order.
+- Captures are frozen by SHA-256 once taken (below). A recapture is a new set, never an edit.
+- These are public pages with no account. They can still hold personal data that the site itself publishes (contact
+  addresses, usernames). That text is already public; it is kept because it is the natural PII case this phase
+  measures.
+
+### Goals (`benchmarks/guidance/holdout-v6.json`)
+
+Written after capture, from each capture's control list, **before the planner is run on any of them**. Each case
+names its page, a goal, and the expected `rid` (or `null` when no visible control serves the goal). Splits:
+
+| Split | What | Expected redaction effect |
+|---|---|---|
+| `live` | goals on live captures whose target names no sensitive value | none |
+| `live-negative` | goals on live captures with no serving control (hard negatives) | none |
+| `pii-target` | goals that name a sensitive value (email, phone, card, IBAN) which is also the target's text | see prediction P2 |
+| `name-target` | goals that name a person, which rules do not detect | none (a detection gap, not a utility result) |
+
+`pii-target` uses live captures where a page publishes such a value. Signed-in pages (an inbox, saved cards) cannot be
+captured without an account, so the rest of `pii-target` is **synthetic**: control lists in the v5 format holding
+made-up values (`example.*` domains, 555 phone numbers, test card and IBAN numbers). Each case says whether it is
+live or synthetic, and the two are reported separately.
+
+## Conditions
+
+Every case runs twice through the same planner path as `tests/guidanceEval.test.js` (`planTask`, `getGuidePhase`,
+`planStep`):
+
+- **R (raw):** the goal and the snapshot as captured. The harness replaces `Redactron.redactText` with a pass-through
+  **before** `src/agentLoop.js` is loaded, in its own test file. No file in `src/` gains a bypass.
+- **P (production):** the goal redacted as `src/agentLoop.js` does it, the snapshot through
+  `Redactron.redactSnapshot` with rules only (no NER model ships), as `extractSnapshot` does.
+
+## Metrics
+
+Per split and condition:
+- target accuracy (picked = expected);
+- wrong-pick rate (an action proposed on a control other than the expected one; a disambiguation question is not
+  one);
+- refusal rate on `null` cases.
+
+Per split: **Δ = P − R** for each of the above.
+
+**Leakage (P only):** the share of sensitive values known to be in the captures and goals (the synthetic values plus
+every rule hit on the raw text) that still appear verbatim in the redacted goal or snapshot, which is what the
+planner and side panel see.
+
+## Predictions (from reading the code, 2026-12-26)
+
+- **P1.** `live`, `live-negative`, `name-target`: Δ = 0 on every metric. Any change here is a bug, not a cost.
+- **P2.** `pii-target`: **loss under P.** A goal value becomes `[GOAL_EMAIL_1]`, the same value on the page becomes
+  `[EMAIL_n]`, a separate token with its own counter (`src/redaction.js`, `src/agentLoop.js`). The planner scores a
+  goal token by its type word ("email"), so under P it cannot tell one email row from another. Expected: P picks the
+  right row only when it is the only one of its type, and refuses or asks otherwise; a wrong pick under P that R does
+  not make is the worst outcome and is reported first.
+- **P3.** Leakage: 0 for emails, phones, cards and IBANs in the synthetic values; person names leak (known gap).
+
+## What the outcomes mean
+
+- Redaction is called **utility-preserving for this planner** only if, on `pii-target`, P's accuracy is within 5
+  points of R's **and** P's wrong-pick rate is not higher than R's. Otherwise the documents say it costs utility, by
+  how much, and on which split.
+- Either way, the result covers **this keyword planner** on these cases. It says nothing about redaction for an LLM
+  planner or in general, and `RELATED_WORK.md` will be worded that way.
+
+## Order and freeze
+
+1. This file. 2. Capture, then hash the captures. 3. Write the goals, then hash them. 4. Score both conditions once,
+   unchanged code, saved as `benchmarks/guidance/results/holdout-v6-before.json`. 5. Only then any fix (including the
+   known open-menu lift in `docs/KNOWN_LIMITATIONS.md`), each reported against this "before" file. After any fix, v6
+   is tuned against and the next honest measure needs v7.
+
+| File | SHA-256 (LF) |
+|---|---|
+| `benchmarks/guidance/live-v6/captures.json` | `7642ac2cb83b444cef8ad490aad6c733f93fb943adc7ef081c4a14d52ddcabd3` (18 pages captured 2026-12-26; npm 403 and python.org/psf 404 excluded, replaced by the first two reserves) |
+| `benchmarks/guidance/holdout-v6.json` | `ef6dd62c47338efd1f7cacf10b59212279d5e964d1716d3c45b8d129a2a6d0d7` (91 cases: live 57, live-negative 18, name-target 3, pii-target 13 of which 12 synthetic) |
+
+## Deviations (added after scoring)
+
+- **2026-12-26, harness.** The first scored run (`holdout-v6-before.json`) passed the raw goal to `planTask` in
+  condition P; production redacts the goal first (`src/background.js`). Fixed in `tests/utilityEval.test.js` only and
+  re-run as `holdout-v6-before-r2.json`; one case changed (p10). No code in `src/`, no case and no label changed.
+- **Leakage metric.** "Every rule hit" counts values the rules redact by definition, so it cannot show a leak. The
+  report gives instead the unique values planted on synthetic pages (13) and whether each name target's name reaches
+  the planner.

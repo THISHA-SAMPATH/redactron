@@ -101,15 +101,15 @@ The table uses these labels:
 | Evidence | Against: Phase 3 step 2B, all three compact encoders NO-GO on false alarms, address F1, INT8 parity and licences; the test split was never run. Phase 3 step 1 (GLiNER): better recall, but more false alarms and 145–365 ms latency. |
 | Hypothetical | Whether a different, licence-clean model could pass the frozen gates. Only the *gating* (which spans go to the model) might still differ from Casper, and it is unmeasured. |
 
-### 3. Utility-preserving sanitisation — Hypothesis, unmeasured
+### 3. Utility-preserving sanitisation — Measured (Phase 28): not utility-preserving when the target is a sensitive value
 
 | | |
 |---|---|
 | What Redactron does | Placeholders keep the entity type and position (`[EMAIL_1]`), so the planner can still pick "the email field". |
 | Related work | Casper's placeholders, Rescriber's "abstract instead of redact", Presidio's operators (replace, mask, hash), AgentDAM's data-minimisation metric. |
 | Difference | None in technique. |
-| Evidence | **None for utility.** Redactron has never measured planner accuracy with redaction against without it. Detection precision and recall (`benchmarks/README.md`) measure privacy, not utility. |
-| Needed to claim | The same task set planned on raw and redacted snapshots, reporting the change in step accuracy and leakage. |
+| Evidence | Phase 28 (`docs/research/PHASE28_PREREGISTRATION.md`, `benchmarks/guidance/results/holdout-v6-before-r2.json`): held-out v6 planned on raw and on redacted text, same code. Goals that name nothing sensitive (75 live cases, 3 name cases): **no accuracy change**. Goals whose target is a sensitive value (12 synthetic, 1 live): **10/12 right raw, 2/12 redacted** on the synthetic cases, wrong picks 1/12 → 2/12. Cause: the goal's value and the same value on the page become unrelated tokens (`[GOAL_EMAIL_1]`, `[EMAIL_3]`). Planted values leaked: 0 of 13; names passed through (not detected). |
+| Scope | This keyword planner on 91 cases, 12 of the sensitive-target ones synthetic. It says nothing about redaction for an LLM planner or in general. Names are not detected, so they neither cost utility nor are protected. |
 
 ### 4. Probabilistic detection separated from deterministic enforcement — Established, applied
 
