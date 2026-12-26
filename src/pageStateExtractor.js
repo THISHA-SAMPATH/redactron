@@ -159,7 +159,10 @@
     if(texts.length&&typeof opts.detectSensitive==="function")try{ner=await opts.detectSensitive(texts)||ner;}catch{ner={status:"fallback_rules_only",code:"LOCAL_DETECTOR_UNAVAILABLE",spans:{}};}
     const {snapshot,hits,verified}=window.Redactron.redactSnapshot(raw,ner?.status==="ready"?ner.spans:{},{literals:typeof opts.vault?.literals==="function"?opts.vault.literals():[]});
     const hitsByType={};for(const hit of hits)hitsByType[hit.type]=(hitsByType[hit.type]||0)+1;
-    return {snapshot,hitCount:hits.length,hitsByType,verified,nerStatus:ner?.status==="ready"?"ready":"fallback_rules_only",nerCode:ner?.code||"MODEL_NOT_INSTALLED"};
+    // Phase 28: during a guide whose goal names a value, keyed fingerprints of the values redacted in each control
+    // (src/valueMatch.js). Never inside the snapshot; never the values.
+    const valueDigests=typeof opts.valueKey==="string"&&typeof window.Redactron.snapshotValueDigests==="function"?window.Redactron.snapshotValueDigests(opts.valueKey,snapshot,hits):null;
+    return {snapshot,hitCount:hits.length,hitsByType,verified,...(valueDigests?{valueDigests}:{}),nerStatus:ner?.status==="ready"?"ready":"fallback_rules_only",nerCode:ner?.code||"MODEL_NOT_INSTALLED"};
   }
   function resolveElement(rid){return registry.get(rid)||null;}
   window.Redactron=window.Redactron||{};window.Redactron.extractSnapshot=extractSnapshot;window.Redactron.resolveElement=resolveElement;

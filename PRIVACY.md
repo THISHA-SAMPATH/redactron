@@ -1,6 +1,6 @@
 # Privacy disclosure
 
-Last reviewed: 2026-12-23 (Phase 15: the side panel shows counts per kind of hidden values; storage removal asks first. Phase 13 close-out: optional model removed)
+Last reviewed: 2026-12-26 (Phase 28: keyed value fingerprints. Phase 15: the side panel shows counts per kind of hidden values; storage removal asks first. Phase 13 close-out: optional model removed)
 
 ## Data handling
 
@@ -9,6 +9,8 @@ Redactron reads a page only after you click its toolbar icon and press scan or s
 The extension has no telemetry, analytics, advertising, account, or remote inference endpoint, and it makes no network requests of its own: it has no host permissions, and its content security policy limits `connect-src` to the extension itself. Earlier versions offered an optional model download from Hugging Face; that feature was removed, and the first start of this version deletes what it had cached (see below). This describes the code paths in this repository; it is not a claim that the browser, operating system, host page, or future dependencies make no network requests.
 
 Original values from your goal are held only in service-worker memory for the session. They are sent to the page only for a fill you approved in the side panel. That fill's goal values are also kept in content-script memory until the session ends, only so that later page snapshots keep them redacted after they appear in the page. Page values needed for a fill are held in a short-lived JavaScript `Map` in the content-script isolated world (`src/tokenVault.js`). The map is not written to extension storage and is wiped when its session ends. The page itself may retain values entered into its DOM, and browser/OS memory behavior is outside this extension's control.
+
+**Value fingerprints (Phase 28).** When your goal names an identifier (an email address, phone number, IBAN, card, account or ID number, IP address or UUID), the service worker draws a random 256-bit key for that guide and gives it to the page's content script. During the guide the content script sends, next to each redacted snapshot, keyed fingerprints (HMAC-SHA256, 128 bits) of the identifiers it hid in each control. The service worker fingerprints your goal's values with the same key and keeps only which control shows the same value; the fingerprints are dropped there. No goal value or goal fingerprint goes to the page, no page value goes to the worker, and the key, which exists only in memory, is discarded when the guide ends. Passwords, keys, tokens and dates of birth are never fingerprinted.
 
 The side panel shows what was hidden from planning as kinds and counts only ("email address (1)"). It never shows the values themselves. Checking a site's stored data is read-only; removing entries takes a second step that says how many entries go from which storage, and the removal happens in the page, by key, without the keys or values leaving it.
 

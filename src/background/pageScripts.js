@@ -9,6 +9,7 @@ import { classifyAccessError } from "../pageAccess.js";
 const PAGE_SCRIPTS = [
   "src/redaction.js",
   "src/tokenVault.js",
+  "src/valueMatch.js",
   "src/exposureScanner.js",
   "src/pageStateExtractor.js",
   "src/actionGrounder.js",

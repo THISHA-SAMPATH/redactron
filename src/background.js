@@ -10,7 +10,10 @@ import {
   planStrength,
   STRONG_MATCH,
   hydrateGoalValue,
-  goalLiteralsFor
+  goalLiteralsFor,
+  newValueKey,
+  goalValueDigests,
+  takeValueMatches
 } from "./agentLoop.js";
 import { NER_MODEL_BUNDLED } from "./nerRelease.js";
 import { userMessage, describePlaceholder, describeCounts, PAGE_REASONS } from "./userMessages.js";
@@ -764,6 +767,10 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
     return;
   }
   const goalTokens = collectSensitiveTokens(goal);
+  // Phase 28 (step 3): a per-guide key for value fingerprints (src/valueMatch.js), only when the goal names a value.
+  // Memory only: never persisted, never in a panel event or log; cleared with goalTokens when the guide ends.
+  let valueKey = newValueKey(goalTokens);
+  const goalDigests = goalValueDigests(valueKey, goalTokens);
   goal = redactText(goal);
   // Phase 18: the goal becomes ordered steps. A resumed task keeps its steps and starts its current one afresh.
   const task = resume
@@ -803,7 +810,12 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
   // A document that has just joined the session (same-origin navigation) gets back the goal values
   // already filled in this session, so they stay redacted in its snapshots. Nothing else is re-sent.
   const beginSession = async () => {
-    const response = await toPage(tab.id, { type: "BEGIN_SESSION", sessionId, context: pageContext() });
+    const response = await toPage(tab.id, {
+      type: "BEGIN_SESSION",
+      sessionId,
+      context: pageContext(),
+      ...(valueKey ? { valueKey } : {})
+    });
     if (response?.ok === false)
       throw new Error(response.code === "SESSION_LOST" ? "Receiving end does not exist" : "BEGIN_SESSION refused");
     if (response?.fresh === true && agentState.sessionId === sessionId && agentState.approvedLiterals.length)
@@ -917,7 +929,10 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
   // Phase 17: scroll-and-look for a better match below the visible part of the page (see the loop).
   const scanDown = async (firstAction, plan) => {
     const scroll = to => toPage(tab.id, { type: "SCROLL_VIEW", sessionId, to }).catch(() => null);
-    const read = () => toPage(tab.id, { type: "GET_SNAPSHOT", sessionId }).catch(() => null);
+    const read = () =>
+      toPage(tab.id, { type: "GET_SNAPSHOT", sessionId })
+        .then(result => takeValueMatches(result, goalDigests))
+        .catch(() => null);
     const start = await scroll("here");
     if (!start?.ok) return null;
     let best = { action: firstAction, y: start.y };
@@ -976,6 +991,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         await beginSession();
         response = await toPage(tab.id, { type: "GET_SNAPSHOT", sessionId });
       }
+      takeValueMatches(response, goalDigests);
       if (!response?.snapshot) {
         if (await endAfterTerminal()) break;
         const code = response?.code === "SCAN_FAILED" ? "SCAN_FAILED" : "PAGE_UNAVAILABLE";
@@ -1880,6 +1896,8 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
     broadcastPanel();
   }
   goalTokens.length = 0;
+  goalDigests.length = 0;
+  valueKey = null;
 }
 // Phase 5 minimization: the persisted record holds only what a restarted worker needs to end an orphaned
 // session (sessionId, tabId, active) plus step/status for display. No goal, labels, URLs or paths.

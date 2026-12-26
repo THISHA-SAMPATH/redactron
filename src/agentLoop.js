@@ -3,6 +3,7 @@ import { conceptOverlap, fullMeaning, sameConcept } from "./semanticConcepts.js"
 import { intentOf, isOrdinal, leadingVerb } from "./goalParser.js";
 
 import "./redaction.js";
+import "./valueMatch.js";
 
 // Goal redaction uses the exact rule set from src/redaction.js (single source of
 // truth). Goal placeholders are namespaced [GOAL_<TYPE>_<n>] so they never collide
@@ -34,6 +35,23 @@ function hydrateGoalValue(value,tokens=[]){
   return value.replace(GOAL_TOKEN,token=>map.get(token)??token);
 }
 function redactText(value){return redactTextWithTokens(value).text;}
+// Phase 28 (step 3): value fingerprints (src/valueMatch.js). A key only for a guide whose goal names a matchable value.
+const VALUE=RULES;
+function newValueKey(tokens){
+  if(!(tokens||[]).some(item=>VALUE.VALUE_MATCHABLE.has(/^\[GOAL_([A-Z][A-Z0-9_]*?)_\d+\]$/.exec(item?.token||"")?.[1])))return null;
+  return [...globalThis.crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function goalValueDigests(key,tokens){return key?VALUE.goalValueDigests(key,tokens):[];}
+// The page's fingerprints leave the response here: what stays is, per control, which goal placeholder it shows.
+function takeValueMatches(response,goalDigests){
+  if(!response||typeof response!=="object")return response;
+  const digests=response.valueDigests;delete response.valueDigests;
+  if(!response.snapshot||typeof response.snapshot!=="object")return response;
+  const {valueMatches:_ignored,valueChecked:_unchecked,...snapshot}=response.snapshot,checked=!!goalDigests?.length&&!!digests&&typeof digests==="object",matches=checked?VALUE.matchValueDigests(digests,goalDigests):{};
+  // valueChecked: this snapshot's values were fingerprinted with the guide's key, so "no control matched" is known.
+  response.snapshot={...snapshot,...(checked?{valueChecked:true}:{}),...(Object.keys(matches).length?{valueMatches:matches}:{})};
+  return response;
+}
 function collectSensitiveTokens(value){return redactTextWithTokens(value).tokens;}
 
 const GOAL_NOISE=new Set(["how","what","where","when","why","can","could","would","should","do","does","i","me","my","you","please","to","the","a","an","in","on","at","for","of","with","from","is","are","be","this","that","new","create","generate","add","build","launch","make","set","up","configure","open","view","show","find","locate","see","access","visit","navigate","go","click","select","tap","press","play","resume","edit","update","change","modify","delete","remove","fill","type","enter","write","input","search","instance","instances","item","items","resource","resources"]);
@@ -143,6 +161,13 @@ const SEARCH_CONTROL=/\b(?:search|find)\b/i;
 // Phase 27: a pointer-only control (src/pageStateExtractor.js) ranks below a real control that matches as well.
 const POINTER_PENALTY=0.05;
 const ACTING=new Set(["create","start","commit","edit","delete","play"]);
+// Phase 28 (step 3): a control that shows the very value the goal names (matched by keyed fingerprint in the worker,
+// snapshot.valueMatches: rid -> [{token,field}]) is the goal's record. Its own evidence, a lift, and the other
+// records' controls (they show a different value of that type) are not proposed for it. The value names the record,
+// not the action: a control of that record whose verb is the opposite one keeps verbFit's -1 ("Add note" for "delete").
+// When the page was fingerprinted and nothing matched, a control showing another value of the goal's type is another
+// record too, but only for types written one way (an email, an IBAN); a phone number has many forms (+44 / 0).
+const VALUE_MATCH=0.5,PAGE_TOKEN=/\[(?!GOAL_)([A-Z][A-Z0-9_]*)_\d+\]/g,CANONICAL_VALUE=new Set(["EMAIL","IBAN","CREDIT_CARD","PAN","AADHAAR","SSN","UUID","IPV4","NUMERIC_ID"]);
 const OWN_STOP=new Set("the and for this that these those with from into onto your you my our its their his her them all any".split(" "));
 function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=sequence.searchAsClick?{action:"click",value:undefined}:inferModality(safeGoal),action=modality.action;
@@ -191,6 +216,11 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   // Phase 28: a click target that shares only the site's own name with the goal is not one, while the goal names
   // something else that it does not match (its name, row or where it leads; the site's address is not counted).
   const address=action==="click"?siteWords(snapshot?.url):new Set(),nameWords=controls.map(el=>String(el.accessibleName||el.label||"").toLocaleLowerCase().match(/\p{L}+/gu)||[]);
+  const goalValues=new Set([...(safeGoal.match(GOAL_TOKEN)||[]),...(String(sequence.actionText||"").match(GOAL_TOKEN)||[])]),valueMatches=snapshot?.valueMatches&&typeof snapshot.valueMatches==="object"?snapshot.valueMatches:{};
+  const valueHit=index=>goalValues.size>0&&Array.isArray(valueMatches[controls[index].rid])&&valueMatches[controls[index].rid].some(m=>goalValues.has(m?.token));
+  const anyValueHit=goalValues.size>0&&controls.some((_,index)=>valueHit(index)),valueTypes=new Set([...goalValues].map(token=>token.slice(6).replace(/_\d+\]$/,"")));
+  const recordTypes=anyValueHit?valueTypes:snapshot?.valueChecked===true?new Set([...valueTypes].filter(type=>CANONICAL_VALUE.has(type))):new Set();
+  const otherRecord=index=>{if(!recordTypes.size||valueHit(index))return false;const el=controls[index];return[...`${el.accessibleName||el.label||""} ${el.item||""}`.matchAll(PAGE_TOKEN)].some(m=>recordTypes.has(m[1]));};
   const site=new Set([...address].filter(b=>nameWords.filter(words=>words.some(w=>w===b||w.length>=4&&b.startsWith(w))).length>=SITE_SPREAD)),otherTopic=topicWords.filter(w=>!isSiteWord(w,site)),goalNumbers=scoringGoal.match(/\d+/g)||[];
   const siteOnly=index=>{if(!site.size||!otherTopic.length||otherTopic.length===topicWords.length)return false;const el=controls[index];let path="";try{path=new URL(String(el.destination||"")).pathname;}catch{/* no destination */}
     const own=[...ownWords[index],...(String(el.item||"").toLocaleLowerCase().match(/\p{L}+/gu)||[]),...(path.toLocaleLowerCase().match(/\p{L}+/gu)||[])];
@@ -198,7 +228,7 @@ function deterministicPlan(goal,snapshot,sequence={}) {
     // The numbers the goal names are evidence too, all of them ("Python 3.12", not "Python 3.15").
     const numbers=String(el.accessibleName||el.label||"").match(/\d+/g)||[];if(goalNumbers.length&&goalNumbers.every(n=>numbers.includes(n)))return false;
     return conceptOverlap(otherTopic.join(" "),own.join(" "))===0;};
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)||action==="click"&&(wrongRow(index)||siteOnly(index))?-1:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||action==="click"&&(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index))?-1:0)+(valueHit(index)?VALUE_MATCH:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   // Phase 24: only same-named controls that scored about as well compete; a look-alike the ranking put far below (its
@@ -284,6 +314,10 @@ function searchFirstFallback(goal,snapshot,sequence={}){
   // anything, so a create, edit or delete step does not fall back to it ("create a playlist" typed "playlist").
   // An optional "reach the area" step only navigates; it does not search either.
   if(sequence.phase!=="discovery"||sequence.optional||["create","edit","delete"].includes(sequence.terminalIntent))return null;const topic=redactText(String(sequence.targetTopic||goal||"").trim()).slice(0,100);if(!topic)return null;
+  // Phase 28 (step 3): a step that names a value from the goal ("the email from [GOAL_EMAIL_1]") is told apart by that
+  // value. A search without it cannot find the record, and its placeholder spelled as words ("email goal email 1") was
+  // typed into the search box; the value itself is not typed unasked. No search fallback for such a step.
+  if([goal,sequence.actionText,sequence.targetTopic].some(text=>(String(text||"").match(GOAL_TOKEN)||[]).length||/\bgoal(?:\s+[a-z]+)+\s+\d+\b/.test(String(text||""))))return null;
   const pathname=sequence.pathname||(()=>{try{return new URL(snapshot?.url||"").pathname;}catch{return"";}})();
   const fields=(snapshot?.elements||[]).filter(el=>/^r\d{1,8}$/.test(el.rid||"")&&!el.disabled&&!el.readOnly&&isCandidateType(el,"fill")&&(String(el.role||"").toLowerCase()==="searchbox"||(String(el.tag||"").toLowerCase()==="input"&&String(el.type||"").toLowerCase()==="search")||(String(el.tag||"").toLowerCase()==="input"&&/\b(search|find)\b/i.test(`${el.accessibleName||""} ${el.placeholder||""}`)))&&!alreadyCompleted(el,sequence.completedSteps,pathname));
   if(!fields.length)return null;const scores=scoreDescriptors(topic,fields.map(el=>String(el.semanticDescriptor||`${el.role||el.tag}: ${el.accessibleName||el.placeholder||""}`))),ranked=fields.map((element,index)=>({element,score:scores[index]})).sort((a,b)=>b.score-a.score);
@@ -325,4 +359,4 @@ export function planStep(snapshot,{phase,objective="",optional=false,sequence={}
   return isStrongFor(direct,objective)?direct:first;
 }
 export function planStrength(action){return action?.action==="click"||action?.action==="fill"||action?.action==="focus"||action?.action==="disambiguate"?(Number.isFinite(action.score)?action.score:1):-1;}
-export {hydrateGoalValue,goalLiteralsFor,validateDisambiguation,redactText,collectSensitiveTokens,deterministicPlan};
+export {hydrateGoalValue,goalLiteralsFor,validateDisambiguation,redactText,collectSensitiveTokens,deterministicPlan,newValueKey,goalValueDigests,takeValueMatches};

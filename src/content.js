@@ -14,7 +14,8 @@
   if (window.__redactronContentLoaded) return;
   window.__redactronContentLoaded = true;
   const vault = window.Redactron.createTokenVault();
-  let activeSession = null, sessionPort = null, pingTimer = null;
+  // Phase 28: the guide's value-fingerprint key (src/valueMatch.js), only while its session is active.
+  let activeSession = null, sessionPort = null, pingTimer = null, valueKey = null;
   const exposureEntries = new Map();
   const END_NOTICES = {
     SESSION_LOST: "Guide stopped: the Redactron session ended. No action was taken. Start again from the Redactron popup.",
@@ -40,13 +41,13 @@
   }
   function closeSessionPort() { clearInterval(pingTimer); pingTimer = null; const port = sessionPort; sessionPort = null; try { port?.disconnect(); } catch {} }
   function endWithNotice(code) {
-    activeSession = null; vault.wipe(); closeSessionPort(); unwatchPage();
+    activeSession = null; valueKey = null; vault.wipe(); closeSessionPort(); unwatchPage();
     window.Redactron.cancelProposal();
     window.Redactron.showEnded(END_NOTICES[code] || END_NOTICES.SESSION_LOST);
   }
 
-  async function buildRedactedSnapshot() {
-    return window.Redactron.extractSnapshot({maxElements:250,detectSensitive:texts=>chrome.runtime.sendMessage({type:"NER_DETECT",texts}),vault:activeSession?vault:null});
+  async function buildRedactedSnapshot(forSession = null) {
+    return window.Redactron.extractSnapshot({maxElements:250,detectSensitive:texts=>chrome.runtime.sendMessage({type:"NER_DETECT",texts}),vault:activeSession?vault:null,valueKey:forSession&&forSession===activeSession?valueKey:null});
   }
 
   /* Phase 16: each guided step read the whole page twice: once for planning (GET_SNAPSHOT) and again, a few
@@ -91,7 +92,7 @@
       case "SCAN_PAGE":
       case "GET_SNAPSHOT": {
         const version = pageVersion, at = Date.now(), forSession = msg.type === "GET_SNAPSHOT" && activeSession && msg.sessionId === activeSession ? activeSession : null;
-        buildRedactedSnapshot().then(result => {
+        buildRedactedSnapshot(forSession).then(result => {
           // Kept only if the page did not change while it was being built.
           planningSnapshot = pageObserver && forSession && result?.snapshot && version === pageVersion && activeSession === forSession ? { sessionId: forSession, version, at, result } : null;
           sendResponse(result);
@@ -148,10 +149,12 @@
         if (typeof msg.sessionId !== "string" || !msg.sessionId) { sendResponse({ok:false}); return false; }
         let fresh = false;
         if (activeSession !== msg.sessionId) {
-          vault.wipe(); planningSnapshot = null; activeSession = msg.sessionId; openSessionPort(msg.sessionId); fresh = true; watchPage();
+          vault.wipe(); planningSnapshot = null; valueKey = null; activeSession = msg.sessionId; openSessionPort(msg.sessionId); fresh = true; watchPage();
           // Liveness port could not be opened: the session is already ended in this page.
           if (activeSession !== msg.sessionId) { sendResponse({ok:false,code:"SESSION_LOST"}); return false; }
         }
+        // Phase 28: the key arrives with every BEGIN_SESSION of a guide whose goal names a value, and only then.
+        valueKey = typeof msg.valueKey === "string" && /^[0-9a-f]{64}$/.test(msg.valueKey) ? msg.valueKey : null;
         // `fresh`: this document has just joined the session (e.g. after a same-origin navigation) and
         // holds no protected literals yet; the service worker re-sends the session's approved ones.
         window.Redactron.showGuide(guideContext(msg),"Finding the next safe step…");sendResponse({ok:true,fresh,literalCount:vault.size}); return false;
@@ -164,7 +167,7 @@
       case "END_SESSION": {
         if (!msg.sessionId || activeSession === msg.sessionId) {
           if (Object.hasOwn(END_NOTICES, msg.reason) && msg.reason !== "SESSION_LOST") endWithNotice(msg.reason);
-          else { activeSession = null; vault.wipe(); closeSessionPort(); unwatchPage(); window.Redactron.cancelProposal(); window.Redactron.hideGuide(); }
+          else { activeSession = null; valueKey = null; vault.wipe(); closeSessionPort(); unwatchPage(); window.Redactron.cancelProposal(); window.Redactron.hideGuide(); }
         }
         sendResponse({ok:true}); return false;
       }
@@ -190,5 +193,5 @@
   });
 
   function waitForDomSettle(){return new Promise(resolve=>{let quietTimer,finished=false;const observer=new MutationObserver(()=>{clearTimeout(quietTimer);quietTimer=setTimeout(done,450);});function done(){if(finished)return;finished=true;observer.disconnect();clearTimeout(quietTimer);resolve();}observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true});quietTimer=setTimeout(done,450);setTimeout(done,1200);});}
-  addEventListener("pagehide", () => { vault.wipe(); activeSession = null; closeSessionPort(); unwatchPage(); exposureEntries.clear(); });
+  addEventListener("pagehide", () => { vault.wipe(); activeSession = null; valueKey = null; closeSessionPort(); unwatchPage(); exposureEntries.clear(); });
 })();

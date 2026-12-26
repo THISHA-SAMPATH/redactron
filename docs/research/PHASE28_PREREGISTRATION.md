@@ -111,3 +111,26 @@ planner and side panel see.
   script now does the same before saving. Case n03's goal names the stand-in, and the two earlier result files were
   edited the same way. Article subjects (Wikipedia titles) and site domains were kept. Both files were re-hashed
   (table above) and scored again as `holdout-v6-before-r3.json`, the reference for every fix.
+- **2026-12-26, value matching (step 3), prediction written before scoring.** Keyed fingerprints
+  (`src/valueMatch.js`): the worker keys a guide whose goal names an identifier; the content script returns
+  HMAC-SHA256 fingerprints of the values it redacted per control; the worker keeps only which control shows the goal's
+  value, and the planner treats that as the control's own evidence (a lift of 0.5; the other records' controls of that
+  type are not proposed). Condition P in `tests/utilityEval.test.js` now runs this path, key on both sides, as
+  production does; the old path is reported as P0. Prediction: synthetic pii-target P rises from 2/12 to at least
+  10/12 with at most 1 wrong pick (the outcome rule: within 5 points of R's 10/12 = 83.3%, so 9/12 fails); p01 (live)
+  unchanged; every other split identical to `holdout-v6-phase28.json`; planted leakage stays 0/13 and no fingerprint
+  appears in any planner output. **Caveat:** the 12 synthetic cases were read when the loss was diagnosed, so this is
+  a measured fix on a known set, not a held-out result; the design was not fitted to their ids, but v7 is needed.
+- **2026-12-26, value matching changed after its first scored run.** The first run of the predicted design (lift,
+  own match, other records' controls ruled out only when a control matched) gave synthetic pii-target P 10/12, one
+  wrong pick (p04, "the email from zed…", not on the page: a choice); every other split unchanged; 0/13 leaked. That
+  run was written under the same label and then overwritten; its numbers are the ones given here. Looking at p04 and
+  at edge cases on new pages led to two changes, then a second run, now `holdout-v6-step3.json`:
+  (a) when the page was fingerprinted and nothing matched, rows showing another email, IBAN, card or ID number are
+  ruled out too (not phone numbers); (b) a verb gate on the lift, later removed as redundant (verbFit's -1 already
+  covers it; its mutant survived). Second run: the same 10/12, one wrong pick, but p04 became a search: a review then
+  found that it would type the placeholder spelled as words ("email goal email 1") into the search box.
+  (c) Fix: no search fallback for a step that names a goal value (the value is what tells the record apart, and it is
+  not typed unasked). Third run, `holdout-v6-step3-r2.json`. Expected: p04 refused, so P may now exceed R on this
+  split; that would be the effect of post-scoring changes (a) and (c), found on this set, and is reported apart from
+  the predicted 10/12.

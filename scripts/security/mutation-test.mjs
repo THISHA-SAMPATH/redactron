@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -352,9 +352,9 @@ const MUTATIONS = [
   { id: "M149", inv: "P27", what: "\"Mute\" is not the opposite of \"unmute\"", file: "src/agentLoop.js",
     find: `unmute:"unmute",`, replace: "" },
   { id: "M150", inv: "P27", what: "for a goal that acts, a control's place alone is a match", file: "src/agentLoop.js",
-    find: "score:(requireOwn&&!ownMatch(index)||", replace: "score:(false&&!ownMatch(index)||" },
+    find: "score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||", replace: "score:(false&&!ownMatch(index)&&!valueHit(index)||" },
   { id: "M151", inv: "P27", what: "another row's control is put up for the row the goal names", file: "src/agentLoop.js",
-    find: `||action==="click"&&(wrongRow(index)||siteOnly(index))?-1:0)`, replace: `||action==="click"&&siteOnly(index)?-1:0)` },
+    find: "(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index))", replace: "(siteOnly(index)||otherRecord(index))" },
   { id: "M152", inv: "P27", what: "the canonical verb is added to a goal that has its own (\"edit unlock payee\")", file: "src/agentLoop.js",
     find: `phase==="discovery"||verbInTopic||terminalIntent==="open"`, replace: `phase==="discovery"||terminalIntent==="open"` },
   { id: "M153", inv: "P27", what: "a step the page did not block can be marked", file: "src/actionGrounder.js",
@@ -375,7 +375,7 @@ const MUTATIONS = [
     find: "-(controls[index].pointer===true?POINTER_PENALTY:0)", replace: "" },
   // Phase 28 (held-out v6, live pages).
   { id: "M161", inv: "P28", what: "a control sharing only the site's name with the goal is proposed", file: "src/agentLoop.js",
-    find: "(wrongRow(index)||siteOnly(index))", replace: "wrongRow(index)" },
+    find: "&&wrongRow(index)||siteOnly(index)||otherRecord(index))", replace: "&&wrongRow(index)||otherRecord(index))" },
   { id: "M162", inv: "P28", what: "a word on one control counts as the site's name", file: "src/agentLoop.js",
     find: "const SITE_SPREAD=3;", replace: "const SITE_SPREAD=1;" },
   { id: "M163", inv: "P28", what: "a longer goal word starting with the site's name counts as it", file: "src/agentLoop.js",
@@ -388,6 +388,25 @@ const MUTATIONS = [
     find: 'report:"report flag"', replace: 'report:"zzreport"' },
   { id: "M167", inv: "P28", what: "open is added to a goal that did not say it", file: "src/agentLoop.js",
     find: '||terminalIntent==="open"&&ownVerb!=="open"?targetTopic', replace: "?targetTopic" },
+  // Phase 28 (step 3): keyed value fingerprints (src/valueMatch.js, tests/valueMatch.test.js).
+  { id: "M168", inv: "P28", what: "the fingerprint key is the same for every guide", file: "src/agentLoop.js",
+    find: "return [...globalThis.crypto.getRandomValues(new Uint8Array(32))]", replace: "return [...new Uint8Array(32)]" },
+  { id: "M169", inv: "P28", what: "the fingerprint is an unkeyed hash", file: "src/valueMatch.js",
+    find: "hex(hmacSha256(keyBytes,new TextEncoder()", replace: "hex(sha256(new TextEncoder()" },
+  { id: "M170", inv: "P28", what: "the fingerprint ignores the value's type", file: "src/valueMatch.js",
+    find: 'encode(`${type}\\u0000${normalized}`)', replace: "encode(normalized)" },
+  { id: "M171", inv: "P28", what: "the page sends the value with its fingerprint", file: "src/valueMatch.js",
+    find: "list.push({field:hit.field,digest});", replace: "list.push({field:hit.field,digest,value:hit.original});" },
+  { id: "M172", inv: "P28", what: "a match or checked mark the page supplies is trusted", file: "src/agentLoop.js",
+    find: "const {valueMatches:_ignored,valueChecked:_unchecked,...snapshot}=response.snapshot,", replace: "const snapshot=response.snapshot," },
+  { id: "M173", inv: "P28", what: "another record's control is proposed for the goal's record", file: "src/agentLoop.js",
+    find: "||siteOnly(index)||otherRecord(index))", replace: "||siteOnly(index))" },
+  { id: "M174", inv: "P28", what: "the content script fingerprints a snapshot outside the guide's session", file: "src/content.js",
+    find: "valueKey:forSession&&forSession===activeSession?valueKey:null", replace: "valueKey:valueKey" },
+  { id: "M175", inv: "P28", what: "the worker keeps the key and goal fingerprints after the guide", file: "src/background.js",
+    find: "goalDigests.length = 0;\n  valueKey = null;", replace: "" },
+  { id: "M176", inv: "P28", what: "a step naming a goal value falls back to typing its placeholder into search", file: "src/agentLoop.js",
+    find: "if([goal,sequence.actionText,sequence.targetTopic].some(", replace: "if(false&&[goal,sequence.actionText,sequence.targetTopic].some(" },
 ];
 
 const filters = process.argv.slice(2);

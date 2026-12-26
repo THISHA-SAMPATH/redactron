@@ -151,7 +151,7 @@
       const copy={...element};
       for(const field of ["text","label","accessibleName","semanticDescriptor","value","placeholder","destination","testId","item","dialogName"]){
         if(field==="accessibleName"&&element.accessibleName&&element.accessibleName===element.label){copy.accessibleName=copy.label;continue;}
-        if(copy[field]){const result=redactText(copy[field],counters,nerByField[`${index}:${field}`]||[],ruleOptions);copy[field]=result.redacted;allHits.push(...result.hits);}
+        if(copy[field]){const result=redactText(copy[field],counters,nerByField[`${index}:${field}`]||[],ruleOptions);copy[field]=result.redacted;for(const hit of result.hits)allHits.push({...hit,element:index,field});}
       }
       return copy;
     });

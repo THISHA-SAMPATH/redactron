@@ -145,7 +145,7 @@ Between steps 2 and 4, `src/actionPolicy.js` decides block, acknowledge or appro
 ## Trust boundaries
 
 1. **Page DOM → isolated content script:** page is hostile input. Extraction is bounded to visible interactive nodes, but the page can mutate during reads.
-2. **Content script ↔ service worker:** only redacted snapshots, entity counts, and redacted proposal summaries go up. Down: session ID, step number, redacted proposed actions, and — only after side-panel approval — the hydrated value for that single fill. The goal text and goal originals never go down.
+2. **Content script ↔ service worker:** only redacted snapshots, entity counts, and redacted proposal summaries go up, plus (Phase 28, only during a guide whose goal names an identifier) keyed fingerprints of the identifiers redacted in each control. Down: session ID, step number, redacted proposed actions, and — only after side-panel approval — the hydrated value for that single fill. The goal text and goal originals never go down.
 3. **Side panel ↔ service worker:** the only channel that can approve or choose. Port sender must be the extension's own `sidepanel/sidepanel.html`. The panel receives only redacted summaries.
    **Content script → service worker liveness port (`redactron-session`):** carries only the session ID; it cannot approve or choose anything. It is accepted only from the session's tab and top frame, and its disconnect makes the page fail closed.
 4. **Service worker → offscreen worker:** messages contain redacted prompts or bounded scan text. The worker accepts only extension-local assets. Model output is untrusted and strictly parsed.
@@ -179,6 +179,14 @@ Between steps 2 and 4, `src/actionPolicy.js` decides block, acknowledge or appro
 - The service worker holds goal originals in memory for the session. If Chrome terminates it, the session ends fail-closed and must be restarted; there is no resume.
 - The session-port and side-panel pings keep the worker alive during a long review. Measured in Phase 10: 75 s of real idle with an approval pending, 0 worker stops, on Chrome 159, Chromium 160 and Edge 159 (`docs/compatibility/README.md`). Longer reviews up to the 10-minute approval expiry were not measured.
 - A compromised renderer for the session's own tab could hold or drop the liveness port. That can only end the session early; it cannot approve anything.
+
+## Phase 28: keyed value fingerprints
+
+To find the control that shows a value the goal names, without either value crossing, the worker and content script compare HMAC-SHA256 fingerprints under a random per-guide key (`src/valueMatch.js`).
+- **Guessing.** An identifier has little entropy: anyone with the key and a fingerprint could test candidate values. The key exists only in worker and isolated-world memory for one guide and is never persisted, logged or sent elsewhere; fingerprints never leave the worker's reply handling (`takeValueMatches`), and a test checks that none reaches a snapshot or plan. The page cannot read the isolated world.
+- **Forged matches.** A match or "checked" mark in a reply is discarded; only matches the worker computes from its own goal fingerprints count (M172).
+- **What a match reveals.** The planner learns that control r12 shows the goal's value. The page learns nothing new: it already shows the value, and it receives no goal value or fingerprint.
+- **Scope.** Identifiers only (`VALUE_MATCHABLE`): passwords, keys, tokens and dates of birth are never fingerprinted. HMAC is pure JavaScript because `crypto.subtle` is missing in content scripts on plain `http://` pages; it is checked against FIPS 180 and RFC 4231 vectors and `node:crypto`.
 
 ## Residual risks recorded in Phases 9–10
 

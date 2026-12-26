@@ -22,7 +22,12 @@ const SITE = {
   // The link the second step needs is far below the fold, as on long documentation pages.
   "/home": page("Acme", `<nav><a href="/docs">Docs</a> <a href="/blog">Blog</a></nav>`),
   "/docs": page("Documentation", `<a href="/docs/overview">Overview</a><div style="height:2200px"></div><a href="/docs/classes">Classes</a>`),
-  "/docs/classes": page("Classes", `<p>About classes.</p>`)
+  "/docs/classes": page("Classes", `<p>About classes.</p>`),
+  // Phase 28 (step 3): the goal names a sender's email. The page shows it only redacted, so the row is found by keyed
+  // fingerprint; the other row's subject fits the goal's words better and was the one proposed before.
+  "/mail": page("Inbox", `<a href="/mail/1">dana.ruiz@example.org Quarterly numbers</a> <a href="/mail/2">eli.park@example.com Team lunch</a>`),
+  "/mail/1": page("Quarterly numbers", `<p>Numbers.</p>`),
+  "/mail/2": page("Team lunch", `<p>Lunch.</p>`)
 };
 let server, baseUrl;
 
@@ -85,7 +90,8 @@ async function approveUntilEnd(panel, tab) {
 for (const [name, start, goal, expected] of [
   ["open goal: Settings → Billing → Invoices", "/", "open billing invoices", ["/settings", "/settings/billing", "/settings/billing/invoices"]],
   ["create goal: the Create link that opens the form, then the form's Create", "/console", "create a database", ["/db/new", "/db/1"]],
-  ["second step's link below the fold: scrolls to find it", "/home", "open docs classes", ["/docs", "/docs/classes"]]
+  ["second step's link below the fold: scrolls to find it", "/home", "open docs classes", ["/docs", "/docs/classes"]],
+  ["a goal naming a redacted email: the row that shows it, by keyed fingerprint", "/mail", "open the email from eli.park@example.com", ["/mail/2"]]
 ])
   test(`${name}, each step approved in the side panel, then Done`, async () => {
     const context = await launch();
