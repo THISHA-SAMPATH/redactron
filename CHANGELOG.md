@@ -51,7 +51,14 @@
 - Found, not changed: a control whose only link to the goal is its row is still proposed ("Billing" in the "Team Alpha" row for "delete the team"), menu or not.
 - Gates: npm test 656/656; lint, typecheck and format clean; e2e 49/49; native 16/16 (Chromium); mutations: the 9 new and the 35 older ones on `src/agentLoop.js` re-run on the final code, all killed (44/44), the other 139 of 183 not re-run (their files did not change). Package 43 files, SHA-256 `cc26bd139041e95e22575cfd4a064af07b687a891e82a9542f1584a4cd7aae24`, the same on two builds.
 
-**Next.** A fresh held-out v7, with open menus and dialogs, for an honest measure of this phase.
+**Held-out v7: open menus and dialogs** (`docs/research/V7_PREREGISTRATION.md`; no file in `src/` changed). 180 cases, scored once on step 4 and on the code before it.
+- **121/180 right (67.2%), against 105/180 before step 4.** Closed live pages: 40/46 right, 18/30 negatives refused, the same on both.
+- **Step 4's gain is mostly needless questions becoming refusals** (questions 21 to 4 on 31 open-layer negatives). Wrong actions there went up, 7 to 10.
+- **New bug: a confirm button named like its opener is skipped.** After "Cancel order" the plan was "Keep order".
+- Also found: a destructive confirm proposed for another record, controls covered by a modal proposed (0/6 right), and many real dialogs not recognised as open.
+- **Redaction still costs utility on new sensitive-value cases:** 8/11 against 10/11 raw. Predicted within 5 points; it failed. No planted value leaked.
+
+**Next.** The skipped confirm button first, then covered controls and the dialog's subject.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 

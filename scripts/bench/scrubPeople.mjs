@@ -31,3 +31,26 @@ export function scrubPeople(snapshot) {
   const walk = value => (typeof value === "string" ? scrub(value) : Array.isArray(value) ? value.map(walk) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === "rid" ? v : walk(v)])) : value);
   return { snapshot: walk(snapshot), replaced: found.size };
 }
+
+// Held-out v7: two more places where an account name shows, found by reading its captures before they were hashed.
+//   - Hugging Face lists "<owner>/<model>"; an owner can be a person -> ownerNN (every owner, so none is singled out)
+//   - a link to a project on github.com/<owner>/<project> where the owner is not named on the page -> ownerNN in the
+//     address only
+export function scrubOwners(snapshot) {
+  const owners = new Map(), stand = owner => owners.get(owner.toLowerCase()) || owners.set(owner.toLowerCase(), `owner${String(owners.size + 1).padStart(2, "0")}`).get(owner.toLowerCase());
+  const hub = /^https:\/\/huggingface\.co\//.test(snapshot.url || "");
+  if (hub) for (const el of snapshot.elements) {
+    const listed = /^([\w.-]{2,40})\/[\w.-]+(?= |$)/.exec(String(el.accessibleName || ""));
+    if (listed) stand(listed[1]);
+  }
+  const shown = JSON.stringify([snapshot.title, snapshot.headings, snapshot.elements.map(el => el.accessibleName), snapshot.url]).toLowerCase();
+  for (const el of snapshot.elements) {
+    const project = /^https:\/\/github\.com\/([\w-]{2,40})\/[\w.-]+/.exec(String(el.destination || ""));
+    if (project && !shown.includes(project[1].toLowerCase())) stand(project[1]);
+  }
+  if (!owners.size) return { snapshot, replaced: 0 };
+  const pairs = [...owners].sort((a, b) => b[0].length - a[0].length).map(([owner, name]) => [new RegExp(`(?<![\\w-])${escape(owner)}(?=/)`, "gi"), name]);
+  const scrub = text => pairs.reduce((out, [pattern, name]) => out.replace(pattern, name), text);
+  const walk = value => (typeof value === "string" ? scrub(value) : Array.isArray(value) ? value.map(walk) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === "rid" ? v : walk(v)])) : value);
+  return { snapshot: walk(snapshot), replaced: owners.size };
+}

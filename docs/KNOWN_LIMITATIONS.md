@@ -2,6 +2,18 @@
 
 Last reviewed: 2026-12-23 (Phase 18). Each limitation says what fails, why, and where the evidence is. Nothing here is fixed by a setting.
 
+## Found by held-out v7 (2026-12-27, not fixed)
+
+Details and case numbers: `docs/research/V7_PREREGISTRATION.md`.
+
+- **A confirm button with the same label as the button that opened its dialog is skipped**, and another button can be
+  proposed instead. After "Cancel order", the plan was "Keep order". Read the proposed button before approving.
+- **A destructive confirm can be proposed for the wrong record**: the dialog's subject is not checked against the goal's.
+- **Controls covered by a modal dialog are still proposed.**
+- **Many real dialogs and menus are not recognised as open layers**: only `aria-modal="true"` dialogs, `<dialog open>`,
+  `role="menu"` and `role="listbox"` are.
+- **"Block" followed by only a phone number is called unclear** once the number is redacted. "Block the number ..." works.
+
 ## Guiding
 
 - **The planner is keyword matching, not understanding.** It follows links and buttons whose names share words with your goal. Phase 17 made it run every step to the goal (it used to stop after one); it still cannot:
