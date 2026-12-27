@@ -27,7 +27,11 @@ const SITE = {
   // fingerprint; the other row's subject fits the goal's words better and was the one proposed before.
   "/mail": page("Inbox", `<a href="/mail/1">dana.ruiz@example.org Quarterly numbers</a> <a href="/mail/2">eli.park@example.com Team lunch</a>`),
   "/mail/1": page("Quarterly numbers", `<p>Numbers.</p>`),
-  "/mail/2": page("Team lunch", `<p>Lunch.</p>`)
+  "/mail/2": page("Team lunch", `<p>Lunch.</p>`),
+  // Phase 28 (step 4): an open menu with nothing for the goal, and a confirmation whose way out is "Cancel".
+  "/workspace": page("Workspace", `<p>Overview.</p><div role="menu" aria-label="Workspace menu"><button type="button" role="menuitem">Billing</button><button type="button" role="menuitem">Appearance</button></div>`),
+  "/drafts": page("Drafts", `<p id="result">1 draft</p><div role="dialog" aria-modal="true" aria-label="Are you sure?"><button type="button" id="no">Cancel</button> <button type="button" id="yes">Yes</button></div><script src="/drafts.js"></script>`),
+  "/drafts.js": `for (const id of ["no", "yes"]) document.getElementById(id).addEventListener("click", () => { document.getElementById("result").textContent = "clicked " + id; document.querySelector("[role=dialog]").remove(); });`
 };
 let server, baseUrl;
 
@@ -112,3 +116,39 @@ for (const [name, start, goal, expected] of [
       await context.close();
     }
   });
+
+async function guideOn(start, goal, check) {
+  const context = await launch();
+  try {
+    const tab = await context.newPage();
+    await tab.goto(`${baseUrl}${start}`);
+    const sw = await worker(context);
+    const extensionId = new URL(sw.url()).host;
+    const tabId = await sw.evaluate(async url => (await chrome.tabs.query({ url })).at(0)?.id, `${baseUrl}${start}`);
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/sidepanel/sidepanel.html`);
+    await tab.bringToFront();
+    expect(await startFromPopup(context, extensionId, tabId, goal)).toMatchObject({ ok: true });
+    await check(panel, tab);
+  } finally {
+    await context.close();
+  }
+}
+
+test("an open menu with nothing for the goal: no approval is asked for its items", () =>
+  guideOn("/workspace", "open reports", async panel => {
+    const outcome = await Promise.race([
+      panel.locator("#approve").waitFor({ state: "visible", timeout: 30_000 }).then(() => "approval"),
+      expect(panel.locator("#last")).toContainText(/couldn.t find|no matching|nothing/i, { timeout: 30_000 }).then(() => "refused")
+    ]);
+    expect(outcome).toBe("refused");
+  }));
+
+test("a delete confirmation: 'Yes' is put up for approval, not 'Cancel'", () =>
+  guideOn("/drafts", "delete the draft", async (panel, tab) => {
+    await panel.locator("#approve").waitFor({ state: "visible", timeout: 20_000 });
+    const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
+    if (await acknowledge.count()) await acknowledge.check();
+    await panel.locator("#approve").click();
+    await expect(tab.locator("#result")).toHaveText("clicked yes");
+  }));

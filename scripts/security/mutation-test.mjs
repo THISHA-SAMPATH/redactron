@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -407,6 +407,25 @@ const MUTATIONS = [
     find: "goalDigests.length = 0;\n  valueKey = null;", replace: "" },
   { id: "M176", inv: "P28", what: "a step naming a goal value falls back to typing its placeholder into search", file: "src/agentLoop.js",
     find: "if([goal,sequence.actionText,sequence.targetTopic].some(", replace: "if(false&&[goal,sequence.actionText,sequence.targetTopic].some(" },
+  // Phase 28 (step 4): the open layer's lift needs evidence (tests/openLayer.test.js).
+  { id: "M177", inv: "P28", what: "every control in an open menu or dialog gets the lift", file: "src/agentLoop.js",
+    find: "inActiveLayer&&layerFit(index)?LAYER_LIFT:0", replace: "inActiveLayer?LAYER_LIFT:0" },
+  { id: "M178", inv: "P28", what: "the dialog's name lifts every control in it", file: "src/agentLoop.js",
+    find: "return sharesWord(layerTerms,name.split(\" \"))", replace: "return sharesWord(layerTerms,normalizeName(`${name} ${controls[index].dialogName}`).split(\" \"))" },
+  { id: "M179", inv: "P28", what: "a menu item or link counts as the dialog's commit button", file: "src/agentLoop.js",
+    find: `!el.inActiveLayer||String(el.role||el.tag||"").toLowerCase()!=="button"&&!(`, replace: `!el.inActiveLayer||false&&!(` },
+  { id: "M180", inv: "P28", what: "a commit button is lifted for a goal that only goes somewhere", file: "src/agentLoop.js",
+    find: "if(!requireOwn||!el.inActiveLayer||", replace: "if(!el.inActiveLayer||" },
+  { id: "M181", inv: "P28", what: "Cancel counts as a delete in a confirmation", file: "src/agentLoop.js",
+    find: "if(WAY_OUT.test(name))return dismissing||goalOwnTerms.includes(name);", replace: "" },
+  { id: "M184", inv: "P28", what: "dismissing a popup presses its commit button", file: "src/agentLoop.js",
+    find: "return dismissing||goalOwnTerms.includes(name);", replace: "return goalOwnTerms.includes(name);" },
+  { id: "M185", inv: "P28", what: "closing a record counts as dismissing its dialog", file: "src/agentLoop.js",
+    find: `const dismissing=goalClasses.size===1&&goalClasses.has("dismiss");`, replace: `const dismissing=goalClasses.has("dismiss");` },
+  { id: "M182", inv: "P28", what: "the dialog's commit button is not recognised", file: "src/agentLoop.js",
+    find: "if(commitsLayer(index)||dismissing&&", replace: "if(dismissing&&" },
+  { id: "M183", inv: "P28", what: "Save something commits any dialog", file: "src/agentLoop.js",
+    find: "COMMIT_START.test(nameOf(index))&&sharesWord(goalOwnTerms,normalizeName(el.dialogName).split(\" \"))", replace: "COMMIT_START.test(nameOf(index))" },
 ];
 
 const filters = process.argv.slice(2);

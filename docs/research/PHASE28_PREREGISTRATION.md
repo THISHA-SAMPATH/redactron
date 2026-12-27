@@ -134,3 +134,9 @@ planner and side panel see.
   not typed unasked). Third run, `holdout-v6-step3-r2.json`. Expected: p04 refused, so P may now exceed R on this
   split; that would be the effect of post-scoring changes (a) and (c), found on this set, and is reported apart from
   the predicted 10/12.
+- **2026-12-27, open-menu lift (step 4), prediction written before scoring.** A click target in an open menu or dialog
+  keeps the 0.25 lift only when its own name fits the goal or it is the dialog's commit button. Prediction: every pick
+  in the frozen sets is identical (`phase28.json`, `holdout-v6-step3-r2.json`). **That is not evidence for the fix:**
+  none of the 853 controls in the live captures is in an open layer, and both harnesses set `inActiveLayer: false` on
+  hand-written pages. The evidence is `tests/openLayer.test.js`, the whole-task runs that open dialogs, and a
+  real-browser test. v7 must contain open menus and dialogs, and its harness must carry the layer fields.

@@ -168,6 +168,12 @@ const ACTING=new Set(["create","start","commit","edit","delete","play"]);
 // When the page was fingerprinted and nothing matched, a control showing another value of the goal's type is another
 // record too, but only for types written one way (an email, an IBAN); a phone number has many forms (+44 / 0).
 const VALUE_MATCH=0.5,PAGE_TOKEN=/\[(?!GOAL_)([A-Z][A-Z0-9_]*)_\d+\]/g,CANONICAL_VALUE=new Set(["EMAIL","IBAN","CREDIT_CARD","PAN","AADHAAR","SSN","UUID","IPV4","NUMERIC_ID"]);
+// Phase 28 (step 4): being in the open menu or dialog is not evidence. A click target there gets the layer's lift only
+// when its own name fits the goal (a word, a meaning or the goal's verb), or when it is the button that commits the
+// dialog for a goal that acts: a commit word as the whole name, or "Save name" in a dialog named for the goal. Menu
+// items and links never commit. A way out ("Cancel") is not a delete verb there: it fits only a goal that
+// says it or that dismisses something ("close the popup").
+const LAYER_LIFT=0.25,COMMIT_NAME=/^(?:continue|next|save|apply|confirm|ok|okay|done|submit|finish|proceed|yes|(?:save|apply) changes|save and continue)$/,COMMIT_START=/^(?:save|apply|submit|confirm) /,WAY_OUT=/^(?:cancel|close|dismiss|back|no|not now)$/;
 const OWN_STOP=new Set("the and for this that these those with from into onto your you my our its their his her them all any".split(" "));
 function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=sequence.searchAsClick?{action:"click",value:undefined}:inferModality(safeGoal),action=modality.action;
@@ -201,12 +207,18 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   // it is in, or where it leads (a word, a meaning or the goal's verb). Its place on the page only breaks ties.
   // "Report (in Profile)" was proposed for "unblock this account" and "Share (in Recipe)" for "print the recipe"
   // because the place alone matched. Going somewhere ("open repository settings": a repository link named for the
-  // repository, in Repositories) still counts its place, and a control in the open dialog has the dialog as evidence.
+  // repository, in Repositories) still counts its place, and the open dialog's commit button needs no match (step 4).
   // "un" is set aside when words are compared, so a "Subscribed" toggle is the one for "unsubscribe"; an imperative
   // opposite ("Mute" for "unmute") is still a different verb class (verbFit).
   const acting=ACTING.has(String(sequence.terminalIntent||intentOf(safeGoal))),requireOwn=action==="click"&&(goalClasses.size>0||acting);
   const goalOwnTerms=(scoringGoal.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!OWN_STOP.has(w)).flatMap(w=>/^un\p{L}{4}/u.test(w)?[w,w.slice(2)]:[w]);
-  const ownMatch=index=>{const el=controls[index];if(el.inActiveLayer)return true;const words=[...(String(el.accessibleName||el.label||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.item||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.dialogName||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.destination||"").toLocaleLowerCase().match(/\p{L}+/gu)||[])];
+  const nameOf=index=>normalizeName(controls[index].accessibleName||controls[index].label),layerTerms=requireOwn?goalOwnTerms:goalOwnTerms.filter(w=>!GOAL_NOISE.has(w));
+  const dismissing=goalClasses.size===1&&goalClasses.has("dismiss"); // "close my account" is a remove goal too
+  const commitsLayer=index=>{const el=controls[index];if(!requireOwn||!el.inActiveLayer||String(el.role||el.tag||"").toLowerCase()!=="button"&&!(String(el.tag||"").toLowerCase()==="input"&&/^(?:button|submit)$/i.test(el.type||"")))return false;
+    return COMMIT_NAME.test(nameOf(index))||COMMIT_START.test(nameOf(index))&&sharesWord(goalOwnTerms,normalizeName(el.dialogName).split(" "));};
+  const layerFit=index=>{const name=nameOf(index);if(action!=="click"||valueHit(index)||commitsLayer(index))return true;if(WAY_OUT.test(name))return dismissing||goalOwnTerms.includes(name);
+    return sharesWord(layerTerms,name.split(" "))||conceptOverlap(scoringGoal,name)>0||[...actionClasses(name)].some(c=>goalClasses.has(c));};
+  const ownMatch=index=>{const el=controls[index];if(commitsLayer(index)||dismissing&&el.inActiveLayer&&WAY_OUT.test(nameOf(index)))return true;const words=[...(String(el.accessibleName||el.label||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.item||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.dialogName||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.destination||"").toLocaleLowerCase().match(/\p{L}+/gu)||[])];
     return sharesWord(goalOwnTerms,words)||conceptOverlap(scoringGoal,words.join(" "))>0||[...actionClasses(el.accessibleName||el.label||"")].some(c=>goalClasses.has(c));};
   // Phase 27 (held-out v5): a control in a row or card the goal names is that row's control only if the row has every
   // word of the goal's topic (the list it is in counts: "Drafts" for "draft"). "Delete" in the "March invoice" row was
@@ -228,7 +240,7 @@ function deterministicPlan(goal,snapshot,sequence={}) {
     // The numbers the goal names are evidence too, all of them ("Python 3.12", not "Python 3.15").
     const numbers=String(el.accessibleName||el.label||"").match(/\d+/g)||[];if(goalNumbers.length&&goalNumbers.every(n=>numbers.includes(n)))return false;
     return conceptOverlap(otherTopic.join(" "),own.join(" "))===0;};
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||action==="click"&&(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index))?-1:0)+(valueHit(index)?VALUE_MATCH:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer?0.25:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||action==="click"&&(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index))?-1:0)+(valueHit(index)?VALUE_MATCH:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer&&layerFit(index)?LAYER_LIFT:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   // Phase 24: only same-named controls that scored about as well compete; a look-alike the ranking put far below (its
