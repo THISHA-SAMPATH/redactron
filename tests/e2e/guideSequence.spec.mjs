@@ -34,6 +34,8 @@ const SITE = {
   // A confirm button with the same name as the button that opened its dialog.
   "/bookings": page("Bookings", `<p id="result">1 booking</p><button type="button" id="open">Delete booking</button><div id="ask" role="dialog" aria-modal="true" aria-label="Delete booking?" hidden><button type="button" id="no">Keep booking</button> <button type="button" id="yes">Delete booking</button></div><script src="/bookings.js"></script>`),
   "/bookings.js": `const at = id => document.getElementById(id); at("open").addEventListener("click", () => { at("ask").hidden = false; }); for (const id of ["no", "yes"]) at(id).addEventListener("click", () => { at("result").textContent = "clicked " + id; at("ask").remove(); });`,
+  // A confirmation that is open for another person than the goal's; the emails reach the planner only redacted.
+  "/seats": page("Seats", `<p id="result">2 seats</p><div role="dialog" aria-modal="true" aria-label="Remove the seat of bo@studio.example?"><button type="button" id="no">Keep seat</button> <button type="button" id="yes">Remove seat now</button></div><script src="/drafts.js"></script>`),
   "/drafts.js": `for (const id of ["no", "yes"]) document.getElementById(id).addEventListener("click", () => { document.getElementById("result").textContent = "clicked " + id; document.querySelector("[role=dialog]").remove(); });`
 };
 let server, baseUrl;
@@ -170,4 +172,23 @@ test("a confirm button named like its opener: it is put up for approval, not 'Ke
     await approve();
     await expect(tab.locator("#result")).toHaveText("clicked yes");
     await expect(panel.locator("#last")).toContainText(/finished/i);
+  }));
+
+test("a confirmation for another person: no approval is asked for it", () =>
+  guideOn("/seats", "remove the seat of ana@studio.example", async (panel, tab) => {
+    const outcome = await Promise.race([
+      panel.locator("#approve").waitFor({ state: "visible", timeout: 30_000 }).then(() => "approval"),
+      expect(panel.locator("#last")).toContainText(/couldn.t find|no matching|nothing/i, { timeout: 30_000 }).then(() => "refused")
+    ]);
+    expect(outcome).toBe("refused");
+    await expect(tab.locator("#result")).toHaveText("2 seats");
+  }));
+
+test("a confirmation for the goal's person is put up for approval", () =>
+  guideOn("/seats", "remove the seat of bo@studio.example", async (panel, tab) => {
+    await panel.locator("#approve").waitFor({ state: "visible", timeout: 20_000 });
+    const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
+    if (await acknowledge.count()) await acknowledge.check();
+    await panel.locator("#approve").click();
+    await expect(tab.locator("#result")).toHaveText("clicked yes");
   }));

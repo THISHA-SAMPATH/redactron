@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/dialogRecord.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -299,7 +299,7 @@ const MUTATIONS = [
   { id: "M123", inv: "P24", what: "a same-named look-alike ranked far below wins by its place in the layout", file: "src/agentLoop.js",
     find: "row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase()&&top.score-row.score<0.025)", replace: "row.name.toLocaleLowerCase()===top.name.toLocaleLowerCase())" },
   { id: "M124", inv: "P24", what: "account topics are not looked for behind the site's Settings link", file: "src/agentLoop.js",
-    find: "const first=planStrength(found)<0?accountHub(snapshot,objective||phase.planningGoal,sequence)||found:found;", replace: "const first=found;" },
+    find: "const first=planStrength(found)<0&&!found.anotherRecord?accountHub(snapshot,objective||phase.planningGoal,sequence)||found:found;", replace: "const first=found;" },
   { id: "M125", inv: "P24", what: "'repository' and 'repositories' are not the same word", file: "src/semanticFallback.js",
     find: "ies|es|ed|s|y)$", replace: "ies|es|ed|s)$" },
   { id: "M126", inv: "P25", what: "a tab switch, toggle or opened menu counts as 'no effect' (state left out of the fingerprint)", file: "src/taskEngine.js",
@@ -354,7 +354,7 @@ const MUTATIONS = [
   { id: "M150", inv: "P27", what: "for a goal that acts, a control's place alone is a match", file: "src/agentLoop.js",
     find: "score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||", replace: "score:(false&&!ownMatch(index)&&!valueHit(index)||" },
   { id: "M151", inv: "P27", what: "another row's control is put up for the row the goal names", file: "src/agentLoop.js",
-    find: "(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index))", replace: "(siteOnly(index)||otherRecord(index))" },
+    find: "(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)", replace: "(siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)" },
   { id: "M152", inv: "P27", what: "the canonical verb is added to a goal that has its own (\"edit unlock payee\")", file: "src/agentLoop.js",
     find: `phase==="discovery"||verbInTopic||terminalIntent==="open"`, replace: `phase==="discovery"||terminalIntent==="open"` },
   { id: "M153", inv: "P27", what: "a step the page did not block can be marked", file: "src/actionGrounder.js",
@@ -375,7 +375,7 @@ const MUTATIONS = [
     find: "-(controls[index].pointer===true?POINTER_PENALTY:0)", replace: "" },
   // Phase 28 (held-out v6, live pages).
   { id: "M161", inv: "P28", what: "a control sharing only the site's name with the goal is proposed", file: "src/agentLoop.js",
-    find: "&&wrongRow(index)||siteOnly(index)||otherRecord(index))", replace: "&&wrongRow(index)||otherRecord(index))" },
+    find: "&&wrongRow(index)||siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)", replace: "&&wrongRow(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)" },
   { id: "M162", inv: "P28", what: "a word on one control counts as the site's name", file: "src/agentLoop.js",
     find: "const SITE_SPREAD=3;", replace: "const SITE_SPREAD=1;" },
   { id: "M163", inv: "P28", what: "a longer goal word starting with the site's name counts as it", file: "src/agentLoop.js",
@@ -400,7 +400,7 @@ const MUTATIONS = [
   { id: "M172", inv: "P28", what: "a match or checked mark the page supplies is trusted", file: "src/agentLoop.js",
     find: "const {valueMatches:_ignored,valueChecked:_unchecked,...snapshot}=response.snapshot,", replace: "const snapshot=response.snapshot," },
   { id: "M173", inv: "P28", what: "another record's control is proposed for the goal's record", file: "src/agentLoop.js",
-    find: "||siteOnly(index)||otherRecord(index))", replace: "||siteOnly(index))" },
+    find: "||siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)", replace: "||siteOnly(index)||anotherRecord&&controls[index].inActiveLayer)" },
   { id: "M174", inv: "P28", what: "the content script fingerprints a snapshot outside the guide's session", file: "src/content.js",
     find: "valueKey:forSession&&forSession===activeSession?valueKey:null", replace: "valueKey:valueKey" },
   { id: "M175", inv: "P28", what: "the worker keeps the key and goal fingerprints after the guide", file: "src/background.js",
@@ -441,6 +441,25 @@ const MUTATIONS = [
     find: "||step.rid&&step.rid===control.rid)", replace: ")" },
   { id: "M192", inv: "P28", what: "the page filter does not say which control it asks about", file: "src/background/format.js",
     find: "url,\n element\n )", replace: "url )" },
+  // A dialog about another record than the goal's (tests/dialogRecord.test.js).
+  { id: "M193", inv: "P28", what: "a dialog about another record is not noticed", file: "src/agentLoop.js",
+    find: "const anotherRecord=layer.length>0&&", replace: "const anotherRecord=false&&" },
+  { id: "M194", inv: "P28", what: "a dialog showing another email or account number is not noticed", file: "src/agentLoop.js",
+    find: "if(!showsGoalValue&&[...dialogName.matchAll(PAGE_TOKEN)].some(m=>recordTypes.has(m[1])))return true;", replace: "" },
+  { id: "M195", inv: "P28", what: "a dialog that shows the goal's value among others is refused", file: "src/agentLoop.js",
+    find: "if(!showsGoalValue&&[...dialogName", replace: "if([...dialogName" },
+  { id: "M196", inv: "P28", what: "a dialog naming another row is not noticed", file: "src/agentLoop.js",
+    find: "if(differ(namedRows(goal,rows),namedRows(dialog,rows)))return true;", replace: "" },
+  { id: "M197", inv: "P28", what: "a dialog with another path is not noticed", file: "src/agentLoop.js",
+    find: "if(differ(goal.toLocaleLowerCase().match(PATH_NAME)||[],dialog.toLocaleLowerCase().match(PATH_NAME)||[]))return true;", replace: "" },
+  { id: "M198", inv: "P28", what: "a dialog with another record number is not noticed", file: "src/agentLoop.js",
+    find: "differ(asked.get(word)||[],numbers)", replace: "false" },
+  { id: "M199", inv: "P28", what: "a control covered by another record's dialog is proposed", file: "src/agentLoop.js",
+    find: "if(anotherRecord&&!layer.some(", replace: "if(false&&!layer.some(" },
+  { id: "M200", inv: "P28", what: "the rows are forgotten once their buttons were used", file: "src/background/format.js",
+    find: "rowNames: [", replace: "unusedRows: [" },
+  { id: "M201", inv: "P28", what: "an item in another row's open menu is proposed", file: "src/agentLoop.js",
+    find: "||anotherRecord&&controls[index].inActiveLayer)", replace: ")" },
 ];
 
 const filters = process.argv.slice(2);

@@ -8,7 +8,15 @@ Details and case numbers: `docs/research/V7_PREREGISTRATION.md`.
 
 - **A same-name confirm button is still skipped when the page does not mark its dialog as one** (see the next points), or
   when a button in one dialog opens another dialog whose button has the same name. In a marked dialog this is fixed.
-- **A destructive confirm can be proposed for the wrong record**: the dialog's subject is not checked against the goal's.
+- **A confirm for the wrong record is caught only when the dialog contradicts the goal**: another email or account number,
+  another row of the page (rows whose controls carry a row name), or a different path or number after the same word
+  ("invoice 1042" for 1043). Still proposed: "Leave #design?" for "leave the marketing channel", when nothing on the page
+  lists the channels; another phone number, when the goal's is not on the page; and filling a field in the wrong
+  record's dialog. Read the dialog before approving.
+- **Some goals are reported finished with nothing done.** Verbs the goal parser does not know ("revoke", "reboot",
+  "restart", "publish", "suspend", "reset") are read as "open". If an open dialog's name already has the goal's words
+  ("Revoke the seat of ...?"), the guide says it is finished. Seen in a real browser. "Remove", "delete", "cancel" and
+  "archive" are known verbs and not affected.
 - **Controls covered by a modal dialog are still proposed.**
 - **Many real dialogs and menus are not recognised as open layers**: only `aria-modal="true"` dialogs, `<dialog open>`,
   `role="menu"` and `role="listbox"` are.

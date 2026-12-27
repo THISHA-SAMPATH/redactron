@@ -64,7 +64,16 @@
 - `scripts/bench/planCase.mjs` now passes the used control, as the worker does. The scores of the code before the fix are identical with it.
 - Tests: `tests/sameNameConfirm.test.js` (8; 3 fail on the old code), one whole guide through the service worker, one real-browser guide (fails on the old code), mutations M186-M192. Gates: npm test 667/667, e2e 50/50, native 16/16 (Chromium), the 55 mutations on the changed files killed (135 others not re-run). Package 43 files, SHA-256 `7aed765a...fffb9d`.
 
-**Next.** Covered controls and the dialog's subject.
+**Fixed: a confirm for the wrong record** (`src/agentLoop.js`, `src/background/format.js`). "Remove member" was proposed for "remove Studio South" while the dialog asked about Studio North.
+- A dialog is refused only when it contradicts the goal: another value of the type the goal names (compared by fingerprint, no value crosses), another row of the page, or a different path or number after the same word. A dialog that says less or more ("Delete Apollo?" for "delete my project") still gets its confirm.
+- Then nothing is proposed, neither in the dialog nor behind it. An open menu covers nothing, so only its own items are left out.
+- The worker leaves out used buttons before planning, and with them went the row names. They are now kept (`rowNames`, redacted names only).
+- Held-out v7: x179 is now refused, 124 to 125 of 180, no other pick changed (`results/holdout-v7-dialog-record.json`). v6: no pick changed. v7 is tuned against, so this is a check of the fix, not a held-out result.
+- Tests: `tests/dialogRecord.test.js` (24; 14 of them check that normal flows keep working), two real-browser guides, mutations M193-M201. M124, M151, M161 and M173 re-anchored. Gates: npm test 691/691, e2e 52/52, native 16/16 (Chromium), all 54 mutations on the changed files killed (145 others not re-run). Package 43 files, SHA-256 `0a929192...5fa827`.
+
+**Found, not fixed: a false "finished".** "Revoke", "reboot", "restart", "publish", "suspend" and "reset" are not verbs the goal parser knows, so they are read as "open", and a dialog that repeats the goal's words counts as arrived. In a real browser, "revoke the seat of ..." ended with "Guide finished" and nothing done.
+
+**Next.** The false "finished", then covered controls.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 

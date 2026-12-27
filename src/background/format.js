@@ -32,6 +32,13 @@ function displayPending(view) {
 function filterCompletedTargets(snapshot, completedSteps, url) {
   return {
     ...snapshot,
+    // The rows of the page (redacted names), kept when their used buttons are left out: the planner needs them to tell
+    // whether an open dialog is about the goal's row or another one (dialogOfAnotherRecord, src/agentLoop.js).
+    rowNames: [
+      ...new Set(
+        (snapshot.elements || []).filter(element => !element.inActiveLayer && element.item).map(element => element.item)
+      )
+    ],
     elements: (snapshot.elements || []).filter(
       element =>
         !wasStepCompleted(

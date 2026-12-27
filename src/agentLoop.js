@@ -174,6 +174,22 @@ const VALUE_MATCH=0.5,PAGE_TOKEN=/\[(?!GOAL_)([A-Z][A-Z0-9_]*)_\d+\]/g,CANONICAL
 // items and links never commit. A way out ("Cancel") is not a delete verb there: it fits only a goal that
 // says it or that dismisses something ("close the popup").
 const LAYER_LIFT=0.25,COMMIT_NAME=/^(?:continue|next|save|apply|confirm|ok|okay|done|submit|finish|proceed|yes|(?:save|apply) changes|save and continue)$/,COMMIT_START=/^(?:save|apply|submit|confirm) /,WAY_OUT=/^(?:cancel|close|dismiss|back|no|not now)$/;
+// A dialog about another record than the goal's ("Remove Studio North?" for "remove Studio South"): its confirm button
+// acts on the wrong one. Only a contradiction counts, never a dialog that says less or more than the goal ("Delete
+// Apollo?" for "delete my project"): it shows another value of the type the goal names (matched by fingerprint), it
+// names one row of the page and the goal another, or both name a path, or a number after the same word, and they differ.
+const lowerWords=text=>String(text||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+const PATH_NAME=/[\p{L}\p{N}_.-]+\/[\p{L}\p{N}_.-]*[\p{L}\p{N}]/gu;
+function namedRows(text,rows){const words=new Set(lowerWords(text)),named=rows.filter(row=>row.every(w=>words.has(w)));return named.filter(row=>!named.some(other=>other.length>row.length&&row.every(w=>other.includes(w)))).map(row=>row.join(" "));}
+function numbersAfter(text){const words=lowerWords(text),found=new Map();words.forEach((w,i)=>{const before=words[i-1];if(/^\d+$/.test(w)&&before&&!GOAL_NOISE.has(before))found.set(before,[...(found.get(before)||[]),w]);});return found;}
+function dialogOfAnotherRecord(goalText,dialogName,rowNames,recordTypes,showsGoalValue){
+  if(!showsGoalValue&&[...dialogName.matchAll(PAGE_TOKEN)].some(m=>recordTypes.has(m[1])))return true;
+  const goal=goalText.replace(GOAL_TOKEN," "),dialog=dialogName.replace(PAGE_TOKEN," "),differ=(a,b)=>a.length>0&&b.length>0&&!a.some(x=>b.includes(x));
+  const rows=[...new Set(rowNames.map(String))].filter(item=>item&&!item.match(PAGE_TOKEN)).map(lowerWords).filter(row=>row.length);
+  if(differ(namedRows(goal,rows),namedRows(dialog,rows)))return true;
+  if(differ(goal.toLocaleLowerCase().match(PATH_NAME)||[],dialog.toLocaleLowerCase().match(PATH_NAME)||[]))return true;
+  const asked=numbersAfter(goal);return[...numbersAfter(dialog)].some(([word,numbers])=>differ(asked.get(word)||[],numbers));
+}
 const OWN_STOP=new Set("the and for this that these those with from into onto your you my our its their his her them all any".split(" "));
 function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=sequence.searchAsClick?{action:"click",value:undefined}:inferModality(safeGoal),action=modality.action;
@@ -233,6 +249,10 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   const anyValueHit=goalValues.size>0&&controls.some((_,index)=>valueHit(index)),valueTypes=new Set([...goalValues].map(token=>token.slice(6).replace(/_\d+\]$/,"")));
   const recordTypes=anyValueHit?valueTypes:snapshot?.valueChecked===true?new Set([...valueTypes].filter(type=>CANONICAL_VALUE.has(type))):new Set();
   const otherRecord=index=>{if(!recordTypes.size||valueHit(index))return false;const el=controls[index];return[...`${el.accessibleName||el.label||""} ${el.item||""}`.matchAll(PAGE_TOKEN)].some(m=>recordTypes.has(m[1]));};
+  // Nothing in such a dialog is proposed, nor what it covers. A menu covers nothing: only its own items are left out.
+  const layer=action==="click"&&!dismissing?(snapshot?.elements||[]).filter(el=>el.inActiveLayer&&el.dialogName):[];
+  const anotherRecord=layer.length>0&&dialogOfAnotherRecord(`${safeGoal} ${sequence.actionText||""}`,String(layer[0].dialogName),Array.isArray(snapshot.rowNames)?snapshot.rowNames:snapshot.elements.filter(el=>!el.inActiveLayer).map(el=>el.item||""),recordTypes,layer.some(el=>Array.isArray(valueMatches[el.rid])&&valueMatches[el.rid].some(m=>m?.field==="dialogName"&&goalValues.has(m.token))));
+  if(anotherRecord&&!layer.some(el=>/^(?:menuitem|option)/i.test(String(el.role||""))))return{action:"unclear",anotherRecord:true,reason:"The open dialog is about another item than the goal's."};
   const site=new Set([...address].filter(b=>nameWords.filter(words=>words.some(w=>w===b||w.length>=4&&b.startsWith(w))).length>=SITE_SPREAD)),otherTopic=topicWords.filter(w=>!isSiteWord(w,site)),goalNumbers=scoringGoal.match(/\d+/g)||[];
   const siteOnly=index=>{if(!site.size||!otherTopic.length||otherTopic.length===topicWords.length)return false;const el=controls[index];let path="";try{path=new URL(String(el.destination||"")).pathname;}catch{/* no destination */}
     const own=[...ownWords[index],...(String(el.item||"").toLocaleLowerCase().match(/\p{L}+/gu)||[]),...(path.toLocaleLowerCase().match(/\p{L}+/gu)||[])];
@@ -240,7 +260,7 @@ function deterministicPlan(goal,snapshot,sequence={}) {
     // The numbers the goal names are evidence too, all of them ("Python 3.12", not "Python 3.15").
     const numbers=String(el.accessibleName||el.label||"").match(/\d+/g)||[];if(goalNumbers.length&&goalNumbers.every(n=>numbers.includes(n)))return false;
     return conceptOverlap(otherTopic.join(" "),own.join(" "))===0;};
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||action==="click"&&(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index))?-1:0)+(valueHit(index)?VALUE_MATCH:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer&&layerFit(index)?LAYER_LIFT:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||action==="click"&&(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)?-1:0)+(valueHit(index)?VALUE_MATCH:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer&&layerFit(index)?LAYER_LIFT:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   // Phase 24: only same-named controls that scored about as well compete; a look-alike the ranking put far below (its
@@ -365,7 +385,7 @@ function accountHub(snapshot,objective,sequence){
 export function planStep(snapshot,{phase,objective="",optional=false,sequence={}}){
   sequence={...sequence,actionText:objective||phase.planningGoal,terminalIntent:phase.terminalIntent,optional:!!optional};
   const found=deterministicPlan(phase.planningGoal,snapshot,sequence);
-  const first=planStrength(found)<0?accountHub(snapshot,objective||phase.planningGoal,sequence)||found:found;
+  const first=planStrength(found)<0&&!found.anotherRecord?accountHub(snapshot,objective||phase.planningGoal,sequence)||found:found;
   if(phase.phase!=="discovery"||planStrength(first)>=STRONG_MATCH||!objective||optional)return first;
   const direct=deterministicPlan(objective,snapshot,sequence);
   return isStrongFor(direct,objective)?direct:first;
