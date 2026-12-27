@@ -58,7 +58,13 @@
 - Also found: a destructive confirm proposed for another record, controls covered by a modal proposed (0/6 right), and many real dialogs not recognised as open.
 - **Redaction still costs utility on new sensitive-value cases:** 8/11 against 10/11 raw. Predicted within 5 points; it failed. No planted value leaked.
 
-**Next.** The skipped confirm button first, then covered controls and the dialog's subject.
+**Fixed: a confirm button named like its opener** (`src/guidingSession.js`, `src/background/format.js`, `src/background.js`). The guide leaves out controls it already used, matched by name and path. After "Cancel order" opened a dialog, its own "Cancel order" was left out and "Keep order" proposed. After "Delete booking", the guide ended with the confirmation still open, in a real browser too.
+- A control in an open menu or dialog now counts as used only if it is the same node, or one of that name and role used inside a layer. Controls on the page are matched as before, so a used button is not offered twice.
+- Held-out v7: `dialog` 19/26 to 22/26, total 121 to 124 of 180; nothing else changed for the worse (`results/holdout-v7-same-name-confirm.json`). v7 found this bug, so that gain is a check of the fix, **not a held-out result**.
+- `scripts/bench/planCase.mjs` now passes the used control, as the worker does. The scores of the code before the fix are identical with it.
+- Tests: `tests/sameNameConfirm.test.js` (8; 3 fail on the old code), one whole guide through the service worker, one real-browser guide (fails on the old code), mutations M186-M192. Gates: npm test 667/667, e2e 50/50, native 16/16 (Chromium), the 55 mutations on the changed files killed (135 others not re-run). Package 43 files, SHA-256 `7aed765a...fffb9d`.
+
+**Next.** Covered controls and the dialog's subject.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 

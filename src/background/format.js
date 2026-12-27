@@ -37,7 +37,8 @@ function filterCompletedTargets(snapshot, completedSteps, url) {
         !wasStepCompleted(
           completedSteps,
           element.accessibleName || element.label || element.text || element.placeholder,
-          url
+          url,
+          element
         )
     )
   };

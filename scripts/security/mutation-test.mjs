@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -426,6 +426,21 @@ const MUTATIONS = [
     find: "if(commitsLayer(index)||dismissing&&", replace: "if(dismissing&&" },
   { id: "M183", inv: "P28", what: "Save something commits any dialog", file: "src/agentLoop.js",
     find: "COMMIT_START.test(nameOf(index))&&sharesWord(goalOwnTerms,normalizeName(el.dialogName).split(\" \"))", replace: "COMMIT_START.test(nameOf(index))" },
+  // A confirm button named like its opener (tests/sameNameConfirm.test.js, tests/guideSequence.test.js).
+  { id: "M186", inv: "P28", what: "a confirm button named like its opener counts as used", file: "src/guidingSession.js",
+    find: "&&!isOtherControl(step,control));", replace: ");" },
+  { id: "M187", inv: "P28", what: "a delete is finished while its same-name confirmation is open", file: "src/guidingSession.js",
+    find: `el.accessibleName||el.label||el.text||"",url,el));`, replace: `el.accessibleName||el.label||el.text||"",url));` },
+  { id: "M188", inv: "P28", what: "the worker does not record which control was used", file: "src/background.js",
+    find: "executedAction.rid,\n planningSnapshot.elements.find(element => element.rid === executedAction.rid)\n );", replace: "executedAction.rid );" },
+  { id: "M189", inv: "P28", what: "a dialog's confirm button is offered again after it was used", file: "src/guidingSession.js",
+    find: "return!step.used.inLayer||step.used.role!==roleOf(control);", replace: "return true;" },
+  { id: "M190", inv: "P28", what: "a menu item hides the confirm button of its name", file: "src/guidingSession.js",
+    find: "return!step.used.inLayer||step.used.role!==roleOf(control);", replace: "return!step.used.inLayer;" },
+  { id: "M191", inv: "P28", what: "the very control that was used is offered again", file: "src/guidingSession.js",
+    find: "||step.rid&&step.rid===control.rid)", replace: ")" },
+  { id: "M192", inv: "P28", what: "the page filter does not say which control it asks about", file: "src/background/format.js",
+    find: "url,\n element\n )", replace: "url )" },
 ];
 
 const filters = process.argv.slice(2);

@@ -1766,7 +1766,8 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         agentState.guidingSession,
         executedLabel,
         currentTab.url,
-        executedAction.rid
+        executedAction.rid,
+        planningSnapshot.elements.find(element => element.rid === executedAction.rid)
       );
       agentState.stepCount++;
       await persistGuidingSession();

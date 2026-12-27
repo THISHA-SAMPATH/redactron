@@ -106,6 +106,16 @@ const SITES = {
     start: "https://acme.test/db/1",
     pages: { "/db/1": { title: "Database 1", headings: ["Database 1"], elements: [control("r1", "button", "Delete database", "https://auth.other.test/confirm")] } }
   },
+  // A dialog on the same address (a key with a hash is that page with its dialog open). Its confirm button has the name
+  // of the button that opened it.
+  sameName: {
+    start: "https://acme.test/bookings",
+    pages: {
+      "/bookings": { title: "Bookings", headings: ["Bookings"], elements: [control("r1", "button", "Delete booking", "/bookings#ask")] },
+      "/bookings#ask": { title: "Bookings", headings: ["Bookings"], elements: [control("r1", "button", "Delete booking"), { ...control("r2", "button", "Keep booking", "/bookings#kept"), inActiveLayer: true }, { ...control("r3", "button", "Delete booking", "/bookings#gone"), inActiveLayer: true }] },
+      "/bookings#gone": { title: "Bookings", headings: ["Bookings", "No bookings"], elements: [control("r4", "link", "Help", "/help")] }
+    }
+  },
   leaves: {
     start: "https://acme.test/console",
     pages: { "/console": { title: "Console", headings: ["Console"], elements: [control("r1", "button", "Create database", "https://auth.other.test/new")] } }
@@ -117,12 +127,12 @@ function siteChrome(site, { afterExecute } = {}) {
   let screen = 0; // which screen of the current page is visible; a navigation starts at the top
   const onScreen = e => e.screen === undefined || e.screen === screen;
   let messageListener, connectListener, updatedListener;
-  const page = () => site.pages[new URL(tab.url).pathname];
+  const page = () => { const { pathname, hash } = new URL(tab.url); return site.pages[pathname + hash] || site.pages[pathname]; };
   const onTab = async message => {
     tabMessages.push(message.type);
     if (message.type === "GET_SNAPSHOT") {
       const p = page();
-      return p ? { snapshot: { url: tab.url, title: p.title, headings: p.headings, elements: p.elements.filter(onScreen).map(({ go, screen: _s, ...e }) => e) }, hitCount: 0, hitsByType: {} } : { ok: false, code: "SCAN_FAILED" };
+      return p ? { snapshot: { url: tab.url.split("#")[0], title: p.title, headings: p.headings, elements: p.elements.filter(onScreen).map(({ go, screen: _s, ...e }) => e) }, hitCount: 0, hitsByType: {} } : { ok: false, code: "SCAN_FAILED" };
     }
     if (message.type === "SCROLL_VIEW") {
       scrolls.push(message.to);
@@ -204,6 +214,14 @@ describe("service worker: a guide runs every step to the goal", () => {
   it("create goal: the Create button that opens the form, then the form's Create, then done (it used to end after the first)", async () => {
     const { env, ended, approvals } = await run(SITES.database, "create a database");
     expect(env.executed).toEqual(["Create database", "Create"]);
+    expect(approvals).toHaveLength(2);
+    expect(ended.last).toMatchObject({ kind: "done", code: "GOAL_SEQUENCE_COMPLETE" });
+  });
+
+  it("delete goal: a confirm button named like its opener is proposed next, and only then is it done", async () => {
+    const { env, ended, approvals } = await run(SITES.sameName, "delete the booking");
+    expect(env.executed).toEqual(["Delete booking", "Delete booking"]);
+    expect(env.tab.url).toBe("https://acme.test/bookings#gone");
     expect(approvals).toHaveLength(2);
     expect(ended.last).toMatchObject({ kind: "done", code: "GOAL_SEQUENCE_COMPLETE" });
   });

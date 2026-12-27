@@ -2,12 +2,12 @@
 
 Last reviewed: 2026-12-23 (Phase 18). Each limitation says what fails, why, and where the evidence is. Nothing here is fixed by a setting.
 
-## Found by held-out v7 (2026-12-27, not fixed)
+## Found by held-out v7 (2026-12-27)
 
 Details and case numbers: `docs/research/V7_PREREGISTRATION.md`.
 
-- **A confirm button with the same label as the button that opened its dialog is skipped**, and another button can be
-  proposed instead. After "Cancel order", the plan was "Keep order". Read the proposed button before approving.
+- **A same-name confirm button is still skipped when the page does not mark its dialog as one** (see the next points), or
+  when a button in one dialog opens another dialog whose button has the same name. In a marked dialog this is fixed.
 - **A destructive confirm can be proposed for the wrong record**: the dialog's subject is not checked against the goal's.
 - **Controls covered by a modal dialog are still proposed.**
 - **Many real dialogs and menus are not recognised as open layers**: only `aria-modal="true"` dialogs, `<dialog open>`,

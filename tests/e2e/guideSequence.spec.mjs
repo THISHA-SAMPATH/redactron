@@ -31,6 +31,9 @@ const SITE = {
   // Phase 28 (step 4): an open menu with nothing for the goal, and a confirmation whose way out is "Cancel".
   "/workspace": page("Workspace", `<p>Overview.</p><div role="menu" aria-label="Workspace menu"><button type="button" role="menuitem">Billing</button><button type="button" role="menuitem">Appearance</button></div>`),
   "/drafts": page("Drafts", `<p id="result">1 draft</p><div role="dialog" aria-modal="true" aria-label="Are you sure?"><button type="button" id="no">Cancel</button> <button type="button" id="yes">Yes</button></div><script src="/drafts.js"></script>`),
+  // A confirm button with the same name as the button that opened its dialog.
+  "/bookings": page("Bookings", `<p id="result">1 booking</p><button type="button" id="open">Delete booking</button><div id="ask" role="dialog" aria-modal="true" aria-label="Delete booking?" hidden><button type="button" id="no">Keep booking</button> <button type="button" id="yes">Delete booking</button></div><script src="/bookings.js"></script>`),
+  "/bookings.js": `const at = id => document.getElementById(id); at("open").addEventListener("click", () => { at("ask").hidden = false; }); for (const id of ["no", "yes"]) at(id).addEventListener("click", () => { at("result").textContent = "clicked " + id; at("ask").remove(); });`,
   "/drafts.js": `for (const id of ["no", "yes"]) document.getElementById(id).addEventListener("click", () => { document.getElementById("result").textContent = "clicked " + id; document.querySelector("[role=dialog]").remove(); });`
 };
 let server, baseUrl;
@@ -151,4 +154,20 @@ test("a delete confirmation: 'Yes' is put up for approval, not 'Cancel'", () =>
     if (await acknowledge.count()) await acknowledge.check();
     await panel.locator("#approve").click();
     await expect(tab.locator("#result")).toHaveText("clicked yes");
+  }));
+
+test("a confirm button named like its opener: it is put up for approval, not 'Keep', and the guide does not stop early", () =>
+  guideOn("/bookings", "delete the booking", async (panel, tab) => {
+    const approve = async () => {
+      await panel.locator("#approve").waitFor({ state: "visible", timeout: 20_000 });
+      const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
+      if (await acknowledge.count()) await acknowledge.check();
+      await panel.locator("#approve").click();
+    };
+    await approve();
+    await expect(tab.locator("#ask")).toBeVisible();
+    await expect(tab.locator("#result")).toHaveText("1 booking");
+    await approve();
+    await expect(tab.locator("#result")).toHaveText("clicked yes");
+    await expect(panel.locator("#last")).toContainText(/finished/i);
   }));

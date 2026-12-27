@@ -4,14 +4,23 @@ export function createGuidingSession({tabId,goal,targetTopic="",terminalIntent="
   return{active:true,tabId,goal,targetTopic,terminalIntent,stepNumber:1,completedSteps:[],maxSteps:Math.min(12,Math.max(1,maxSteps)),status:"guiding"};
 }
 
-export function wasStepCompleted(completedSteps,label,url){
+// A dialog's confirm button is often named like the button that opened it ("Cancel order"). By name and path alone it
+// counted as used, so the plan became "Keep order" and a delete was reported finished with its confirmation still open.
+// A control in an open layer is another control than a used one of that name that was outside any layer (the page's
+// button) or had another role (the menu item). The same node never is, and nothing changes for controls on the page.
+function isOtherControl(step,control){
+  if(!control?.inActiveLayer||!step.used||step.rid&&step.rid===control.rid)return false;
+  return!step.used.inLayer||step.used.role!==roleOf(control);
+}
+function roleOf(control){return String(control.role||control.tag||"").toLowerCase().slice(0,40);}
+export function wasStepCompleted(completedSteps,label,url,control=null){
   const normalizedLabel=normalizeStepLabel(label),pathname=pathnameOf(url);
-  return!!normalizedLabel&&(completedSteps||[]).some(step=>step.normalizedLabel===normalizedLabel&&step.pathname===pathname);
+  return!!normalizedLabel&&(completedSteps||[]).some(step=>step.normalizedLabel===normalizedLabel&&step.pathname===pathname&&!isOtherControl(step,control));
 }
 
-export function recordCompletedStep(session,label,url,rid=""){
+export function recordCompletedStep(session,label,url,rid="",control=null){
   const normalizedLabel=normalizeStepLabel(label),pathname=pathnameOf(url);
-  const completedSteps=[...(session.completedSteps||[]),{stepNumber:session.stepNumber,rid:/^r\d{1,8}$/.test(rid)?rid:"",label:String(label||"control").slice(0,120),url:safePageUrl(url),normalizedLabel,pathname}];
+  const completedSteps=[...(session.completedSteps||[]),{stepNumber:session.stepNumber,rid:/^r\d{1,8}$/.test(rid)?rid:"",label:String(label||"control").slice(0,120),url:safePageUrl(url),normalizedLabel,pathname,...(control?{used:{inLayer:!!control.inActiveLayer,role:roleOf(control)}}:{})}];
   const stepNumber=session.stepNumber+1,terminal=isTerminalLabel(session.terminalIntent,label);
   // Phase 17: a "Create…", "Save…" or "Delete…" click is often only the button that opens the form or the confirmation,
   // so it no longer ends the guide by itself. It marks the guide terminal-pending; settleTerminalStep decides from the
@@ -28,7 +37,7 @@ export function recordCompletedStep(session,label,url,rid=""){
 export function settleTerminalStep(session,snapshot,url){
   if(!session?.terminalPending)return{session,done:false};
   const pathname=pathnameOf(url),elements=(snapshot?.elements||[]).filter(el=>!el.disabled);
-  const offered=elements.filter(el=>isTerminalLabel(session.terminalIntent,el.accessibleName||el.label||el.text||"")&&!wasStepCompleted(session.completedSteps,el.accessibleName||el.label||el.text||"",url));
+  const offered=elements.filter(el=>isTerminalLabel(session.terminalIntent,el.accessibleName||el.label||el.text||"")&&!wasStepCompleted(session.completedSteps,el.accessibleName||el.label||el.text||"",url,el));
   const fillable=elements.some(el=>(el.tag==="textarea"||el.tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file|image)$/i.test(el.type||""))&&!el.readOnly);
   const goesOn=offered.some(el=>el.inActiveLayer)||(pathname!==session.terminalPending.pathname&&fillable&&offered.length>0);
   if(goesOn)return{session:{...session,terminalPending:null},done:false};

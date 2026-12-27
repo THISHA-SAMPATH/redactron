@@ -22,7 +22,7 @@ export async function createRunner(src) {
     if (step.intent === "handoff") return { picked: null, step: "(handoff)" };
     const { targetTopic, terminalIntent } = loop.decomposeGoal(step.objective);
     let session = createGuidingSession({ tabId: 1, goal, targetTopic, terminalIntent });
-    if (opener) session = recordCompletedStep(session, loop.redactText(opener), url);
+    if (opener) session = recordCompletedStep(session, loop.redactText(opener), url, "", { role: "button", inActiveLayer: false });
     const { completedSteps } = session, page = filterCompletedTargets(snapshot, completedSteps, url), phase = loop.getGuidePhase(step.objective, page, completedSteps);
     const action = loop.planStep(page, { phase, objective: step.objective, optional: !!step.optional, sequence: { completedSteps, pathname: new URL(url).pathname, phase: phase.phase, targetTopic } });
     const picked = ["click", "fill", "focus"].includes(action.action) ? action.rid : action.action === "disambiguate" ? "choice" : null;
