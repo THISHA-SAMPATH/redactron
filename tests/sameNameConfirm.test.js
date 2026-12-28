@@ -49,3 +49,15 @@ describe("a control that was used is still not offered again", () => {
     expect(wasStepCompleted(session.completedSteps, "Delete booking", URL_, confirm)).toBe(true);
   });
 });
+
+describe("a menu that stays open beside its confirmation", () => {
+  it("does not hide that the confirmation still asks", () => {
+    const url = "https://acme.test/orders";
+    const item = { rid: "r1", tag: "button", role: "menuitem", accessibleName: "Delete order", inActiveLayer: true };
+    const confirm = { rid: "r2", tag: "button", role: "button", accessibleName: "Delete order", inActiveLayer: true, dialogName: "Order 7" };
+    const session = createGuidingSession({ tabId: 1, goal: "delete the order", targetTopic: "order", terminalIntent: "delete" });
+    const opened = recordCompletedStep(session, "Delete order", url, "r1", item);
+    expect(settleTerminalStep(opened, { elements: [item, confirm] }, url).done).toBe(false);
+    expect(settleTerminalStep(opened, { elements: [] }, url).done).toBe(true);
+  });
+});

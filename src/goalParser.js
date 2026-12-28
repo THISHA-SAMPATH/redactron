@@ -9,7 +9,7 @@
 // policy and its own approval in the side panel.
 
 // Words that start a new step when they follow "and" ("open settings and find collaborators").
-export const VERB = String.raw`open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|type|enter|fill|write|input|search|put|create|add|invite|make|generate|build|launch|new|upload|follow|subscribe|book|reserve|prepare|start|begin|draft|compose|edit|update|change|modify|rename|set|save|enable|disable|turn\s+(?:on|off)|delete|remove|cancel|unsubscribe|unfollow|leave|withdraw|join|donate|transfer|archive|unarchive|mute|unmute|pin|unpin|block|unblock|lock|unlock|restore|recover|renew|reschedule|close|dismiss|hide|skip|play|resume|download|export|print|complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|help`;
+export const VERB = String.raw`open|go|navigate|visit|view|show|see|access|browse|find|locate|look|read|click|select|choose|tap|press|switch|type|enter|fill|write|input|search|put|create|add|invite|make|generate|build|launch|new|upload|follow|subscribe|book|reserve|prepare|start|begin|draft|compose|edit|update|change|modify|rename|set|save|enable|disable|turn\s+(?:on|off)|delete|remove|cancel|unsubscribe|unfollow|leave|withdraw|join|donate|transfer|archive|unarchive|mute|unmute|pin|unpin|block|unblock|lock|unlock|restore|recover|renew|reschedule|close|dismiss|hide|skip|play|resume|download|export|print|complete|submit|send|finish|confirm|finali[sz]e|pay|purchase|checkout|help|revoke|deactivate|terminate|uninstall|disconnect|erase|destroy|restart|reboot|reset|suspend|publish|unpublish|approve|reject|decline|assign|unassign|merge|deploy|log\s+out|sign\s+out`;
 // Canonical verb for each kind of clause. "prepare an invitation" opens the invitation form; it does not send it.
 /** @type {Array<[string, RegExp]>} */
 const INTENTS = [
@@ -46,7 +46,80 @@ const INTENTS = [
 export const FORM_CREATE = /^(?:create|add|invite|make|generate|build|launch|new)$/i;
 // Phase 26: verbs that get something already there; a step keeps them in its objective ("download my data", not
 // "open data").
-export const GET_VERB = /^(?:download|export|print)$/i;
+// "start the server" is the same: a page about the server is not the server started.
+export const GET_VERB = /^(?:download|export|print|start|begin)$/i;
+// Verbs that act, read only as the clause's first word: many are nouns elsewhere ("password reset", "publish settings"
+// after "my"). They used to be no verbs at all, so "restart the server" was read as going to a place and finished as
+// soon as a page or dialog said "server", and "revoke the invite" was read by its next known word, as creating one.
+/** @type {Array<[string, RegExp]>} */
+const FIRST_WORD_ACTS = [
+  ["create", /^(attach)\b/i],
+  ["delete", /^(discard|revoke|deactivate|terminate|uninstall|disconnect|erase|destroy)\b/i],
+  [
+    "edit",
+    /^(restart|reboot|reset|suspend|publish|unpublish|approve|reject|decline|accept|assign|unassign|duplicate|clone|merge|sync|stop|pause|deploy|install|move|connect|rate|translate|activate|reactivate|replace|refresh|clear|empty|undo|log\s+out|sign\s+out|log\s+off)\b/i
+  ]
+];
+// "Install guide", "merge requests", "rate limits" and "print settings" name a place. Only without "the" or "my", and
+// only for words that commonly name one: "clear history" and "reset settings" are actions.
+const PLACE_NAME =
+  /^\s*(?:print\s+(?:settings|preferences|options|preview)\s*$|(?:install|rate|sync|clone|move|connect|replace|publish|duplicate|merge|deploy|approve|assign|translate)\s+(?!(?:the|this|that|these|those|my|our|your|his|her|their|an?|all|every)\s)(?:[\p{L}\p{N}-]+\s+)?(?:settings|preferences|options|guides?|docs|documentation|logs?|history|lists?|policy|policies|limits?|requests|status|overview|dashboard|reference|instructions|tutorials?|examples)(?:\s+(?:page|section|tab))?\s*[.!?]*\s*$)/iu;
+export const isPlaceName = clause => PLACE_NAME.test(String(clause || "").replace(LEAD_IN, ""));
+// Any other first word that is followed by what it acts on ("frobnicate the seat") is a verb too, and one nobody knows
+// is treated as an action: it needs its own click to be finished. Not the words that ask, point or only look.
+const ACTS_ON = /^(\p{L}{3,})\s+(?:the|this|that|these|those|my|our|your|his|her|their|an?|all|every)\s/iu;
+// Nor a plural ("orders this month", "messages my team sent") or a word before a time ("revenue this year").
+const unknownVerb = text => {
+  const word = ACTS_ON.exec(text)?.[1] || "";
+  const noun =
+    /[^s]s$/i.test(word) ||
+    /^\S+\s+(?:this|that|every|all)\s+(?:day|week|weekend|month|quarter|year|morning|afternoon|evening|time)\b/i.test(text);
+  return word && !noun && !NO_ACT.has(word.toLocaleLowerCase()) ? word : "";
+};
+/**
+ * "open the team page and ban the user" is two steps, though "ban" is in no list. Not in a clause that types something:
+ * its words are the user's text.
+ */
+export function splitUnknownVerbs(clause) {
+  if (leadingVerb(clause)?.intent === "fill") return [clause];
+  const parts = [];
+  let from = 0;
+  for (const match of clause.matchAll(/\sand\s+/giu)) {
+    const rest = clause.slice(match.index + match[0].length);
+    if (!unknownVerb(rest) || !clause.slice(from, match.index).trim()) continue;
+    parts.push(clause.slice(from, match.index));
+    from = match.index + match[0].length;
+  }
+  return [...parts, clause.slice(from)];
+}
+const NO_ACT = new Set(
+  "about all and any are both but can check compare contact continue did display does explain explore for from get has have how inspect into just learn let like list monitor near not now off onto only over review see show take tell than that the then these this those track try under use want was watch what when where which who whose why will with without".split(
+    " "
+  )
+);
+const LEAD_IN =
+  /^\s*(?:(?:please|kindly|just|now|then|and|help\s+me(?:\s+to)?|can\s+you|could\s+you|i\s+(?:want|need|have)\s+to|i(?:'d|\s+would)\s+like\s+to|let's)\s+)*/i;
+// Buttons that go on with something, and buttons that leave it.
+const GOES_ON = /^(?:yes|ok|okay|confirm|continue|proceed)\b/i;
+const WAY_OUT = /^(?:cancel|no|not now|keep|go back|never ?mind)\b/i;
+/**
+ * The page or an open dialog asks about the goal instead of showing its outcome. Only for a goal that does not say it
+ * goes somewhere ("ban user 12", "settings"): its first word may be a verb no list knows, and "Ban user 12?" repeats
+ * every word of it. "open the delete dialog" says where it goes, so that dialog is its outcome.
+ */
+export function asksAbout(clause, snapshot) {
+  const text = String(clause || ""),
+    start = LEAD_IN.exec(text)[0].length,
+    verb = leadingVerb(text);
+  if (verb?.intent === "open" && verb.index === start) return false;
+  const first = (text.slice(start).toLocaleLowerCase().match(WORD) || [""])[0],
+    controls = (snapshot?.elements || []).map(el => ({ el, name: String(el.accessibleName || "").trim() }));
+  if (controls.some(({ el }) => el.inActiveLayer && /\?\s*$/.test(String(el.dialogName || "")))) return true;
+  const does = ({ el, name }) =>
+    (el.inActiveLayer && GOES_ON.test(name)) ||
+    (/^button$/i.test(String(el.role || el.tag || "")) && (name.toLocaleLowerCase().match(WORD) || [])[0] === first);
+  return controls.some(({ name }) => WAY_OUT.test(name)) && controls.some(does);
+}
 // Phase 26: a position in a list ("the second draft", "the last order") is not part of what is named. Redactron never
 // picks by position: same-named controls stay the user's choice in the side panel.
 const ORDINAL = /^(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|\d{1,3}(?:st|nd|rd|th))$/;
@@ -66,13 +139,24 @@ const MEDIA =
 // (it used to be a hand-off, because "send" was checked first), "open the new arrivals" opens, not creates.
 const OVERLAY =
   /\b(banner|dialog|pop-?up|modal|notice|message|tour|welcome|cookies?|announcement|overlay|prompt|notifications?|tips?|alert|survey|ads?|sidebar|panel|menu|drawer|toast|consent)\b/i;
-/** @returns {{intent:string,index:number,word:string}|null} the first verb in the clause. */
+/** @returns {{intent:string,index:number,word:string,acts?:boolean}|null} the clause's own verb; acts: FIRST_WORD_ACTS. */
 export function leadingVerb(clause) {
   let best = null;
   for (const [intent, pattern] of INTENTS) {
     const match = pattern.exec(String(clause || ""));
     if (match && (!best || match.index < best.index)) best = { intent, index: match.index, word: match[1] };
   }
+  const text = String(clause || ""),
+    start = LEAD_IN.exec(text)[0].length;
+  if (best?.index === start) return best;
+  const rest = text.slice(start);
+  if (isPlaceName(text)) return best;
+  for (const [intent, pattern] of FIRST_WORD_ACTS) {
+    const match = pattern.exec(rest);
+    if (match) return { intent, index: start, word: match[1], acts: true };
+  }
+  const unknown = unknownVerb(rest);
+  if (unknown) return { intent: "edit", index: start, word: unknown, acts: true };
   return best;
 }
 export function intentOf(clause) {
@@ -103,14 +187,17 @@ export const tidy = text => text.replace(POLITE, " ").replace(/\s+/g, " ").trim(
 export function topicOf(clause) {
   // "help me complete it": the phrase is filler, but "open help" names the Help pages.
   const text = clause
+    .replace(LEAD_IN, "")
     .replace(PLACEHOLDER, " ")
     .replace(/\bhelp\s+me\b/gi, " ")
     .replace(POLITE, " ");
   // Phase 21: only the clause's own verb is dropped; a later verb is part of what it names ("the send money page",
   // "the submit guidelines"). Phase 26: "draft" is a verb only there; "delete the draft" names the draft.
   const words = withoutVerb(text).toLocaleLowerCase().match(WORD) || [];
-  return words
-    .filter(word => !TOPIC_NOISE.has(word) && !VAGUE.has(word) && !isOrdinal(word))
-    .join(" ")
-    .slice(0, 80);
+  const topic = words.filter(word => !TOPIC_NOISE.has(word) && !VAGUE.has(word) && !isOrdinal(word)).join(" ");
+  // "log out" and "translate this page" name nothing but the action itself; "reset it" still points at nothing known.
+  const verb = leadingVerb(text);
+  if (!topic && verb?.acts && (!words.length || /^(?:page|site|website)$/.test(words.at(-1))))
+    return verb.word.toLocaleLowerCase().replace(/\s+/g, " ");
+  return topic.slice(0, 80);
 }

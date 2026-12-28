@@ -1,3 +1,5 @@
+import { saysSuccess } from "./semanticConcepts.js";
+
 export function normalizeStepLabel(value){return String(value||"").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");}
 
 export function createGuidingSession({tabId,goal,targetTopic="",terminalIntent="open",maxSteps=12}){
@@ -12,6 +14,7 @@ function isOtherControl(step,control){
   if(!control?.inActiveLayer||!step.used||step.rid&&step.rid===control.rid)return false;
   return!step.used.inLayer||step.used.role!==roleOf(control);
 }
+function isMenuItem(control){return /^(?:menuitem|option)/i.test(String(control.role||""));}
 function roleOf(control){return String(control.role||control.tag||"").toLowerCase().slice(0,40);}
 export function wasStepCompleted(completedSteps,label,url,control=null){
   const normalizedLabel=normalizeStepLabel(label),pathname=pathnameOf(url);
@@ -26,8 +29,19 @@ export function recordCompletedStep(session,label,url,rid="",control=null){
   // so it no longer ends the guide by itself. It marks the guide terminal-pending; settleTerminalStep decides from the
   // next page. "play" still ends at once (a music page shows many more Play buttons), as does the step limit.
   const complete=stepNumber>session.maxSteps||(terminal&&session.terminalIntent==="play");
-  const terminalPending=terminal&&!complete?{pathname}:null;
+  const terminalPending=terminal&&!complete?{pathname,inDialog:!!control?.inActiveLayer&&!isMenuItem(control)}:null;
   return{...session,active:!complete,stepNumber,completedSteps,terminalPending,status:complete?"completed":"guiding"};
+}
+
+// A layer that was open before a click on the page behind it (a cookie banner, a chat) is not that click's confirmation:
+// it used to keep a finished delete waiting. Kept in the worker's memory only, for the last click.
+const layerKey=el=>`${el.dialogName||""}\n${el.accessibleName||""}`;
+export function standingLayers(snapshot,control){
+  return new Set(control?.inActiveLayer?[]:(snapshot?.elements||[]).filter(el=>el.inActiveLayer).map(layerKey));
+}
+export function withoutStanding(snapshot,standing){
+  if(!standing?.size||!snapshot?.elements)return snapshot;
+  return{...snapshot,elements:snapshot.elements.map(el=>el.inActiveLayer&&standing.has(layerKey(el))?{...el,inActiveLayer:false}:el)};
 }
 
 // Phase 17: called with the first snapshot after a terminal-pending step. The guide continues only if this page is
@@ -39,7 +53,16 @@ export function settleTerminalStep(session,snapshot,url){
   const pathname=pathnameOf(url),elements=(snapshot?.elements||[]).filter(el=>!el.disabled);
   const offered=elements.filter(el=>isTerminalLabel(session.terminalIntent,el.accessibleName||el.label||el.text||"")&&!wasStepCompleted(session.completedSteps,el.accessibleName||el.label||el.text||"",url,el));
   const fillable=elements.some(el=>(el.tag==="textarea"||el.tag==="input"&&!/^(password|hidden|button|submit|reset|checkbox|radio|file|image)$/i.test(el.type||""))&&!el.readOnly);
-  const goesOn=offered.some(el=>el.inActiveLayer)||(pathname!==session.terminalPending.pathname&&fillable&&offered.length>0);
+  // A dialog that this click opened is the confirmation, whatever its button says ("Yes", "Move to bin"), unless it
+  // reports success. The click that was already inside a dialog did not open one.
+  const asks=session.terminalPending.inDialog===false&&elements.some(el=>el.inActiveLayer&&!isMenuItem(el))&&!elements.some(el=>el.inActiveLayer&&(isMenuItem(el)||saysSuccess(el.dialogName||"")));
+  // A delete that led to another page is not over while that page asks: its title or a heading is a question, its
+  // address is named after the action, or a control outside any row still offers it. Not for create or edit: the list
+  // they return to usually offers "Create" again.
+  const asksOnPage=session.terminalIntent==="delete"&&pathname!==session.terminalPending.pathname&&(
+    [snapshot?.title,...(snapshot?.headings||[])].some(text=>/\?\s*$/.test(String(text||"")))||/\b(?:delete|remove)\b/i.test(pathname)||
+    elements.some(el=>!el.item&&(/^yes\b/i.test(String(el.accessibleName||"").trim())||isTerminalLabel("delete",el.accessibleName||el.label||el.text||""))));
+  const goesOn=asks||asksOnPage||offered.some(el=>el.inActiveLayer)||(pathname!==session.terminalPending.pathname&&fillable&&offered.length>0);
   if(goesOn)return{session:{...session,terminalPending:null},done:false};
   return{session:completeSession(session),done:true};
 }

@@ -37,7 +37,14 @@ import {
 } from "./confirmationBroker.js";
 import { evaluateActionPolicy, explainPolicy, verifyExecutionReport } from "./actionPolicy.js";
 import { appendReceipt, verifyLedger, exportLedger, clearLedger } from "./auditLedger.js";
-import { createGuidingSession, recordCompletedStep, settleTerminalStep, completeSession } from "./guidingSession.js";
+import {
+  createGuidingSession,
+  recordCompletedStep,
+  settleTerminalStep,
+  completeSession,
+  standingLayers,
+  withoutStanding
+} from "./guidingSession.js";
 import {
   planTask,
   currentStep,
@@ -924,6 +931,8 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
   };
   let idleTurns = 0,
     lookAgain = 0,
+    // Layers that were open before the last click on the page behind them.
+    standing = null,
     // Phase 20: proposals refused because the target was re-rendered or is ambiguous, for this step (bounded).
     regrounds = 0;
   // Phase 17: scroll-and-look for a better match below the visible part of the page (see the loop).
@@ -1008,6 +1017,8 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         const settled = settleEffect(currentTask, response.snapshot);
         currentTask = settled.task;
         if (settled.noEffect) {
+          // The click did nothing, so nothing is waiting to be settled: a dead "Delete" used to end as finished.
+          agentState.guidingSession = { ...agentState.guidingSession, terminalPending: null };
           const retry = retryStep(currentTask, "The last action did not change the page.");
           if (!retry) {
             setTask(failStep(currentTask, "PAUSED", userMessage("STEP_NO_EFFECT")));
@@ -1069,8 +1080,9 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       // Phase 19: steps that open or commit a form are checked by stepReached below, not by the one-step settle.
       if (multi && ["start", "commit"].includes(step.intent) && agentState.guidingSession.terminalPending)
         agentState.guidingSession = { ...agentState.guidingSession, terminalPending: null };
+      const outcome = withoutStanding(response.snapshot, standing);
       if (agentState.guidingSession.terminalPending) {
-        const settled = settleTerminalStep(agentState.guidingSession, response.snapshot, currentTab.url);
+        const settled = settleTerminalStep(agentState.guidingSession, outcome, currentTab.url);
         agentState.guidingSession = settled.session;
         if (settled.done) {
           if (await stepDone("The page moved on after the action.")) break;
@@ -1084,7 +1096,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       // A task of several steps uses the stricter per-step check (title, main heading, address, open dialog).
       // Phase 21: one-step tasks are checked by the same per-step evidence as longer ones (it knows that "Preferences"
       // is the settings page); the Phase 17 check still applies to them as well.
-      if (stepReached(step, response.snapshot) || (!multi && openGoalReached(stepGoal, response.snapshot, evidence))) {
+      if (stepReached(step, outcome) || (!multi && openGoalReached(stepGoal, outcome, evidence))) {
         if (!multi) {
           await completeGuide();
           break;
@@ -1761,6 +1773,10 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
           action: executedAction.action,
           fingerprint: pageFingerprint(response.snapshot)
         })
+      );
+      standing = standingLayers(
+        response.snapshot,
+        response.snapshot.elements.find(element => element.rid === executedAction.rid)
       );
       agentState.guidingSession = recordCompletedStep(
         agentState.guidingSession,

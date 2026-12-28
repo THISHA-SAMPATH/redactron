@@ -4,8 +4,11 @@ import {
   GET_VERB,
   VERB,
   WORD,
+  asksAbout,
+  isPlaceName,
   intentOf,
   leadingVerb,
+  splitUnknownVerbs,
   tidy,
   topicOf
 } from "./goalParser.js";
@@ -139,6 +142,7 @@ const CLAUSES = text =>
   text
     .replace(NUMBERED, "; ")
     .split(SPLIT)
+    .flatMap(splitUnknownVerbs)
     .map(part => part.replace(/^(?:and|then|also|finally|lastly)\s+/i, "").trim())
     .filter(part => part && /[\p{L}\p{N}\]]/u.test(part));
 function applyCorrections(text) {
@@ -289,6 +293,7 @@ export function planTask(safeGoal, { tabId = null, origin = "", now = Date.now()
     index,
     intent: step.intent,
     topic: step.topic,
+    clause: String(step.clause || "").slice(0, 160),
     // A single-clause goal keeps its own words, so a one-step task plans exactly as the guide always did.
     objective:
       capped.length === 1 && clauses.length === 1 && !shown && step.intent !== "handoff" && step.intent !== "dismiss"
@@ -475,7 +480,62 @@ export function stepReached(step, snapshot) {
       saysSuccess(`${mainText(snapshot)} ${(snapshot?.headings || []).join(" ")}`)
     );
   }
-  return false;
+  return ["edit", "delete", "create"].includes(step.intent) && actionDone(step, snapshot);
+}
+// The buttons that only confirm. Not "Continue" or "Next": those often lead to one more page.
+const CONFIRMS = /^(?:yes|ok|okay|confirm|done|finish|apply|save|save changes|submit)$/i;
+// Verbs whose own button usually opens a form or a list of choices. That click alone proves nothing: a second one with
+// the verb, a confirming one, or a page that reports success does.
+const NEEDS_FORM =
+  /^(?:create|add|invite|make|generate|build|launch|new|upload|attach|book|reserve|edit|update|change|modify|rename|set|reschedule|assign|reset|replace|move)$/i;
+// Getting a file changes nothing on the page, so its click counts without a visible effect.
+const FILE_VERB = /^(?:download|export|print)$/i;
+const ownVerb = step => String(leadingVerb(String(step?.objective || ""))?.word || "").toLocaleLowerCase();
+/**
+ * The label carries the verb as a word of its own ("Archive board", not "Archived") or says the same ("Sign out"). A
+ * bare "Cancel" never does: it is the way out of a dialog as often as the action.
+ */
+function carries(verb, label) {
+  const text = (label.toLocaleLowerCase().match(WORD) || []).join(" ");
+  if (!verb || !text || text === "cancel") return false;
+  return ` ${text} `.includes(` ${verb} `) || text === verb.replace(/\s+/g, "") || sameConcept(verb, label);
+}
+/**
+ * An action is finished by this step's own click, never by what a page or dialog says: the last click changed the page,
+ * it carried the step's verb or confirmed, and nothing is left open (a dialog, a menu, the form or question it led to).
+ */
+function actionDone(step, snapshot) {
+  const last = step.actions?.at(-1),
+    verb = ownVerb(step);
+  if (!last || !verb || !(last.effect === true || (last.effect === false && FILE_VERB.test(verb)))) return false;
+  const elements = snapshot?.elements || [],
+    label = String(last.label || "").trim(),
+    confirmed = CONFIRMS.test(label);
+  if (elements.some(el => el.inActiveLayer) || !(confirmed || carries(verb, label))) return false;
+  const main = mainText(snapshot);
+  if (saysSuccess(main)) return true;
+  if (/\?\s*$/.test(snapshot?.title || "") || /\?\s*$/.test(snapshot?.headings?.[0] || "")) return false;
+  const before = step.actions.slice(0, -1).some(action => action.effect === true && carries(verb, String(action.label || "")));
+  if (NEEDS_FORM.test(verb) && !confirmed && !before) return false;
+  let path = "";
+  try {
+    path = decodeURIComponent(new URL(snapshot?.url).pathname);
+  } catch {}
+  const names = elements.filter(el => !el.disabled && !el.item).map(el => String(el.accessibleName || "").trim());
+  if (names.some(name => /^(?:yes|confirm)\b/i.test(name))) return false;
+  if (path === last.pathname) return true;
+  // Another page: not one that is named after the action, has a form, or still offers the action or its confirmation.
+  const place = (path.toLocaleLowerCase().match(WORD) || []).join(" ");
+  return (
+    !` ${place} `.includes(` ${verb} `) &&
+    // "Start a new chat" leads to its message box: that form is the outcome.
+    (/^(?:start|begin)$/.test(verb) || !hasForm(snapshot)) &&
+    !names.some(name => CONFIRMS.test(name) || carries(verb, name))
+  );
+}
+/** "download the report", "start the server": kept as an open step, but being where the report is does not do it. */
+function getsSomething(step) {
+  return GET_VERB.test(ownVerb(step)) && !isPlaceName(step.clause || step.objective);
 }
 /**
  * Phase 19: the field a value goes into, by what the field is for ("name" finds "Name", "Instance name", "Title";
@@ -506,7 +566,9 @@ export function pickField(snapshot, hint) {
 
 /** The step is open-type and the page already shows its outcome (also before any action: the user may be there). */
 export function openStepReached(step, snapshot) {
-  return step?.intent === "open" && topicShown(step.topic, snapshot, effectiveLabels(step));
+  if (step?.intent === "open" && getsSomething(step)) return actionDone(step, snapshot);
+  if (step?.intent !== "open" || asksAbout(step.clause || step.objective, snapshot)) return false;
+  return topicShown(step.topic, snapshot, effectiveLabels(step));
 }
 
 export function completeStep(task, outcome, now = Date.now()) {
@@ -539,17 +601,19 @@ export function settleEffect(task, snapshot, now = Date.now()) {
   const last = step?.actions?.at(-1);
   if (!last || last.effect !== null) return { task, noEffect: false };
   const effect = last.action === "fill" ? true : pageFingerprint(snapshot) !== last.before;
+  // A download that changed nothing visible worked as far as anyone can see: it is not set aside for another control.
+  const file = !effect && FILE_VERB.test(ownVerb(step)) && carries(ownVerb(step), String(last.label || ""));
   const actions = step.actions.map((action, index) =>
     index === step.actions.length - 1 ? { ...action, effect } : action
   );
   let next = withStep(task, { actions }, now);
-  if (!effect)
+  if (!effect && !file)
     next = withStep(
       next,
       { excluded: [...step.excluded, { label: last.label, pathname: last.pathname }].slice(-12) },
       now
     );
-  return { task: next, noEffect: !effect };
+  return { task: next, noEffect: !effect && !file };
 }
 /** One more try at the current step, if its budget allows. */
 export function retryStep(task, why, now = Date.now()) {

@@ -71,9 +71,15 @@
 - Held-out v7: x179 is now refused, 124 to 125 of 180, no other pick changed (`results/holdout-v7-dialog-record.json`). v6: no pick changed. v7 is tuned against, so this is a check of the fix, not a held-out result.
 - Tests: `tests/dialogRecord.test.js` (24; 14 of them check that normal flows keep working), two real-browser guides, mutations M193-M201. M124, M151, M161 and M173 re-anchored. Gates: npm test 691/691, e2e 52/52, native 16/16 (Chromium), all 54 mutations on the changed files killed (145 others not re-run). Package 43 files, SHA-256 `0a929192...5fa827`.
 
-**Found, not fixed: a false "finished".** "Revoke", "reboot", "restart", "publish", "suspend" and "reset" are not verbs the goal parser knows, so they are read as "open", and a dialog that repeats the goal's words counts as arrived. In a real browser, "revoke the seat of ..." ended with "Guide finished" and nothing done.
+**Fixed: a false "finished"** (`src/goalParser.js`, `src/taskEngine.js`, `src/guidingSession.js`, `src/agentLoop.js`, `src/background.js`). "Revoke the seat of ..." ended with "Guide finished" and nothing done: a verb the parser did not know was read as "open", and a dialog repeating the goal's words counted as arrived.
+- **Verbs.** Revoke, restart, publish, suspend, reset, approve, log out and others are now actions, but only as a clause's first word. An unlisted verb followed by "the", "my" and the like is an action too. "Merge requests", "install guide" and "orders this month" stay places.
+- **Finishing.** An edit, delete, create, download or "start" ends only by its own click, never by what the page or a dialog says, and not while a dialog, a form or one more question is open. A goal that names no way of going somewhere ("ban user 12") is not finished by a page or dialog that asks about it.
+- **Also fixed on the way:** a delete click that changed nothing was reported finished; so was a delete whose next page asked "Are you sure?" or whose dialog's button was "Yes"; a download that changed nothing on the page was set aside and another control proposed.
+- **Trade-off.** "Assign", "book", "reschedule" and similar usually open a form, so one click with no success message now pauses the guide even if it worked.
+- Held-out v7: 125 to 126 of 180, one pick changed (x068, now refused; `results/holdout-v7-false-finish.json`). v6: one pick changed (v75, "post a new listing", now refused as expected). Both sets are tuned against, so these are checks of the fix, not held-out results.
+- Tests: `tests/falseFinish.test.js` (129), one real-browser guide, mutations M202-M224. M110 re-anchored. M187 and M67 survived at first, because the new check covered what their tests relied on; each has a new test. Gates: npm test 821/821, e2e 53/53, native 16/16 (Chromium), all 153 mutations on the changed files killed (69 others not re-run). Package 43 files, SHA-256 `3e88af99...26a6bc`.
 
-**Next.** The false "finished", then covered controls.
+**Next.** Covered controls.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 

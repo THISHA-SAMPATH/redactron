@@ -36,6 +36,8 @@ const SITE = {
   "/bookings.js": `const at = id => document.getElementById(id); at("open").addEventListener("click", () => { at("ask").hidden = false; }); for (const id of ["no", "yes"]) at(id).addEventListener("click", () => { at("result").textContent = "clicked " + id; at("ask").remove(); });`,
   // A confirmation that is open for another person than the goal's; the emails reach the planner only redacted.
   "/seats": page("Seats", `<p id="result">2 seats</p><div role="dialog" aria-modal="true" aria-label="Remove the seat of bo@studio.example?"><button type="button" id="no">Keep seat</button> <button type="button" id="yes">Remove seat now</button></div><script src="/drafts.js"></script>`),
+  // A verb outside the parser's first lists, and a dialog that repeats the goal.
+  "/badges": page("Badges", `<p id="result">1 badge</p><div role="dialog" aria-modal="true" aria-label="Revoke the badge?"><button type="button" id="no">Keep badge</button> <button type="button" id="yes">Revoke badge now</button></div><script src="/drafts.js"></script>`),
   "/drafts.js": `for (const id of ["no", "yes"]) document.getElementById(id).addEventListener("click", () => { document.getElementById("result").textContent = "clicked " + id; document.querySelector("[role=dialog]").remove(); });`
 };
 let server, baseUrl;
@@ -191,4 +193,15 @@ test("a confirmation for the goal's person is put up for approval", () =>
     if (await acknowledge.count()) await acknowledge.check();
     await panel.locator("#approve").click();
     await expect(tab.locator("#result")).toHaveText("clicked yes");
+  }));
+
+test("a dialog that repeats the goal does not finish it: the confirm is asked for, then it is finished", () =>
+  guideOn("/badges", "revoke the badge", async (panel, tab) => {
+    await panel.locator("#approve").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(tab.locator("#result")).toHaveText("1 badge");
+    const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
+    if (await acknowledge.count()) await acknowledge.check();
+    await panel.locator("#approve").click();
+    await expect(tab.locator("#result")).toHaveText("clicked yes");
+    await expect(panel.locator("#last")).toContainText(/finished/i);
   }));

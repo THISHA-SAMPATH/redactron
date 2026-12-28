@@ -30,7 +30,7 @@ export function makeWorld(site, { session = {} } = {}) {
       const p = page(), path = new URL(tab.url).pathname;
       if (!p) return { ok: false, code: "SCAN_FAILED" };
       state.snaps[path] = (state.snaps[path] || 0) + 1;
-      const elements = visible(p, path).map(({ go: _g, opens: _o, inDialog, appearAfter: _a, spa: _s, mode: _m, submit: _sb, reveals: _rv, hiddenWhen: _hw, newRid: _nr, rerendered: _rr, awayTo: _at, ...e }) => ({ ...e, inActiveLayer: !!inDialog }));
+      const elements = visible(p, path).map(({ go: _g, opens: _o, inDialog, appearAfter: _a, spa: _s, mode: _m, submit: _sb, reveals: _rv, hiddenWhen: _hw, newRid: _nr, rerendered: _rr, awayTo: _at, ...e }) => ({ ...e, inActiveLayer: !!inDialog || !!e.inActiveLayer }));
       return { snapshot: { url: tab.url, title: p.title, headings: [...p.headings, ...(state.dialog ? p.dialogHeadings || [] : [])], elements }, hitCount: 0, hitsByType: {} };
     }
     if (message.type === "SCROLL_VIEW") return { ok: true, y: 0, moved: false, from: 0 };

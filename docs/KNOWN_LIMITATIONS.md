@@ -13,10 +13,13 @@ Details and case numbers: `docs/research/V7_PREREGISTRATION.md`.
   ("invoice 1042" for 1043). Still proposed: "Leave #design?" for "leave the marketing channel", when nothing on the page
   lists the channels; another phone number, when the goal's is not on the page; and filling a field in the wrong
   record's dialog. Read the dialog before approving.
-- **Some goals are reported finished with nothing done.** Verbs the goal parser does not know ("revoke", "reboot",
-  "restart", "publish", "suspend", "reset") are read as "open". If an open dialog's name already has the goal's words
-  ("Revoke the seat of ...?"), the guide says it is finished. Seen in a real browser. "Remove", "delete", "cancel" and
-  "archive" are known verbs and not affected.
+- **"Finished" is judged from the page, not from the site's data.** An action counts as done when its own click changed
+  the page and nothing is left open or asking. A site that fails silently, or shows its confirmation in a dialog
+  Redactron does not detect as one, can still be reported finished.
+- **Some finished actions pause instead.** "Assign", "book", "rename" and other verbs whose button usually opens a form
+  need a confirming click or a success message. Without one the guide stops and leaves the check to you.
+- **Goals without a known verb are read as a place.** "Ban user 12" has no "the" to mark "ban" as a verb. A dialog or
+  page that asks about it does not finish it, but a click that opens a page titled "Ban user 12" can.
 - **Controls covered by a modal dialog are still proposed.**
 - **Many real dialogs and menus are not recognised as open layers**: only `aria-modal="true"` dialogs, `<dialog open>`,
   `role="menu"` and `role="listbox"` are.

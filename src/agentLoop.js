@@ -1,6 +1,6 @@
 import { inferModality, scoreDescriptors, sharesWord } from "./semanticFallback.js";
 import { conceptOverlap, fullMeaning, sameConcept } from "./semanticConcepts.js";
-import { intentOf, isOrdinal, leadingVerb } from "./goalParser.js";
+import { GET_VERB, asksAbout, intentOf, isOrdinal, leadingVerb } from "./goalParser.js";
 
 import "./redaction.js";
 import "./valueMatch.js";
@@ -86,7 +86,7 @@ export function getGuidePhase(goal,snapshot,completedSteps=[]){
 const TOPIC_WORD=/[\p{L}\p{N}]+/gu;
 export function openGoalReached(goal,snapshot,completedSteps=[]){
   const {targetTopic,terminalIntent}=decomposeGoal(redactText(String(goal||"")));
-  if(terminalIntent!=="open"||!targetTopic)return false;
+  if(terminalIntent!=="open"||!targetTopic||GET_VERB.test(leadingVerb(String(goal||""))?.word||"")||asksAbout(goal,snapshot))return false;
   const tokens=[...new Set(targetTopic.replace(GOAL_TOKEN," ").toLocaleLowerCase().match(TOPIC_WORD)||[])];
   if(!tokens.length)return false;
   let path="";try{path=decodeURIComponent(new URL(snapshot?.url).pathname);}catch{}
