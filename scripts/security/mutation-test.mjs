@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/falseFinish.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/dialogRecord.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/falseFinish.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/dialogRecord.test.js", "tests/behindModal.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -180,7 +180,7 @@ const MUTATIONS = [
         // The step's "done" line went out after the stop;` },
   // Phase 17: scroll to find the next step's control (tests/guideSequence.test.js, tests/sessionLifecycle.test.js).
   { id: "M69", inv: "P17", what: "a weak or missing match on screen is accepted without looking further down the page", file: "src/background.js",
-    find: `if (planStrength(action) < STRONG_MATCH && agentState.running) {`, replace: `if (false) {` },
+    find: `if (planStrength(action) < STRONG_MATCH && agentState.running && !response.snapshot.modalOpen) {`, replace: `if (false) {` },
   { id: "M70", inv: "P17", what: "any message can scroll the page, not only the current session", file: "src/content.js",
     find: `if (!activeSession || msg.sessionId !== activeSession) { sendResponse({ ok: false, reason: "session_mismatch" }); return false; }
         const before = Math.round(window.scrollY)`, replace: `const before = Math.round(window.scrollY)` },
@@ -196,7 +196,7 @@ const MUTATIONS = [
   { id: "M75", inv: "P18", what: "a click that changed nothing on the page counts as progress", file: "src/taskEngine.js",
     find: `const effect = last.action === "fill" ? true : pageFingerprint(snapshot) !== last.before;`, replace: `const effect = true;` },
   { id: "M76", inv: "P18", what: "an action whose result is unknown is sent again", file: "src/background.js",
-    find: `const refused = result && result.executed === false;`, replace: `const refused = true;` },
+    find: `const refused = result && result.executed === false,`, replace: `const refused = true,` },
   { id: "M77", inv: "P18", what: "any task state can move to any other (a cancelled task revived, approval counted as a result)", file: "src/taskEngine.js",
     find: `return Array.isArray(NEXT[from]) && NEXT[from].includes(to);`, replace: `return true;` },
   { id: "M78", inv: "P18", what: "the stored task record keeps the goal text", file: "src/taskEngine.js",
@@ -245,7 +245,7 @@ const MUTATIONS = [
   { id: "M98", inv: "P20", what: "a substitute in another layer (an open dialog) counts as the same control", file: "src/actionGrounder.js",
     find: `if(typeof action.targetLayer==="boolean"&&!!item.inActiveLayer!==action.targetLayer)return false;`, replace: `` },
   { id: "M99", inv: "P20", what: "a re-created control ends the guide instead of being looked for on a fresh read", file: "src/background.js",
-    find: `const REGROUNDABLE = new Set(["stale_element", "target_gone", "target_ambiguous", "element_not_visible"]);`, replace: `const REGROUNDABLE = new Set();` },
+    find: `const REGROUNDABLE = new Set(["stale_element", "target_gone", "target_ambiguous", "element_not_visible", "behind_dialog"]);`, replace: `const REGROUNDABLE = new Set();` },
   { id: "M100", inv: "P20", what: "re-grounding is not bounded per step", file: "src/background.js",
     find: `          if (regrounds < 2) {`, replace: `          if (regrounds < 6) {` },
   { id: "M101", inv: "P20", what: "a Resume, Clear or Stop for an older task acts on the current one", file: "src/background.js",
@@ -506,6 +506,54 @@ const MUTATIONS = [
     find: `return word && !noun && !NO_ACT`, replace: `return word && !NO_ACT` },
   { id: "M224", inv: "P28", what: "'open the page and ban the user' is one step", file: "src/taskEngine.js",
     find: `.flatMap(splitUnknownVerbs)`, replace: "" },
+  { id: "M225", inv: "P28", what: "controls behind an open dialog are not marked", file: "src/pageStateExtractor.js",
+    find: `...(isBehindModal(el)?{behindModal:true}:{}),`, replace: `` },
+  { id: "M226", inv: "P28", what: "a dialog opened with show() blocks the page", file: "src/pageStateExtractor.js",
+    find: `layer.matches(":modal")`, replace: `true` },
+  { id: "M227", inv: "P28", what: "a list opened from the dialog counts as behind it", file: "src/pageStateExtractor.js",
+    find: `(layer===active||named.has(layer.getAttribute("id")))`, replace: `false` },
+  { id: "M228", inv: "P28", what: "a list the dialog's control names counts as behind it", file: "src/pageStateExtractor.js",
+    find: `(layer===active||named.has(layer.getAttribute("id")))`, replace: `layer===active` },
+  { id: "M229", inv: "P28", what: "the page's own menu is reachable through a showModal() dialog", file: "src/pageStateExtractor.js",
+    find: `if(!modal||native)return{`, replace: `if(!modal)return{` },
+  { id: "M230", inv: "P28", what: "a menu with a higher z-index is taken for the open dialog", file: "src/pageStateExtractor.js",
+    find: `native?layers.filter(layer=>isDescendantOf(layer,modal)):layers`, replace: `layers` },
+  { id: "M231", inv: "P28", what: "a dialog last on a long page is cut off by the control limit", file: "src/pageStateExtractor.js",
+    find: `modal&&seen.length>max?`, replace: `false?` },
+  { id: "M232", inv: "P28", what: "controls behind an open dialog are planned", file: "src/background/format.js",
+    find: `elements: inReach(snapshot).elements.filter(`, replace: `elements: (snapshot.elements || []).filter(` },
+  { id: "M233", inv: "P28", what: "the rows behind the dialog are forgotten", file: "src/background/format.js",
+    find: `(snapshot.elements || []).filter(element => !element.inActiveLayer && element.item)`, replace: `inReach(snapshot).elements.filter(element => !element.inActiveLayer && element.item)` },
+  { id: "M234", inv: "P28", what: "a control behind a dialog is put up for approval by the page", file: "src/actionGrounder.js",
+    find: `if(record.behindModal===true)return Promise.resolve({ok:false,reason:"behind_dialog"});`, replace: `` },
+  { id: "M235", inv: "P28", what: "an approved click runs behind a dialog that opened meanwhile", file: "src/actionGrounder.js",
+    find: `    if(currentRecord.behindModal===true)return{ok:false,executed:false,reason:"behind_dialog"};
+`, replace: `` },
+  { id: "M236", inv: "P28", what: "the page is scrolled behind an open dialog", file: "src/background.js",
+    find: `agentState.running && !response.snapshot.modalOpen)`, replace: `agentState.running)` },
+  { id: "M237", inv: "P28", what: "a value is typed into a field behind the dialog", file: "src/background.js",
+    find: `pickField(withoutExcluded(inReach(response.snapshot), step, stepPath), step.field)`, replace: `pickField(withoutExcluded(response.snapshot, step, stepPath), step.field)` },
+  { id: "M238", inv: "P28", what: "a field behind the dialog makes a step look unneeded", file: "src/background.js",
+    find: `pickField(inReach(response.snapshot), next.field)`, replace: `pickField(response.snapshot, next.field)` },
+  { id: "M239", inv: "P28", what: "the site's menu is opened behind the dialog", file: "src/background.js",
+    find: `(withoutExcluded(inReach(response.snapshot), step, stepPath).elements || [])`, replace: `(withoutExcluded(response.snapshot, step, stepPath).elements || [])` },
+  { id: "M240", inv: "P28", what: "a dialog that opens before the proposal ends the guide without saying so", file: "src/background.js",
+    find: `"element_not_visible",
+  "behind_dialog"`, replace: `"element_not_visible"` },
+  { id: "M241", inv: "P28", what: "a control that a dialog covered is set aside for good", file: "src/background.js",
+    find: `covered
+ ? currentTask
+ : STALE_REASONS`, replace: `STALE_REASONS` },
+  { id: "M242", inv: "P28", what: "an unrelated dialog's Continue is proposed", file: "src/agentLoop.js",
+    find: `COMMIT_NAME.test(nameOf(index))&&ownDialog(el)`, replace: `COMMIT_NAME.test(nameOf(index))` },
+  { id: "M243", inv: "P28", what: "an unnamed question's Yes or Continue is refused", file: "src/agentLoop.js",
+    find: `return!words.length||followsClick||`, replace: `return followsClick||` },
+  { id: "M244", inv: "P28", what: "the Continue that followed the guide's own click is refused", file: "src/agentLoop.js",
+    find: `followsClick||sharesWord(goalOwnTerms,words)`, replace: `sharesWord(goalOwnTerms,words)` },
+  { id: "M245", inv: "P28", what: "a click on another page makes an unrelated dialog's Continue the guide's own", file: "src/agentLoop.js",
+    find: `followsClick=!!lastAction&&lastAction.pathname===sequence.pathname`, replace: `followsClick=!!lastAction` },
+  { id: "M246", inv: "P28", what: "a button slotted into a web component's dialog counts as behind it", file: "src/pageStateExtractor.js",
+    find: `current=current.assignedSlot||parentOrHost(current)`, replace: `current=parentOrHost(current)` },
 ];
 
 const filters = process.argv.slice(2);
@@ -518,8 +566,9 @@ function anchorPattern(find) {
   return new RegExp(find.trim().split(/\s+/).map(token => [...token].map(escape).join("\\s*")).join("\\s+"), "g");
 }
 
-function run() {
-  const result = spawnSync(process.execPath, [vitest, "run", ...SUITES, "--reporter=dot", "--testTimeout=8000"], { cwd: work, encoding: "utf8", env: { ...process.env, CI: "1", FORCE_COLOR: "0" }, timeout: 600000 });
+// One failing test is enough to kill a mutation, so a mutated run stops at the first; the baseline runs everything.
+function run({ bail = true } = {}) {
+  const result = spawnSync(process.execPath, [vitest, "run", ...SUITES, "--reporter=dot", "--testTimeout=8000", ...(bail ? ["--bail=1"] : [])], { cwd: work, encoding: "utf8", env: { ...process.env, CI: "1", FORCE_COLOR: "0" }, timeout: 600000 });
   const summary = (result.stdout + result.stderr).match(/Tests\s+.*$/m)?.[0]?.trim() || "no summary";
   return { failed: result.status !== 0, summary };
 }
@@ -533,7 +582,7 @@ try {
   cpSync(join(repo, "models"), join(work, "models"), { recursive: true });
   symlinkSync(join(repo, "node_modules"), join(work, "node_modules"), "junction");
 
-  const baseline = run();
+  const baseline = run({ bail: false });
   console.log(`baseline (no mutation): ${baseline.failed ? "FAILED" : "passed"} — ${baseline.summary}`);
   if (baseline.failed) { console.log("Baseline must pass before mutations mean anything."); process.exitCode = 1; throw new Error("baseline failed"); }
 

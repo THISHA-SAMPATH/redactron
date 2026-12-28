@@ -20,9 +20,11 @@ Details and case numbers: `docs/research/V7_PREREGISTRATION.md`.
   need a confirming click or a success message. Without one the guide stops and leaves the check to you.
 - **Goals without a known verb are read as a place.** "Ban user 12" has no "the" to mark "ban" as a verb. A dialog or
   page that asks about it does not finish it, but a click that opens a page titled "Ban user 12" can.
-- **Controls covered by a modal dialog are still proposed.**
+- **An open modal dialog stops the guide until you finish or close it**, unless the goal's control is in it. Redactron
+  does not propose closing it. It goes by what the page declares, so a cookie bar marked `aria-modal` stops the guide too. Of two
+  `showModal()` dialogs open at once, the one in front is judged by z-index and document order, not by which opened last.
 - **Many real dialogs and menus are not recognised as open layers**: only `aria-modal="true"` dialogs, `<dialog open>`,
-  `role="menu"` and `role="listbox"` are.
+  `role="menu"` and `role="listbox"` are. Controls behind a dialog that is not recognised are still proposed.
 - **"Block" followed by only a phone number is called unclear** once the number is redacted. "Block the number ..." works.
 
 ## Guiding

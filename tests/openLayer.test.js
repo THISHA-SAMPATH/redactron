@@ -69,6 +69,8 @@ describe("open layer: being in it is not evidence", () => {
 
   it("a commit button is not a match for a goal that only goes somewhere", () => {
     refused(page("Workspace", [["r1", "button", "OK", inDialog("Cookies")]]), "open reports");
+    // A dialog that names nothing: only the goal itself says that its OK is not the way there.
+    refused(page("Workspace", [["r1", "button", "OK", inDialog("Are you sure?")]]), "open reports");
   });
 
   it("the matching control behind the menu is proposed over an unrelated item in it", () => {

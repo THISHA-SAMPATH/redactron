@@ -18,6 +18,7 @@ export function makeWorld(site, { session = {} } = {}) {
   let messageListener, connectListener, updatedListener, lastProposed;
   const page = () => site.pages[new URL(tab.url).pathname];
   const visible = (p, path) => p.elements.filter(e => (!e.inDialog || state.dialog) && (!e.appearAfter || (state.snaps[path] || 0) > e.appearAfter) && (!e.hiddenUntil || state.revealed?.[e.hiddenUntil]) && (!e.hiddenWhen || !state.revealed?.[e.hiddenWhen]));
+  const modalOf = p => (p.modal && (state.modal ?? !p.modal.later) ? p.modal : null);
   const navigate = (go, spa) => {
     tab.url = /^https?:/.test(go) ? go : new URL(go, tab.url).href;
     state.dialog = false;
@@ -30,14 +31,18 @@ export function makeWorld(site, { session = {} } = {}) {
       const p = page(), path = new URL(tab.url).pathname;
       if (!p) return { ok: false, code: "SCAN_FAILED" };
       state.snaps[path] = (state.snaps[path] || 0) + 1;
-      const elements = visible(p, path).map(({ go: _g, opens: _o, inDialog, appearAfter: _a, spa: _s, mode: _m, submit: _sb, reveals: _rv, hiddenWhen: _hw, newRid: _nr, rerendered: _rr, awayTo: _at, ...e }) => ({ ...e, inActiveLayer: !!inDialog || !!e.inActiveLayer }));
-      return { snapshot: { url: tab.url, title: p.title, headings: [...p.headings, ...(state.dialog ? p.dialogHeadings || [] : [])], elements }, hitCount: 0, hitsByType: {} };
+      const base = visible(p, path).map(({ go: _g, opens: _o, inDialog, appearAfter: _a, spa: _s, mode: _m, submit: _sb, reveals: _rv, hiddenWhen: _hw, newRid: _nr, rerendered: _rr, awayTo: _at, ...e }) => ({ ...e, inActiveLayer: !!inDialog || !!e.inActiveLayer }));
+      // A modal dialog in front of the page (page.modal: { name, elements }), until state.modal is set to false.
+      const modal = modalOf(p), elements = modal ? [...base.map(e => ({ ...e, behindModal: true })), ...modal.elements.map(e => ({ ...e, inActiveLayer: true, dialogName: modal.name }))] : base;
+      return { snapshot: { url: tab.url, title: p.title, headings: [...p.headings, ...(state.dialog ? p.dialogHeadings || [] : [])], modalOpen: !!modal, elements }, hitCount: 0, hitsByType: {} };
     }
     if (message.type === "SCROLL_VIEW") return { ok: true, y: 0, moved: false, from: 0 };
     if (message.type === "PROPOSE_ACTION") {
       const p = page(), path = new URL(tab.url).pathname;
       const el = visible(p, path).find(e => e.rid === message.action.rid);
       if (!el) return { ok: false, reason: "element_not_visible" };
+      if (el.mode === "coveredAtProposal" && state.modal === undefined) state.modal = true;
+      if (modalOf(p)) return { ok: false, reason: "behind_dialog" };
       log.proposals.push(el.accessibleName);
       // Phase 20: the page re-creates the control between the planner's read and the proposal (a framework re-render):
       // the grounder refuses the old rid, and the next read shows the control under a new rid.
@@ -55,6 +60,7 @@ export function makeWorld(site, { session = {} } = {}) {
       // nothing ran) and a copy with a new rid is there now.
       if (el.mode === "staleOnce" && !el.staled) { el.staled = true; el.rid = el.newRid; return { ok: false, executed: false, reason: "stale_or_modified_target" }; }
       if (el.mode === "refuse" || (el.mode === "refuseOnce" && !el.refused)) { el.refused = true; return { ok: false, executed: false, reason: "stale_element" }; }
+      if (el.mode === "coveredAtExecution" && state.modal === undefined) { state.modal = true; return { ok: false, executed: false, reason: "behind_dialog" }; }
       if (el.mode === "silent") return undefined;
       if (lastProposed.action === "fill") {
         log.executed.push(`fill:${el.accessibleName}`); log.fills.push(message.fillValue);

@@ -21,6 +21,24 @@
   }
   function collectPointerControls(roots,known){const found=[];for(const root of roots){let nodes=[];try{nodes=Array.from(root.querySelectorAll(POINTER_TAGS));}catch{}for(const node of nodes){if(found.length>=POINTER_LIMIT)return found;if(known.has(node)||isRedactronUi(node))continue;if(pointerOnly(node)&&isVisible(node))found.push(node);}}return found;}
   const ACTIVE_LAYER_SELECTOR="[role='dialog'][aria-modal='true'],dialog[open],[role='menu'],[role='listbox']";
+  // An open modal dialog blocks everything outside it: the user cannot reach it, though a scripted click would. A menu, a
+  // listbox or a <dialog> opened with show() blocks nothing. Controls behind the dialog are marked, never dropped: the
+  // worker still reads their rows and compares the page before and after an action.
+  const POPUP_SELECTOR="[role='menu'],[role='listbox']";
+  function nativeModal(layer){try{return layer.tagName.toLowerCase()==="dialog"&&layer.matches(":modal");}catch{return false;}}
+  function isModal(layer){return nativeModal(layer)||layer.getAttribute("role")==="dialog"&&layer.getAttribute("aria-modal")==="true";}
+  function topLayer(layers){const z=layer=>{try{return Number.parseInt(window.getComputedStyle(layer).zIndex,10)||0;}catch{return 0;}};return layers.length?layers.reduce((top,layer)=>z(layer)>=z(top)?layer:top):null;}
+  // The dialog in front, and what is still reachable besides it: a menu or listbox opened from it that the page put
+  // elsewhere in the document. The browser itself makes everything outside a showModal() dialog inert, popups included.
+  function openLayers(layers){
+    const natives=layers.filter(nativeModal),modal=topLayer(natives.length?natives:layers.filter(isModal)),native=!!modal&&natives.length>0;
+    const active=topLayer(native?layers.filter(layer=>isDescendantOf(layer,modal)):layers);
+    if(!modal||native)return{active,modal,popups:[]};
+    const named=new Set();try{for(const el of modal.querySelectorAll("[aria-controls],[aria-owns]"))for(const key of ["aria-controls","aria-owns"])for(const id of (el.getAttribute(key)||"").split(/\s+/))if(id)named.add(id);}catch{}
+    return{active,modal,popups:layers.filter(layer=>layer.matches(POPUP_SELECTOR)&&(layer===active||named.has(layer.getAttribute("id"))))};
+  }
+  let reachable=null;
+  function isBehindModal(el){return!!reachable&&!reachable.some(layer=>isDescendantOf(el,layer));}
   // Phase 15: secret-field hints are matched as whole words (camelCase, snake_case and kebab-case are split first), so
   // "shipping" or "spinner" no longer read as "pin", and the field's visible <label> text and placeholder count too.
   // The term list is unchanged; keep it identical in src/actionGrounder.js and src/pageStateExtractor.js (tests check).
@@ -129,16 +147,19 @@
     const semanticDescriptor=`${role}: ${name||""}${label?` (${label})`:""}${item?` (item ${item})`:""}${context?` (in ${context})`:""}`.slice(0,320);
     const inLayer=!!activeLayer&&isDescendantOf(el,activeLayer);
     let destination="";try{const owner="form" in el&&el.form!==undefined?el.form:el.closest?.("form");const raw=el.tagName.toLowerCase()==="a"?el.getAttribute("href"):owner?.getAttribute("action");if(raw){const url=new URL(raw,location.href);destination=url.origin+url.pathname;}}catch{}
-    return {rid,tag:el.tagName.toLowerCase(),role,accessibleName:name.slice(0,120),label:name.slice(0,120),semanticDescriptor,text:(el.innerText||"").replace(/\s+/g," ").trim().slice(0,200),value:safeValue.slice(0,120),placeholder:placeholder.slice(0,120),destination,type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled||el.getAttribute("aria-disabled")==="true",readOnly:!!el.readOnly,inMain:typeof el.closest==="function"&&!!el.closest("main"),inActiveLayer:inLayer,...(inLayer&&activeLayerName?{dialogName:activeLayerName}:{}),...(item?{item}:{}),state:controlState(el),position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
+    return {rid,tag:el.tagName.toLowerCase(),role,accessibleName:name.slice(0,120),label:name.slice(0,120),semanticDescriptor,text:(el.innerText||"").replace(/\s+/g," ").trim().slice(0,200),value:safeValue.slice(0,120),placeholder:placeholder.slice(0,120),destination,type:el.getAttribute("type")||"",tabIndex:el.tabIndex,contentEditable:!!el.isContentEditable,disabled:!!el.disabled||el.getAttribute("aria-disabled")==="true",readOnly:!!el.readOnly,inMain:typeof el.closest==="function"&&!!el.closest("main"),inActiveLayer:inLayer,...(inLayer&&activeLayerName?{dialogName:activeLayerName}:{}),...(isBehindModal(el)?{behindModal:true}:{}),...(item?{item}:{}),state:controlState(el),position:{x:Math.round(rect.x),y:Math.round(rect.y),w:Math.round(rect.width),h:Math.round(rect.height)}};
   }
-  function isDescendantOf(node,ancestor){for(let current=node;current;current=parentOrHost(current))if(current===ancestor)return true;return false;}
+  // As shown on screen: a button slotted into a web component's dialog is inside that dialog.
+  function isDescendantOf(node,ancestor){for(let current=node;current;current=current.assignedSlot||parentOrHost(current))if(current===ancestor)return true;return false;}
   function implicitRole(el){const t=el.tagName.toLowerCase();if(t==="a")return "link";if(t==="button")return "button";if(t==="input")return ["checkbox","radio"].includes(el.type)?el.type:"textbox";if(t==="select")return "combobox";if(t==="textarea")return "textbox";return "generic";}
   function extractRawSnapshot(opts={}){
     for(const[rid,node]of registry)if(!node?.isConnected)registry.delete(rid);
     const roots=collectOpenRoots(document),nodes=collectAcrossOpenRoots(INTERACTIVE_SELECTOR,roots),layers=collectAcrossOpenRoots(ACTIVE_LAYER_SELECTOR,roots).filter(layer=>isVisible(layer));
-    activeLayer=layers.length?layers.reduce((top,layer)=>{let zi=0,topZi=0;try{zi=Number.parseInt(window.getComputedStyle(layer).zIndex,10)||0;topZi=Number.parseInt(window.getComputedStyle(top).zIndex,10)||0;}catch{}return zi>=topZi?layer:top;}):null;
+    const{active,modal,popups}=openLayers(layers);activeLayer=active;reachable=modal?[modal,...popups]:null;
     activeLayerName=layerName(activeLayer);
-    const real=nodes.filter(el=>!isSensitive(el)&&isVisible(el)),max=opts.maxElements||250;
+    const seen=nodes.filter(el=>!isSensitive(el)&&isVisible(el)),max=opts.maxElements||250;
+    // A dialog is often last in the document: on a long page its controls come first, or the limit would cut them off.
+    const real=modal&&seen.length>max?[...seen.filter(el=>!isBehindModal(el)),...seen.filter(isBehindModal)]:seen;
     // Phase 27: pointer-only controls come after the real ones and only fill what room is left.
     const pointer=real.length<max?collectPointerControls(roots,new Set(nodes)).filter(el=>!isSensitive(el)).slice(0,max-real.length):[];
     const elements=[...real.slice(0,max).map(describeElement),...pointer.map(el=>({...describeElement(el),pointer:true}))];
@@ -146,7 +167,7 @@
     // Phase 25: a hash route ("#/settings/billing") is where a single-page app is; its query part is left out (it often
     // holds values). Redacted with the rest of the snapshot.
     const hash=String(location.hash||""),route=/^#!?\//.test(hash)?hash.replace(/^#!?/,"").split("?")[0].slice(0,200):"";
-    return {url:opts.includeUrl===false?undefined:location.origin+location.pathname,...(route&&opts.includeUrl!==false?{route}:{}),title:document.title||"",headings,elements,capturedAt:Date.now()};
+    return {url:opts.includeUrl===false?undefined:location.origin+location.pathname,...(route&&opts.includeUrl!==false?{route}:{}),title:document.title||"",headings,modalOpen:!!modal,elements,capturedAt:Date.now()};
   }
   async function extractSnapshot(opts={}){
     const raw=extractRawSnapshot(opts),texts=[];

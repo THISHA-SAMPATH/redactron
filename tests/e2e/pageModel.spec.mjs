@@ -92,3 +92,38 @@ test("a hash route is read without its query; a page without one has no route", 
   expect((await read()).route).toBeUndefined();
   expect((await read("#section-2")).route).toBeUndefined();
 });
+
+test("an open modal dialog marks the page behind it, in the browser's own terms", async () => {
+  const s = await read();
+  expect(s.modalOpen).toBe(true);
+  expect(byName(s, "Menu")[0].behindModal).toBe(true);
+  expect(byName(s, "Save name")[0].behindModal).toBeUndefined();
+
+  const page = await browser.newPage();
+  await page.setContent(`<button>New board</button><dialog aria-label="Tips"><button>Skip</button></dialog>`);
+  for (const file of ["src/redaction.js", "src/pageStateExtractor.js"])
+    await page.addScriptTag({ content: await readFile(path.join(ROOT, file), "utf8") });
+  const behind = async how => {
+    await page.evaluate(method => { const d = document.querySelector("dialog"); d.close(); if (method) d[method](); }, how);
+    return page.evaluate(async () => (await window.Redactron.extractSnapshot()).snapshot.elements.filter(el => el.behindModal).map(el => el.accessibleName));
+  };
+  expect(await behind("")).toEqual([]);
+  expect(await behind("show")).toEqual([]);
+  expect(await behind("showModal")).toEqual(["New board"]);
+  await page.close();
+});
+
+test("a dialog inside a web component: its slotted buttons are in the dialog, not behind it", async () => {
+  for (const inner of [`<dialog aria-label="Tips"><slot></slot></dialog>`, `<div role="dialog" aria-modal="true" aria-label="Tips"><slot></slot></div>`]) {
+    const page = await browser.newPage();
+    await page.setContent(`<button>New board</button><x-dialog><button>Skip</button></x-dialog>`);
+    await page.evaluate(html => { const root = document.querySelector("x-dialog").attachShadow({ mode: "open" }); root.innerHTML = html; root.querySelector("dialog")?.showModal(); }, inner);
+    for (const file of ["src/redaction.js", "src/pageStateExtractor.js"])
+      await page.addScriptTag({ content: await readFile(path.join(ROOT, file), "utf8") });
+    const s = (await page.evaluate(() => window.Redactron.extractSnapshot())).snapshot;
+    expect(byName(s, "New board")[0].behindModal).toBe(true);
+    expect(byName(s, "Skip")[0].behindModal).toBeUndefined();
+    expect(byName(s, "Skip")[0]).toMatchObject({ inActiveLayer: true, dialogName: "Tips" });
+    await page.close();
+  }
+});

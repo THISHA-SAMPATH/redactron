@@ -79,7 +79,17 @@
 - Held-out v7: 125 to 126 of 180, one pick changed (x068, now refused; `results/holdout-v7-false-finish.json`). v6: one pick changed (v75, "post a new listing", now refused as expected). Both sets are tuned against, so these are checks of the fix, not held-out results.
 - Tests: `tests/falseFinish.test.js` (129), one real-browser guide, mutations M202-M224. M110 re-anchored. M187 and M67 survived at first, because the new check covered what their tests relied on; each has a new test. Gates: npm test 821/821, e2e 53/53, native 16/16 (Chromium), all 153 mutations on the changed files killed (69 others not re-run). Package 43 files, SHA-256 `3e88af99...26a6bc`.
 
-**Next.** Covered controls.
+**Fixed: controls behind an open dialog** (`src/pageStateExtractor.js`, `src/background/format.js`, `src/actionGrounder.js`, `src/background.js`, `src/agentLoop.js`). They were proposed as if the dialog were not there, and an approved click went through it.
+- **What counts.** A visible `role="dialog"` with `aria-modal="true"`, or a `<dialog>` opened with `showModal()`, blocks everything outside it. A menu, a listbox or `show()` blocks nothing. A list opened from the dialog stays usable.
+- **Marked, not dropped.** The page reader marks these controls and the worker leaves them out of every choice: planning, value fields, the look-ahead, the site's menu. Their row names are kept. The page is not scrolled behind the dialog.
+- **Refused in the page too**, before the approval and again before the click, so a dialog that opens after the approval stops it. The control is not set aside.
+- **The guide pauses and says so**: finish or close the dialog, then Resume. It does not propose closing it.
+- **An unrelated dialog's "Continue" is no longer proposed.** With the page out of reach, "delete the album" fell to "Continue" in "Back up your photos". A bare commit button now needs a dialog that names the goal's thing, names nothing ("Are you sure?"), or followed the guide's last click on the same page. A button slotted into a web component's dialog counts as inside it.
+- On a page with more controls than are read, the dialog's come first; they could be cut off.
+- Held-out v7: 126 to 136 of 180, covered controls 0/6 to 6/6, wrong picks 40 to 28, no right pick lost (`results/holdout-v7-behind-modal.json`). v6: no pick changed. The v7 captures predate the mark, so `scripts/bench/planCase.mjs` works it out from them by v7's own definition: this checks the planning rule, not the detection, and v7 is tuned against.
+- Tests: `tests/behindModal.test.js` (34), three real-browser tests, mutations M225-M246. M69, M76 and M99 re-anchored. M229, M244 and M180 survived at first; each was a gap in the tests (M180: the new rule covered what its old test relied on). A mutated run now stops at its first failing test. Gates: npm test 855/855, e2e 56/56 (two failed while other checks ran beside them and passed alone), native 16/16 (Chromium), all 146 mutations on the changed files killed (98 others not re-run). `bench:guidance`: no pick changed. Package 43 files, SHA-256 `83e4bcaf...957423`.
+
+**Next.** Dialogs and menus that are not recognised as open.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 

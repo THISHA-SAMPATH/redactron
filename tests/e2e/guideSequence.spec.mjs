@@ -38,6 +38,9 @@ const SITE = {
   "/seats": page("Seats", `<p id="result">2 seats</p><div role="dialog" aria-modal="true" aria-label="Remove the seat of bo@studio.example?"><button type="button" id="no">Keep seat</button> <button type="button" id="yes">Remove seat now</button></div><script src="/drafts.js"></script>`),
   // A verb outside the parser's first lists, and a dialog that repeats the goal.
   "/badges": page("Badges", `<p id="result">1 badge</p><div role="dialog" aria-modal="true" aria-label="Revoke the badge?"><button type="button" id="no">Keep badge</button> <button type="button" id="yes">Revoke badge now</button></div><script src="/drafts.js"></script>`),
+  // A dialog about something else in front of the link the goal needs.
+  "/album-list": page("Albums", `<p id="result">3 albums</p><a href="/settings/billing">Billing</a><dialog aria-label="Back up your photos"><button type="button" id="no">Not now</button> <button type="button" id="yes">Continue</button></dialog><script src="/backup.js"></script>`),
+  "/backup.js": `const d = document.querySelector("dialog"); d.showModal(); for (const b of d.querySelectorAll("button")) b.addEventListener("click", () => d.close());`,
   "/drafts.js": `for (const id of ["no", "yes"]) document.getElementById(id).addEventListener("click", () => { document.getElementById("result").textContent = "clicked " + id; document.querySelector("[role=dialog]").remove(); });`
 };
 let server, baseUrl;
@@ -174,6 +177,20 @@ test("a confirm button named like its opener: it is put up for approval, not 'Ke
     await approve();
     await expect(tab.locator("#result")).toHaveText("clicked yes");
     await expect(panel.locator("#last")).toContainText(/finished/i);
+  }));
+
+test("a dialog in front of the page: nothing behind it is asked for; closed by the user, Resume goes on", () =>
+  guideOn("/album-list", "open billing", async (panel, tab) => {
+    await expect(panel.locator("#task-steps")).toContainText(/dialog is open in front of the page/i, { timeout: 30_000 });
+    await expect(panel.locator("#approve")).toBeHidden();
+    await expect(tab.locator("dialog")).toBeVisible();
+    await tab.locator("#no").click();
+    await panel.locator("#resume").click();
+    await panel.locator("#approve").waitFor({ state: "visible", timeout: 20_000 });
+    const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
+    if (await acknowledge.count()) await acknowledge.check();
+    await panel.locator("#approve").click();
+    await expect.poll(() => new URL(tab.url()).pathname, { timeout: 15_000 }).toBe("/settings/billing");
   }));
 
 test("a confirmation for another person: no approval is asked for it", () =>

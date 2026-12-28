@@ -190,6 +190,7 @@ function dialogOfAnotherRecord(goalText,dialogName,rowNames,recordTypes,showsGoa
   if(differ(goal.toLocaleLowerCase().match(PATH_NAME)||[],dialog.toLocaleLowerCase().match(PATH_NAME)||[]))return true;
   const asked=numbersAfter(goal);return[...numbersAfter(dialog)].some(([word,numbers])=>differ(asked.get(word)||[],numbers));
 }
+const ASKS_ONLY=new Set("are sure is ok okay confirm confirmation please really want do continue proceed warning attention cannot can't can be undone undo action".split(" "));
 const OWN_STOP=new Set("the and for this that these those with from into onto your you my our its their his her them all any".split(" "));
 function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=sequence.searchAsClick?{action:"click",value:undefined}:inferModality(safeGoal),action=modality.action;
@@ -230,8 +231,12 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   const goalOwnTerms=(scoringGoal.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!OWN_STOP.has(w)).flatMap(w=>/^un\p{L}{4}/u.test(w)?[w,w.slice(2)]:[w]);
   const nameOf=index=>normalizeName(controls[index].accessibleName||controls[index].label),layerTerms=requireOwn?goalOwnTerms:goalOwnTerms.filter(w=>!GOAL_NOISE.has(w));
   const dismissing=goalClasses.size===1&&goalClasses.has("dismiss"); // "close my account" is a remove goal too
+  // A bare "Continue" says nothing of what it continues. It counts when the dialog names the goal's thing, names nothing
+  // ("Are you sure?"), or followed the guide's last click on this same page; not in a "Back up your photos" that was simply there.
+  const lastAction=(sequence.completedSteps||[]).at(-1),followsClick=!!lastAction&&lastAction.pathname===sequence.pathname;
+  const ownDialog=el=>{const words=lowerWords(el.dialogName).filter(w=>!OWN_STOP.has(w)&&!ASKS_ONLY.has(w));return!words.length||followsClick||sharesWord(goalOwnTerms,words)||conceptOverlap(scoringGoal,words.join(" "))>0;};
   const commitsLayer=index=>{const el=controls[index];if(!requireOwn||!el.inActiveLayer||String(el.role||el.tag||"").toLowerCase()!=="button"&&!(String(el.tag||"").toLowerCase()==="input"&&/^(?:button|submit)$/i.test(el.type||"")))return false;
-    return COMMIT_NAME.test(nameOf(index))||COMMIT_START.test(nameOf(index))&&sharesWord(goalOwnTerms,normalizeName(el.dialogName).split(" "));};
+    return COMMIT_NAME.test(nameOf(index))&&ownDialog(el)||COMMIT_START.test(nameOf(index))&&sharesWord(goalOwnTerms,normalizeName(el.dialogName).split(" "));};
   const layerFit=index=>{const name=nameOf(index);if(action!=="click"||valueHit(index)||commitsLayer(index))return true;if(WAY_OUT.test(name))return dismissing||goalOwnTerms.includes(name);
     return sharesWord(layerTerms,name.split(" "))||conceptOverlap(scoringGoal,name)>0||[...actionClasses(name)].some(c=>goalClasses.has(c));};
   const ownMatch=index=>{const el=controls[index];if(commitsLayer(index)||dismissing&&el.inActiveLayer&&WAY_OUT.test(nameOf(index)))return true;const words=[...(String(el.accessibleName||el.label||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.item||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.dialogName||"").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]),...(String(el.destination||"").toLocaleLowerCase().match(/\p{L}+/gu)||[])];

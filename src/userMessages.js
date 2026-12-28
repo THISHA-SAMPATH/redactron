@@ -128,6 +128,7 @@ export const MESSAGES = Object.freeze({
 
 // Reasons the page-side grounder gives when it refuses to execute (closed vocabulary, src/actionGrounder.js).
 export const PAGE_REASONS = Object.freeze({
+  behind_dialog: "an open dialog is in front of the control",
   binding_mismatch: "the approval didn't match the waiting action",
   binding_unavailable: "the approval couldn't be checked",
   element_not_visible: "the control is no longer visible",

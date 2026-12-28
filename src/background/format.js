@@ -29,6 +29,10 @@ function displayPending(view) {
     }
   };
 }
+/** The page without the controls behind an open modal dialog: the user cannot reach them, so they are never planned. */
+function inReach(snapshot) {
+  return { ...snapshot, elements: (snapshot?.elements || []).filter(element => !element.behindModal) };
+}
 function filterCompletedTargets(snapshot, completedSteps, url) {
   return {
     ...snapshot,
@@ -39,7 +43,7 @@ function filterCompletedTargets(snapshot, completedSteps, url) {
         (snapshot.elements || []).filter(element => !element.inActiveLayer && element.item).map(element => element.item)
       )
     ],
-    elements: (snapshot.elements || []).filter(
+    elements: inReach(snapshot).elements.filter(
       element =>
         !wasStepCompleted(
           completedSteps,
@@ -55,4 +59,4 @@ function pageReason(value) {
   return typeof value === "string" && /^[a-z_]{1,40}$/.test(value) ? value : "TARGET_REJECTED";
 }
 
-export { countTypes, sanitizeCounts, displayPending, filterCompletedTargets, pageReason };
+export { countTypes, sanitizeCounts, displayPending, inReach, filterCompletedTargets, pageReason };

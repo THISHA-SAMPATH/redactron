@@ -176,7 +176,7 @@
     if(!action||!["click","fill","focus"].includes(action.action))return Promise.resolve({ok:false,reason:"invalid_action"});
     if(!/^r\d{1,8}$/.test(action.rid||""))return Promise.resolve({ok:false,reason:"invalid_target"});
     const grounded=resolveGroundedTarget(action,snapshotElements);if(!grounded?.node)return Promise.resolve({ok:false,reason:grounded?.reason||"target_gone"});
-    const{record,node}=grounded;if(!visibleConnected(node))return Promise.resolve({ok:false,reason:"element_not_visible"});if(!typeAllowed(node,action.action))return Promise.resolve({ok:false,reason:"invalid_target_type"});
+    const{record,node}=grounded;if(record.behindModal===true)return Promise.resolve({ok:false,reason:"behind_dialog"});if(!visibleConnected(node))return Promise.resolve({ok:false,reason:"element_not_visible"});if(!typeAllowed(node,action.action))return Promise.resolve({ok:false,reason:"invalid_target_type"});
     const boundAction={action:action.action,rid:action.rid,...(action.action==="fill"?{value:String(action.value??"")}:{}),reason:typeof action.reason==="string"?action.reason.slice(0,160):"",targetName:action.targetName||record.accessibleName,targetRole:action.targetRole||record.role,targetTag:action.targetTag||record.tag,targetType:action.targetType||record.type};
     const inspected=inspectConsequence(node,boundAction);
     let binding;try{binding=newBinding();}catch{return Promise.resolve({ok:false,reason:"binding_unavailable"});}
@@ -207,6 +207,8 @@
     const records=latest?.snapshot?.elements||[],currentRecord=records.find(item=>window.Redactron.resolveElement(item.rid)===node);
     if(pageKey()!==parked.pageUrl||Date.now()>=parked.expiresAt)return{ok:false,executed:false,reason:"page_changed"};
     if(!currentRecord||!node.isConnected||!visibleConnected(node)||!typeAllowed(node,action.action)||targetIdentity(currentRecord)!==targetIdentity(record))return{ok:false,executed:false,reason:"stale_or_modified_target"};
+    // A dialog that opened after the approval blocks the control for the user, so the approved action does not run either.
+    if(currentRecord.behindModal===true)return{ok:false,executed:false,reason:"behind_dialog"};
     const current=inspectConsequence(node,action);
     if(current.blockedReason||current.key!==parked.key)return{ok:false,executed:false,reason:current.blockedReason||"consequence_changed"};
     const guard=armSubmitGuard();guard.executing=true;

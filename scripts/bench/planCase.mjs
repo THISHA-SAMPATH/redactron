@@ -4,6 +4,15 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+// The frozen captures predate the extractor's behindModal mark. It is worked out here from what they hold, as the v7
+// labels define it: an open layer whose controls are not menu items is a modal dialog, and it covers all the rest.
+export function withModalMarks(snapshot) {
+  if (snapshot.modalOpen !== undefined) return snapshot;
+  const layer = snapshot.elements.filter(el => el.inActiveLayer);
+  const modalOpen = layer.length > 0 && !layer.some(el => /^(?:menuitem|option)/i.test(el.role || ""));
+  return { ...snapshot, modalOpen, elements: modalOpen ? snapshot.elements.map(el => (el.inActiveLayer ? el : { ...el, behindModal: true })) : snapshot.elements };
+}
+
 export async function createRunner(src) {
   const load = file => import(pathToFileURL(path.join(src, file)).href);
   await load("redaction.js");
@@ -29,8 +38,9 @@ export async function createRunner(src) {
     return { picked, step: step.objective, score: Number.isFinite(action.score) ? Math.round(action.score * 1000) / 1000 : null, action };
   }
 
-  /** Runs one case under R and P. `snapshot` is the raw capture; it is not changed. */
-  function run(c, snapshot) {
+  /** Runs one case under R and P. `capture` is the raw capture; it is not changed. */
+  function run(c, capture) {
+    const snapshot = withModalMarks(capture);
     const url = snapshot.url;
     raw = true;
     let R;

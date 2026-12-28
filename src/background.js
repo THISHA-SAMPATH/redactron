@@ -85,7 +85,14 @@ import {
   NER_NOT_INSTALLED,
   closeHostWhenIdle
 } from "./background/offscreenHost.js";
-import { countTypes, sanitizeCounts, displayPending, filterCompletedTargets, pageReason } from "./background/format.js";
+import {
+  countTypes,
+  sanitizeCounts,
+  displayPending,
+  inReach,
+  filterCompletedTargets,
+  pageReason
+} from "./background/format.js";
 
 const MAX_STEPS = 12;
 const SESSION_KEY = "redactronGuidingSession";
@@ -690,7 +697,14 @@ const STALE_REASONS = new Set([
   "target_ambiguous",
   "element_not_visible"
 ]);
-const REGROUNDABLE = new Set(["stale_element", "target_gone", "target_ambiguous", "element_not_visible"]);
+const REGROUNDABLE = new Set([
+  "stale_element",
+  "target_gone",
+  "target_ambiguous",
+  "element_not_visible",
+  "behind_dialog"
+]);
+const DIALOG_IN_FRONT = "A dialog is open in front of the page. Finish or close it, then press Resume.";
 /** The planned control's identity as the planner saw it (redacted snapshot fields only). */
 function plannedIdentity(snapshot, rid) {
   const el = (snapshot?.elements || []).find(item => item.rid === rid);
@@ -1145,7 +1159,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       // Phase 19: a step that types a value the user gave goes into the field that is for it ("name" → "Instance
       // name"), not into whatever the planner would type the whole phrase into.
       if (step.value !== undefined) {
-        const field = pickField(withoutExcluded(response.snapshot, step, stepPath), step.field);
+        const field = pickField(withoutExcluded(inReach(response.snapshot), step, stepPath), step.field);
         if (field)
           action = {
             action: "fill",
@@ -1160,7 +1174,8 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       // Phase 17: only what is on screen is read, and the control the next step needs is often below the fold of the
       // page that step 1 opened. Without a strong match here, look one screen further down at a time (up to 6), keep
       // the best match, and go back to it, or to where the page was if none is better. Nothing but scrolling happens.
-      if (planStrength(action) < STRONG_MATCH && agentState.running) {
+      // Not behind an open modal dialog: what scrolls there is out of the user's reach.
+      if (planStrength(action) < STRONG_MATCH && agentState.running && !response.snapshot.modalOpen) {
         const found = await scanDown(action, plan);
         if (found) ({ response, action } = found);
         planningSnapshot = filterCompletedTargets(
@@ -1184,7 +1199,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         if (next && next.intent !== "handoff") {
           const nextPlan =
             next.value !== undefined
-              ? pickField(response.snapshot, next.field)
+              ? pickField(inReach(response.snapshot), next.field)
                 ? { action: "fill", score: 1 }
                 : null
               : planWith(
@@ -1214,7 +1229,9 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
             ? `On this page: ${verb} “${redactText(String(action.targetName)).slice(0, 80)}”. Do it yourself, then press Resume for the next step.`
             : action.action === "disambiguate"
               ? `On this page, one of: ${action.candidates.map(c => `“${redactText(String(c.label || c.targetName || "")).slice(0, 40)}”`).join(", ")}. Do it yourself, then press Resume for the next step.`
-              : `Not on this page. Look for “${step.topic || step.text}” in the site's menu or search, then press Resume.`;
+              : response.snapshot.modalOpen
+                ? DIALOG_IN_FRONT
+                : `Not on this page. Look for “${step.topic || step.text}” in the site's menu or search, then press Resume.`;
         setTask({ ...failStep(currentTask, "PAUSED", where), reason: "explained" });
         log("info", "TASK_EXPLAINED");
         panelEvent("done", "TASK_EXPLAINED", `Step ${step.index + 1}: ${step.text}. ${where}`);
@@ -1225,7 +1242,7 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
       // Phase 19: before giving up, open the site's menu once ("Menu", "More", "All services"): many layouts keep
       // their navigation there. It is an ordinary proposal and needs its own approval.
       if (action.action === "unclear" && lookAgain >= 2 && !step.menuTried && currentTask.mode !== "explain") {
-        const menu = (withoutExcluded(response.snapshot, step, stepPath).elements || []).find(
+        const menu = (withoutExcluded(inReach(response.snapshot), step, stepPath).elements || []).find(
           el =>
             /^r\d{1,8}$/.test(el.rid || "") &&
             !el.disabled &&
@@ -1265,7 +1282,9 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
           failStep(
             currentTask,
             "PAUSED",
-            `Redactron looked on this page (scrolled, waited${step.menuTried ? ", opened the menu" : ""}) and found nothing for “${step.text}”. Resume looks again from wherever the page is; you can also move to the right page first.`
+            response.snapshot.modalOpen
+              ? `${DIALOG_IN_FRONT} Nothing in it fits “${step.text}”.`
+              : `Redactron looked on this page (scrolled, waited${step.menuTried ? ", opened the menu" : ""}) and found nothing for “${step.text}”. Resume looks again from wherever the page is; you can also move to the right page first.`
           )
         );
         panelEvent("error", "NO_SAFE_ACTION");
@@ -1692,22 +1711,26 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         // Phase 18: the page said plainly that it did not run the action (the control moved or vanished). A low-risk
         // step may look again, once, with a new proposal and a new approval. With no answer from the page the result
         // is unknown: that is never retried.
-        const refused = result && result.executed === false;
+        const refused = result && result.executed === false,
+          covered = refused && result.reason === "behind_dialog";
         const retry =
           refused && step.risk !== "consequential"
             ? retryStep(
                 // Phase 21: only the element that refused is set aside (by rid). Setting aside every control with its
                 // name hid the copy the page had re-created, so the retry found nothing. Other refusals still set
                 // aside the name.
-                STALE_REASONS.has(String(result?.reason || ""))
-                  ? excludeElement(
-                      currentTask,
-                      proposed.proposal.groundedRid || action.rid,
-                      action.targetName,
-                      stepPath
-                    )
-                  : excludeTarget(currentTask, action.targetName, stepPath),
-                "The control changed before it ran."
+                // A control that a dialog covered is still the right one: nothing is set aside.
+                covered
+                  ? currentTask
+                  : STALE_REASONS.has(String(result?.reason || ""))
+                    ? excludeElement(
+                        currentTask,
+                        proposed.proposal.groundedRid || action.rid,
+                        action.targetName,
+                        stepPath
+                      )
+                    : excludeTarget(currentTask, action.targetName, stepPath),
+                covered ? "A dialog opened in front of it before it ran." : "The control changed before it ran."
               )
             : null;
         if (retry) {
@@ -1718,9 +1741,11 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
           failStep(
             currentTask,
             "PAUSED",
-            refused
-              ? "The control changed before the action ran. Check the page, then Resume or Stop."
-              : "Redactron could not tell whether the action ran. Check the page before you Resume."
+            covered
+              ? `Nothing was done. ${DIALOG_IN_FRONT}`
+              : refused
+                ? "The control changed before the action ran. Check the page, then Resume or Stop."
+                : "Redactron could not tell whether the action ran. Check the page before you Resume."
           )
         );
         break;
