@@ -20,22 +20,80 @@
     }catch{return false;}
   }
   function collectPointerControls(roots,known){const found=[];for(const root of roots){let nodes=[];try{nodes=Array.from(root.querySelectorAll(POINTER_TAGS));}catch{}for(const node of nodes){if(found.length>=POINTER_LIMIT)return found;if(known.has(node)||isRedactronUi(node))continue;if(pointerOnly(node)&&isVisible(node))found.push(node);}}return found;}
-  const ACTIVE_LAYER_SELECTOR="[role='dialog'][aria-modal='true'],dialog[open],[role='menu'],[role='listbox']";
+  const ACTIVE_LAYER_SELECTOR="[role='dialog'],[role='alertdialog'],dialog[open],[role='menu'],[role='listbox']";
   // An open modal dialog blocks everything outside it: the user cannot reach it, though a scripted click would. A menu, a
   // listbox or a <dialog> opened with show() blocks nothing. Controls behind the dialog are marked, never dropped: the
   // worker still reads their rows and compares the page before and after an action.
-  const POPUP_SELECTOR="[role='menu'],[role='listbox']";
+  function isPopup(layer){return["menu","listbox"].includes(layer.getAttribute("role"));}
   function nativeModal(layer){try{return layer.tagName.toLowerCase()==="dialog"&&layer.matches(":modal");}catch{return false;}}
-  function isModal(layer){return nativeModal(layer)||layer.getAttribute("role")==="dialog"&&layer.getAttribute("aria-modal")==="true";}
+  function roleDialog(layer){return["dialog","alertdialog"].includes(layer.getAttribute("role"));}
+  function declaredModal(layer){return nativeModal(layer)||roleDialog(layer)&&layer.getAttribute("aria-modal")==="true";}
+  // Many dialogs never say that they are modal, and cookie bars and chats use the same role. So a dialog that says
+  // nothing blocks the page only on proof: every control of the page on screen is inert or hidden from assistive
+  // technology, or most lie under a backdrop (as large as the screen, takes clicks, holds no control of the page) that is
+  // this dialog's own: it holds the dialog or comes right before it, and the dialog is above it.
+  const PROOF_LIMIT=60;
+  function fillsScreen(node){const r=node.getBoundingClientRect();return r.width>=window.innerWidth*0.9&&r.height>=window.innerHeight*0.9;}
+  function within(el,list){return list.some(one=>isDescendantOf(el,one));}
+  // What lies over the middle of an element, topmost first, down to the element itself; null when that is off screen.
+  function over(el){
+    const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+    if(r.width<=0||r.height<=0||x<0||y<0||x>=window.innerWidth||y>=window.innerHeight)return null;
+    const at=root=>Array.from(root.elementsFromPoint?.(x,y)||[]).flatMap(node=>node.shadowRoot&&node.shadowRoot!==root?[...at(node.shadowRoot).filter(inner=>inner.getRootNode()===node.shadowRoot),node]:[node]);
+    const stack=at(document),end=stack.findIndex(node=>isDescendantOf(el,node)||isDescendantOf(node,el));
+    return end<0?stack:stack.slice(0,end);
+  }
+  function pageProof(nodes,layers){
+    const page=[],covers=new Set();let off=0,under=0;
+    for(const el of nodes){if(page.length>=PROOF_LIMIT)break;if(window.getComputedStyle(el).visibility!=="hidden"&&!within(el,layers)&&over(el))page.push(el);}
+    for(const el of page){
+      let away=false;for(let n=el;n&&!away;n=parentOrHost(n))away=n.getAttribute?.("aria-hidden")==="true"||n.getAttribute?.("inert")!=null;
+      if(away){off++;continue;}
+      const found=over(el).filter(node=>fillsScreen(node)&&!page.some(other=>isDescendantOf(other,node)));
+      if(found.length)under++;for(const node of found)covers.add(node);
+    }
+    return{page,covers:[...covers],off:page.length>0&&off===page.length,blocked:under>page.length/2||under>0&&under+off===page.length};
+  }
+  function ownBackdrop(layer,cover,page){
+    if(isDescendantOf(layer,cover)||isDescendantOf(cover,layer))return true;
+    let top=cover;for(let up=parentOrHost(top);up&&up!==document.body&&!page.some(el=>isDescendantOf(el,up));up=parentOrHost(up))top=up;
+    if(isDescendantOf(layer,top))return true;
+    for(let next=top.nextElementSibling;next;next=next.nextElementSibling){if(isDescendantOf(layer,next))return true;const r=next.getBoundingClientRect();if(r.width>0&&r.height>0)return false;}
+    return false;
+  }
+  function blocksPage(layer,proof,popups){
+    if(proof.off)return true;if(!proof.blocked)return false;
+    const controls=[layer,...layer.querySelectorAll(INTERACTIVE_SELECTOR)],named=new Set(controls.flatMap(controlledIds));
+    // A menu or list in front that this dialog did not open: the backdrop may be there to close that one.
+    if(popups.some(popup=>!isDescendantOf(popup,layer)&&!named.has(popup.getAttribute("id"))&&!over(popup)?.some(fillsScreen)))return false;
+    return proof.covers.some(cover=>ownBackdrop(layer,cover,proof.page)&&controls.some(el=>{const above=over(el);return above&&!above.includes(cover);}));
+  }
+  // Open because the page says so (an expanded button names it), e.g. a popover. It blocks nothing by itself.
+  function namedBy(roots){const ids=new Set();for(const el of collectAcrossOpenRoots("[aria-expanded='true'][aria-controls],[aria-expanded='true'][aria-owns]",roots))for(const id of controlledIds(el))ids.add(id);return ids;}
+  function controlledIds(el){return["aria-controls","aria-owns"].flatMap(key=>(el.getAttribute(key)||"").split(/\s+/).filter(Boolean));}
+  // Some libraries put the role on a wrapper without height; what is in it shows.
+  function isOpen(layer){return isVisible(layer)||roleDialog(layer)&&Array.from(layer.querySelectorAll(INTERACTIVE_SELECTOR)).some(isVisible);}
+  function findLayers(roots,nodes){
+    const shown=collectAcrossOpenRoots(ACTIVE_LAYER_SELECTOR,roots).filter(isOpen),named=namedBy(roots);
+    // Under a dialog that says it is modal the page is blocked anyway: then only its own controls are proof for another.
+    const declared=shown.filter(declaredModal),silent=shown.filter(layer=>!declared.includes(layer)&&!isPopup(layer));
+    const proof=silent.length?pageProof(declared.length?nodes.filter(el=>within(el,declared)):nodes,shown.filter(layer=>!declared.includes(layer))):null;
+    blocking=new Set([...declared,...silent.filter(layer=>blocksPage(layer,proof,shown.filter(isPopup)))]);
+    return shown.filter(layer=>blocking.has(layer)||!roleDialog(layer)||layer.matches("dialog[open]")||named.has(layer.getAttribute("id")));
+  }
+  let blocking=new Set();
+  function isModal(layer){return blocking.has(layer);}
   function topLayer(layers){const z=layer=>{try{return Number.parseInt(window.getComputedStyle(layer).zIndex,10)||0;}catch{return 0;}};return layers.length?layers.reduce((top,layer)=>z(layer)>=z(top)?layer:top):null;}
   // The dialog in front, and what is still reachable besides it: a menu or listbox opened from it that the page put
   // elsewhere in the document. The browser itself makes everything outside a showModal() dialog inert, popups included.
   function openLayers(layers){
     const natives=layers.filter(nativeModal),modal=topLayer(natives.length?natives:layers.filter(isModal)),native=!!modal&&natives.length>0;
-    const active=topLayer(native?layers.filter(layer=>isDescendantOf(layer,modal)):layers);
-    if(!modal||native)return{active,modal,popups:[]};
-    const named=new Set();try{for(const el of modal.querySelectorAll("[aria-controls],[aria-owns]"))for(const key of ["aria-controls","aria-owns"])for(const id of (el.getAttribute(key)||"").split(/\s+/))if(id)named.add(id);}catch{}
-    return{active,modal,popups:layers.filter(layer=>layer.matches(POPUP_SELECTOR)&&(layer===active||named.has(layer.getAttribute("id"))))};
+    if(!modal||native)return{active:topLayer(native?layers.filter(layer=>isDescendantOf(layer,modal)):layers),modal,popups:[]};
+    const named=new Set();try{for(const el of modal.querySelectorAll("[aria-controls],[aria-owns]"))for(const id of controlledIds(el))named.add(id);}catch{}
+    // A popover of the page itself (a chat) is behind the dialog, whatever its z-index; one opened from the dialog is not.
+    const popover=layer=>!isModal(layer)&&!isPopup(layer),opened=layer=>named.has(layer.getAttribute("id"));
+    const active=topLayer(layers.filter(layer=>!popover(layer)||opened(layer)||isDescendantOf(layer,modal)));
+    return{active,modal,popups:layers.filter(layer=>opened(layer)&&!isModal(layer)||layer===active&&isPopup(layer))};
   }
   let reachable=null;
   function isBehindModal(el){return!!reachable&&!reachable.some(layer=>isDescendantOf(el,layer));}
@@ -154,7 +212,7 @@
   function implicitRole(el){const t=el.tagName.toLowerCase();if(t==="a")return "link";if(t==="button")return "button";if(t==="input")return ["checkbox","radio"].includes(el.type)?el.type:"textbox";if(t==="select")return "combobox";if(t==="textarea")return "textbox";return "generic";}
   function extractRawSnapshot(opts={}){
     for(const[rid,node]of registry)if(!node?.isConnected)registry.delete(rid);
-    const roots=collectOpenRoots(document),nodes=collectAcrossOpenRoots(INTERACTIVE_SELECTOR,roots),layers=collectAcrossOpenRoots(ACTIVE_LAYER_SELECTOR,roots).filter(layer=>isVisible(layer));
+    const roots=collectOpenRoots(document),nodes=collectAcrossOpenRoots(INTERACTIVE_SELECTOR,roots),layers=findLayers(roots,nodes);
     const{active,modal,popups}=openLayers(layers);activeLayer=active;reachable=modal?[modal,...popups]:null;
     activeLayerName=layerName(activeLayer);
     const seen=nodes.filter(el=>!isSensitive(el)&&isVisible(el)),max=opts.maxElements||250;

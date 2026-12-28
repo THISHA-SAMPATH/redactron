@@ -8,47 +8,13 @@ import { filterCompletedTargets } from "../src/background/format.js";
 import { planTask } from "../src/taskEngine.js";
 import { getGuidePhase, planStep } from "../src/agentLoop.js";
 import { boot, control, drive, start, waitFor } from "./fixtures/taskWorld.js";
+import { h, read } from "./fixtures/smallDom.js";
 import { PAGE_REASONS } from "../src/userMessages.js";
 
 const source = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-// ---------- a small DOM: enough of selectors for the extractor ----------
-const matchOne = (node, selector) => {
-  const not = /:not\(([^)]*)\)/.exec(selector);
-  if (not && matchOne(node, not[1])) return false;
-  const rest = selector.replace(/:not\([^)]*\)/, ""), tag = /^[a-z][a-z0-9]*/i.exec(rest)?.[0];
-  if (tag && tag.toUpperCase() !== node.tagName) return false;
-  if (rest.includes(":modal") && !node.nativeModal) return false;
-  for (const [, key, value] of rest.matchAll(/\[([\w-]+)(?:=['"]([^'"]*)['"])?\]/g))
-    if (value === undefined ? !(key in node.attrs) : node.attrs[key] !== value) return false;
-  return true;
-};
-function h(tag, attrs = {}, children = [], more = {}) {
-  const node = { tagName: tag.toUpperCase(), attrs, children, nodeType: 1, isConnected: true, parentElement: null, tabIndex: 0, isContentEditable: false, disabled: false, zIndex: "auto", labels: [], ...more };
-  for (const child of children) child.parentElement = node;
-  node.innerText = attrs["aria-label"] || "";
-  node.getAttribute = key => attrs[key] ?? null;
-  node.matches = selector => selector.split(",").some(one => matchOne(node, one.trim()));
-  node.closest = selector => { for (let n = node; n; n = n.parentElement) if (n.matches(selector)) return n; return null; };
-  node.all = () => children.flatMap(child => [child, ...child.all()]);
-  node.querySelectorAll = selector => (selector === "*" ? node.all() : node.all().filter(n => n.matches(selector)));
-  node.querySelector = selector => node.querySelectorAll(selector)[0] || null;
-  node.contains = other => other === node || node.all().includes(other);
-  node.getBoundingClientRect = () => ({ x: 10, y: 10, width: 100, height: 30, right: 110, bottom: 40, top: 10, left: 10 });
-  return node;
-}
 const button = (name, more) => h("button", { "aria-label": name }, [], more);
 const dialog = (children, attrs = {}, more) => h("div", { role: "dialog", "aria-modal": "true", "aria-label": "Newsletter", ...attrs }, children, more);
-async function read(children, opts) {
-  const body = h("body", {}, children);
-  const document = { querySelectorAll: body.querySelectorAll, getElementById: id => body.all().find(n => n.attrs.id === id) || null, title: "Page" };
-  const window = { innerHeight: 800, innerWidth: 1200, Redactron: {}, getComputedStyle: node => ({ display: "block", visibility: node.hidden ? "hidden" : "visible", opacity: "1", zIndex: node.zIndex, cursor: "auto", position: "static" }) };
-  const context = { window, document, location: { origin: "https://a.test", pathname: "/", href: "https://a.test/", hash: "" }, URL };
-  runInNewContext(await source("src/redaction.js"), context);
-  runInNewContext(await source("src/pageStateExtractor.js"), context);
-  const { snapshot } = await window.Redactron.extractSnapshot(opts);
-  return { snapshot, behind: snapshot.elements.filter(el => el.behindModal).map(el => el.accessibleName), names: snapshot.elements.map(el => el.accessibleName) };
-}
 
 describe("extractor: what an open modal dialog blocks", () => {
   it("marks the page behind the dialog, not the dialog's own controls, and drops nothing", async () => {

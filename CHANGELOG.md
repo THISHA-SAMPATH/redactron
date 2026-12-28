@@ -89,7 +89,16 @@
 - Held-out v7: 126 to 136 of 180, covered controls 0/6 to 6/6, wrong picks 40 to 28, no right pick lost (`results/holdout-v7-behind-modal.json`). v6: no pick changed. The v7 captures predate the mark, so `scripts/bench/planCase.mjs` works it out from them by v7's own definition: this checks the planning rule, not the detection, and v7 is tuned against.
 - Tests: `tests/behindModal.test.js` (34), three real-browser tests, mutations M225-M246. M69, M76 and M99 re-anchored. M229, M244 and M180 survived at first; each was a gap in the tests (M180: the new rule covered what its old test relied on). A mutated run now stops at its first failing test. Gates: npm test 855/855, e2e 56/56 (two failed while other checks ran beside them and passed alone), native 16/16 (Chromium), all 146 mutations on the changed files killed (98 others not re-run). `bench:guidance`: no pick changed. Package 43 files, SHA-256 `83e4bcaf...957423`.
 
-**Next.** Dialogs and menus that are not recognised as open.
+**Fixed: dialogs that do not say they are modal** (`src/pageStateExtractor.js`, `src/agentLoop.js`). Only `role="dialog"` with `aria-modal="true"` and `<dialog>` counted. `role="alertdialog"`, the usual role of a delete confirmation, was not recognised at all, so the button behind it could still be proposed and clicked.
+- **What counts as open now.** A dialog (`dialog`, `alertdialog`, `<dialog open>`) that says it is modal, that visibly blocks the page, or that an expanded button names. One on a wrapper without height is found too.
+- **Blocking needs proof:** every control of the page on screen is inert or hidden from assistive technology, or most lie under a backdrop that is this dialog's own (it holds the dialog or comes right before it, and the dialog is above it). A popover, a cookie bar or a chat without one does not stop the guide and is not taken for the dialog.
+- **Popovers.** One about another record leaves out only its own controls. A bare "Continue" in one that names nothing is not proposed, unless it followed the guide's click.
+- Checked on the sites that v7 had found (tuned against, not held-out): Radix Dialog, Alert Dialog and Search are recognised as blocking, Ariakit and tldraw popovers as open; nothing was detected on the seven pages before a click. The Headless UI demo could not be clicked by the script and was not checked.
+- **Still missed:** a `div` dialog without a role, and menus without a role (huggingface.co, vercel.com, Google Translate).
+- Held-out v7 and v6: no pick changed. The v7 captures cannot show this fix: they hold no undetected layer.
+- Tests: `tests/undeclaredDialog.test.js` (32), two real-browser tests, mutations M247-M267. M199, M227, M228 and M243 re-anchored. A first version let a cookie bar or chat take over another dialog's backdrop; found in review, fixed. M252, M260 and M263 survived at first: test gaps, closed. Gates: npm test 887/887, e2e 58/58, native 16/16 (Chromium), all 87 mutations on the two changed files killed, each against the test files that cover it (178 others not re-run). Package 43 files, SHA-256 `23a5b4bc...bdb97e`.
+
+**Next.** Dialogs and menus without a role.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 

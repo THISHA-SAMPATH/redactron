@@ -40,6 +40,8 @@ const SITE = {
   "/badges": page("Badges", `<p id="result">1 badge</p><div role="dialog" aria-modal="true" aria-label="Revoke the badge?"><button type="button" id="no">Keep badge</button> <button type="button" id="yes">Revoke badge now</button></div><script src="/drafts.js"></script>`),
   // A dialog about something else in front of the link the goal needs.
   "/album-list": page("Albums", `<p id="result">3 albums</p><a href="/settings/billing">Billing</a><dialog aria-label="Back up your photos"><button type="button" id="no">Not now</button> <button type="button" id="yes">Continue</button></dialog><script src="/backup.js"></script>`),
+  "/boards": page("Boards", `<p id="result">2 boards</p><button type="button" id="archive">Archive board</button><script src="/boards.js"></script>`),
+  "/boards.js": `document.getElementById("archive").addEventListener("click", () => { document.getElementById("result").textContent = "archived"; });`,
   "/backup.js": `const d = document.querySelector("dialog"); d.showModal(); for (const b of d.querySelectorAll("button")) b.addEventListener("click", () => d.close());`,
   "/drafts.js": `for (const id of ["no", "yes"]) document.getElementById(id).addEventListener("click", () => { document.getElementById("result").textContent = "clicked " + id; document.querySelector("[role=dialog]").remove(); });`
 };
@@ -191,6 +193,21 @@ test("a dialog in front of the page: nothing behind it is asked for; closed by t
     if (await acknowledge.count()) await acknowledge.check();
     await panel.locator("#approve").click();
     await expect.poll(() => new URL(tab.url()).pathname, { timeout: 15_000 }).toBe("/settings/billing");
+  }));
+
+test("a dialog that only has a backdrop opens after the approval was asked for: the click does not go through it", () =>
+  guideOn("/boards", "archive the board", async (panel, tab) => {
+    await panel.locator("#approve").waitFor({ state: "visible", timeout: 20_000 });
+    await tab.evaluate(() => {
+      const add = (css, html, role) => { const d = document.createElement("div"); d.style.cssText = css; d.innerHTML = html; if (role) d.setAttribute("role", role); document.body.append(d); };
+      add("position:fixed;inset:0;background:#0008;z-index:5", "");
+      add("position:fixed;top:200px;left:200px;z-index:6;background:#fff", "<h2>Back up your photos</h2><button>Not now</button>", "alertdialog");
+    });
+    const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
+    if (await acknowledge.count()) await acknowledge.check();
+    await panel.locator("#approve").click();
+    await expect(panel.locator("#task-steps")).toContainText(/dialog is open in front of the page/i, { timeout: 30_000 });
+    await expect(tab.locator("#result")).toHaveText("2 boards");
   }));
 
 test("a confirmation for another person: no approval is asked for it", () =>

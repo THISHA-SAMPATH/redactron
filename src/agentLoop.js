@@ -234,7 +234,7 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   // A bare "Continue" says nothing of what it continues. It counts when the dialog names the goal's thing, names nothing
   // ("Are you sure?"), or followed the guide's last click on this same page; not in a "Back up your photos" that was simply there.
   const lastAction=(sequence.completedSteps||[]).at(-1),followsClick=!!lastAction&&lastAction.pathname===sequence.pathname;
-  const ownDialog=el=>{const words=lowerWords(el.dialogName).filter(w=>!OWN_STOP.has(w)&&!ASKS_ONLY.has(w));return!words.length||followsClick||sharesWord(goalOwnTerms,words)||conceptOverlap(scoringGoal,words.join(" "))>0;};
+  const ownDialog=el=>{const words=lowerWords(el.dialogName).filter(w=>!OWN_STOP.has(w)&&!ASKS_ONLY.has(w));return!words.length&&snapshot.modalOpen!==false||followsClick||sharesWord(goalOwnTerms,words)||conceptOverlap(scoringGoal,words.join(" "))>0;};
   const commitsLayer=index=>{const el=controls[index];if(!requireOwn||!el.inActiveLayer||String(el.role||el.tag||"").toLowerCase()!=="button"&&!(String(el.tag||"").toLowerCase()==="input"&&/^(?:button|submit)$/i.test(el.type||"")))return false;
     return COMMIT_NAME.test(nameOf(index))&&ownDialog(el)||COMMIT_START.test(nameOf(index))&&sharesWord(goalOwnTerms,normalizeName(el.dialogName).split(" "));};
   const layerFit=index=>{const name=nameOf(index);if(action!=="click"||valueHit(index)||commitsLayer(index))return true;if(WAY_OUT.test(name))return dismissing||goalOwnTerms.includes(name);
@@ -254,10 +254,11 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   const anyValueHit=goalValues.size>0&&controls.some((_,index)=>valueHit(index)),valueTypes=new Set([...goalValues].map(token=>token.slice(6).replace(/_\d+\]$/,"")));
   const recordTypes=anyValueHit?valueTypes:snapshot?.valueChecked===true?new Set([...valueTypes].filter(type=>CANONICAL_VALUE.has(type))):new Set();
   const otherRecord=index=>{if(!recordTypes.size||valueHit(index))return false;const el=controls[index];return[...`${el.accessibleName||el.label||""} ${el.item||""}`.matchAll(PAGE_TOKEN)].some(m=>recordTypes.has(m[1]));};
-  // Nothing in such a dialog is proposed, nor what it covers. A menu covers nothing: only its own items are left out.
+  // Nothing in such a dialog is proposed, nor what it covers. A menu or a popover (the page says that no dialog blocks
+  // it) covers nothing: only its own items are left out.
   const layer=action==="click"&&!dismissing?(snapshot?.elements||[]).filter(el=>el.inActiveLayer&&el.dialogName):[];
   const anotherRecord=layer.length>0&&dialogOfAnotherRecord(`${safeGoal} ${sequence.actionText||""}`,String(layer[0].dialogName),Array.isArray(snapshot.rowNames)?snapshot.rowNames:snapshot.elements.filter(el=>!el.inActiveLayer).map(el=>el.item||""),recordTypes,layer.some(el=>Array.isArray(valueMatches[el.rid])&&valueMatches[el.rid].some(m=>m?.field==="dialogName"&&goalValues.has(m.token))));
-  if(anotherRecord&&!layer.some(el=>/^(?:menuitem|option)/i.test(String(el.role||""))))return{action:"unclear",anotherRecord:true,reason:"The open dialog is about another item than the goal's."};
+  if(anotherRecord&&snapshot.modalOpen!==false&&!layer.some(el=>/^(?:menuitem|option)/i.test(String(el.role||""))))return{action:"unclear",anotherRecord:true,reason:"The open dialog is about another item than the goal's."};
   const site=new Set([...address].filter(b=>nameWords.filter(words=>words.some(w=>w===b||w.length>=4&&b.startsWith(w))).length>=SITE_SPREAD)),otherTopic=topicWords.filter(w=>!isSiteWord(w,site)),goalNumbers=scoringGoal.match(/\d+/g)||[];
   const siteOnly=index=>{if(!site.size||!otherTopic.length||otherTopic.length===topicWords.length)return false;const el=controls[index];let path="";try{path=new URL(String(el.destination||"")).pathname;}catch{/* no destination */}
     const own=[...ownWords[index],...(String(el.item||"").toLocaleLowerCase().match(/\p{L}+/gu)||[]),...(path.toLocaleLowerCase().match(/\p{L}+/gu)||[])];
