@@ -15,8 +15,8 @@ const matchOne = (node, selector) => {
 };
 export function h(tag, attrs = {}, children = [], more = {}) {
   const node = { tagName: tag.toUpperCase(), attrs, children, nodeType: 1, isConnected: true, parentElement: null, tabIndex: 0, isContentEditable: false, disabled: false, zIndex: "auto", labels: [], rect: [10, 10, 100, 30], ...more };
-  children.forEach((child, i) => { child.parentElement = node; child.nextElementSibling = children[i + 1] || null; });
-  node.innerText = attrs["aria-label"] || "";
+  children.forEach((child, i) => { child.parentElement = node; child.nextElementSibling = children[i + 1] || null; child.previousElementSibling = children[i - 1] || null; });
+  node.innerText = node.text || attrs["aria-label"] || "";
   node.getAttribute = key => attrs[key] ?? null;
   node.matches = selector => selector.split(",").some(one => matchOne(node, one.trim()));
   node.closest = selector => { for (let n = node; n; n = n.parentElement) if (n.matches(selector)) return n; return null; };
@@ -40,7 +40,7 @@ const stack = (body, x, y) => body.all().map((node, index) => ({ node, index, z:
 export async function read(children, opts) {
   const body = h("body", {}, children);
   const document = { querySelectorAll: body.querySelectorAll, getElementById: id => body.all().find(n => n.attrs.id === id) || null, title: "Page", body, elementsFromPoint: (x, y) => stack(body, x, y) };
-  const window = { innerHeight: 800, innerWidth: 1200, Redactron: {}, getComputedStyle: node => ({ display: "block", visibility: node.hidden ? "hidden" : "visible", opacity: "1", zIndex: node.zIndex, cursor: "auto", pointerEvents: node.noPointer ? "none" : "auto", position: "static" }) };
+  const window = { innerHeight: 800, innerWidth: 1200, Redactron: {}, getComputedStyle: node => ({ display: "block", visibility: node.hidden ? "hidden" : "visible", opacity: node.opacity || "1", backgroundColor: node.background || "rgba(0, 0, 0, 0)", zIndex: node.zIndex, cursor: node.cursor || "auto", pointerEvents: node.noPointer ? "none" : "auto", position: "static" }) };
   const context = { window, document, location: { origin: "https://a.test", pathname: "/", href: "https://a.test/", hash: "" }, URL };
   runInNewContext(await source("src/redaction.js"), context);
   runInNewContext(await source("src/pageStateExtractor.js"), context);

@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/falseFinish.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/dialogRecord.test.js", "tests/behindModal.test.js", "tests/undeclaredDialog.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/falseFinish.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/dialogRecord.test.js", "tests/behindModal.test.js", "tests/undeclaredDialog.test.js", "tests/rolelessDialog.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -587,15 +587,45 @@ const MUTATIONS = [
   { id: "M261", inv: "P28", what: "a popover about another record stops the whole page", file: "src/agentLoop.js",
     find: `anotherRecord&&snapshot.modalOpen!==false&&`, replace: `anotherRecord&&` },
   { id: "M263", inv: "P28", what: "a dialog under the backdrop counts as the one in front", file: "src/pageStateExtractor.js",
-    find: `return above&&!above.includes(cover);`, replace: `return true;` },
+    find: `controls.some(el=>{const above=over(el);return above&&!above.includes(cover);})`, replace: `true` },
   { id: "M264", inv: "P28", what: "a page menu's click-catcher counts as a cookie bar's backdrop", file: "src/pageStateExtractor.js",
-    find: `&&!over(popup)?.some(fillsScreen)))return false;`, replace: `&&false))return false;` },
+    find: `if(foreignPopup(layer,popups,named))return false;`, replace: `` },
   { id: "M265", inv: "P28", what: "a list opened from the dialog hides that the dialog blocks the page", file: "src/pageStateExtractor.js",
     find: `&&!named.has(popup.getAttribute("id"))&&!over`, replace: `&&!over` },
   { id: "M266", inv: "P28", what: "a <dialog> opened with show() over a backdrop blocks nothing", file: "src/pageStateExtractor.js",
     find: `!declared.includes(layer)&&!isPopup(layer)`, replace: `!declared.includes(layer)&&roleDialog(layer)` },
   { id: "M267", inv: "P28", what: "an unnamed popover's Continue is proposed for any goal", file: "src/agentLoop.js",
     find: `return!words.length&&snapshot.modalOpen!==false||`, replace: `return!words.length||` },
+  { id: "M268", inv: "P28", what: "a plain div dialog is not recognised", file: "src/pageStateExtractor.js",
+    find: `front=plain||(`, replace: `front=(` },
+  { id: "M269", inv: "P28", what: "a transparent click-catcher counts as a dialog's backdrop", file: "src/pageStateExtractor.js",
+    find: `alpha>0.05&&`, replace: `` },
+  { id: "M270", inv: "P28", what: "an opaque full-screen view counts as a dialog", file: "src/pageStateExtractor.js",
+    find: `&&alpha<0.98`, replace: `` },
+  { id: "M271", inv: "P28", what: "a backdrop's own opacity is not looked at", file: "src/pageStateExtractor.js",
+    find: `*(Number.parseFloat(s.opacity)||0)`, replace: `` },
+  { id: "M272", inv: "P28", what: "a chat above the backdrop is taken for the dialog", file: "src/pageStateExtractor.js",
+    find: `.find(central)||after.find(node=>!inCorner(node))`, replace: `.reverse()[0]` },
+  { id: "M273", inv: "P28", what: "a backdrop over a few controls makes a dialog", file: "src/pageStateExtractor.js",
+    find: `below.length<=seen.filter(one=>!isDescendantOf(one.el,layer)).length/2`, replace: `false` },
+  { id: "M274", inv: "P28", what: "a chat in the dialog's portal counts as part of the dialog", file: "src/pageStateExtractor.js",
+    find: `for(let top=cover;!layer&&top&&`, replace: `for(let top=parentOrHost(cover);!layer&&top&&` },
+  { id: "M275", inv: "P28", what: "a plain dialog's question or subject is not read when it has no heading", file: "src/pageStateExtractor.js",
+    find: `layer===front&&!layer.getAttribute("role")?line():""`, replace: `""` },
+  { id: "M276", inv: "P28", what: "a dialog over another one is behind it when its z-index is lower", file: "src/pageStateExtractor.js",
+    find: `front||topLayer(layers.filter(isModal))`, replace: `topLayer(layers.filter(isModal))` },
+  { id: "M277", inv: "P28", what: "a dialog before its backdrop in the document is missed", file: "src/pageStateExtractor.js",
+    find: `[...after,...beside("previousElementSibling")].find(central)`, replace: `after.find(central)` },
+  { id: "M278", inv: "P28", what: "a page menu's tinted backdrop makes a chat beside it the dialog", file: "src/pageStateExtractor.js",
+    find: `if(!foreignPopup(`, replace: `if(true||!foreignPopup(` },
+  { id: "M279", inv: "P28", what: "a loading screen with a chat above it counts as a dialog", file: "src/pageStateExtractor.js",
+    find: `after.find(node=>!inCorner(node))`, replace: `after[0]` },
+  { id: "M280", inv: "P28", what: "a dialog whose buttons are wired by script only is missed", file: "src/pageStateExtractor.js",
+    find: `...Array.from(node.querySelectorAll(POINTER_TAGS)).filter(pointerOnly)`, replace: `` },
+  { id: "M281", inv: "P28", what: "a menu in a plain wrapper counts as a dialog", file: "src/pageStateExtractor.js",
+    find: `&&!front.every(el=>within(el,popups))`, replace: `` },
+  { id: "M282", inv: "P28", what: "a dialog is named by its close sign", file: "src/pageStateExtractor.js",
+    find: `/\\p{L}{2}/u.test(text)&&!/^(?:close|back)$/i.test(text)&&`, replace: `` },
 ];
 
 const filters = process.argv.slice(2);

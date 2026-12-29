@@ -195,14 +195,14 @@ test("a dialog in front of the page: nothing behind it is asked for; closed by t
     await expect.poll(() => new URL(tab.url()).pathname, { timeout: 15_000 }).toBe("/settings/billing");
   }));
 
-test("a dialog that only has a backdrop opens after the approval was asked for: the click does not go through it", () =>
+for (const role of ["alertdialog", ""]) test(`a dialog (${role || "plain div"}) with a backdrop opens after the approval was asked for: the click does not go through it`, () =>
   guideOn("/boards", "archive the board", async (panel, tab) => {
     await panel.locator("#approve").waitFor({ state: "visible", timeout: 20_000 });
-    await tab.evaluate(() => {
+    await tab.evaluate(kind => {
       const add = (css, html, role) => { const d = document.createElement("div"); d.style.cssText = css; d.innerHTML = html; if (role) d.setAttribute("role", role); document.body.append(d); };
       add("position:fixed;inset:0;background:#0008;z-index:5", "");
-      add("position:fixed;top:200px;left:200px;z-index:6;background:#fff", "<h2>Back up your photos</h2><button>Not now</button>", "alertdialog");
-    });
+      add("position:fixed;top:200px;left:200px;z-index:6;background:#fff", "<h2>Back up your photos</h2><button>Not now</button>", kind);
+    }, role);
     const acknowledge = panel.getByRole("checkbox", { name: "I reviewed these consequences" });
     if (await acknowledge.count()) await acknowledge.check();
     await panel.locator("#approve").click();

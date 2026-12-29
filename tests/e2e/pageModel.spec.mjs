@@ -141,6 +141,10 @@ test("dialogs that do not say they are modal: only one that blocks the page mark
     "wrapper without height": [board("") + `<div role="dialog" aria-modal="true" aria-label="Delete Apollo?" style="position:relative;z-index:9"><div style="position:fixed;top:200px;left:300px"><button>Delete</button></div></div>`, true, true, true],
     "popover": [board("") + expanded + dialog('role="dialog" id="pop"'), false, true, false],
     "cookie bar": [board("") + dialog('role="dialog"', "bottom:0;left:0;right:0;height:60px"), false, false, false],
+    "plain div beside its backdrop": [board("") + backdrop + dialog(""), true, true, true],
+    "plain div inside its backdrop": [board("") + backdrop.replace("</div>", dialog("") + "</div>"), true, true, true],
+    "plain div, button wired by script": [board("") + backdrop + dialog("").replace("<button>Delete</button>", '<span style="cursor:pointer">Delete</span>'), true, true, true],
+    "plain div, transparent click-catcher": [board("") + backdrop.replace("#0008", "transparent") + dialog(""), false, false, false],
     "full-screen canvas": ['<canvas style="position:fixed;inset:0;width:100%;height:100%"></canvas><div style="position:relative;z-index:1">' + board("") + "</div>" + dialog('role="dialog"'), false, false, false]
   };
   const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });

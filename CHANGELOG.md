@@ -98,7 +98,17 @@
 - Held-out v7 and v6: no pick changed. The v7 captures cannot show this fix: they hold no undetected layer.
 - Tests: `tests/undeclaredDialog.test.js` (32), two real-browser tests, mutations M247-M267. M199, M227, M228 and M243 re-anchored. A first version let a cookie bar or chat take over another dialog's backdrop; found in review, fixed. M252, M260 and M263 survived at first: test gaps, closed. Gates: npm test 887/887, e2e 58/58, native 16/16 (Chromium), all 87 mutations on the two changed files killed, each against the test files that cover it (178 others not re-run). Package 43 files, SHA-256 `23a5b4bc...bdb97e`.
 
-**Next.** Dialogs and menus without a role.
+**Fixed: dialogs that are a plain `div`** (`src/pageStateExtractor.js`). Nothing in their markup says that they are open, so the page behind was still proposed and an approved click went through the backdrop.
+- **The sign is a tinted backdrop** as large as the screen over most of the page's controls. A transparent one (a menu's click-catcher, a layout box), an opaque full-screen view, a loading screen with nothing to use and a menu do not count.
+- **Which element is the dialog:** the backdrop itself when it holds controls, or what lies beside it: in the middle of the screen, or after the backdrop and not in a corner. A header or a chat above the backdrop is not taken for it. Buttons wired up by script only count too.
+- **Its name** is its heading, or else its first line of text that is not a close sign or a button, so the checks for another record and for an unrelated "Continue" work on it.
+- A dialog that lies over another one is the one in front, whatever their z-index.
+- Checked on live sites (tuned against, not held-out): the W3Schools modal, jQuery Modal and Fancybox are now recognised; nothing was detected on 12 pages as loaded.
+- **Still missed:** a backdrop that is transparent, only blurred, or drawn by a pseudo-element or a shadow; menus without a role. A cookie wall with a tinted backdrop now pauses the guide.
+- Held-out v7, v6 and `bench:guidance`: no pick changed; none of them can show this fix.
+- Tests: `tests/rolelessDialog.test.js` (24), four more real-browser cases and one whole guide, mutations M268-M282; M263 and M264 re-anchored. Review found five faults in the first version (a header taken for the dialog, "×" as its name, script-only buttons, a shared portal, a wrapped menu), and the browser suite a sixth (a dialog off the middle was missed). All fixed, each with a test. Gates: npm test 910/910, e2e 59/59, native 16/16 (Chromium), all 43 mutations on the changed file killed, each against the test files that cover it (237 others not re-run). Package 43 files, SHA-256 `7920416d...cd22a3`.
+
+**Next.** Menus without a role.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 

@@ -67,10 +67,6 @@ describe("which dialog blocks the page", () => {
       expect(behind, zIndex).toEqual(expect.arrayContaining(["New board", "Delete board", "OK"]));
     }
   });
-  it("a dialog without a role is missed, but a cookie bar is not taken for it", async () => {
-    const plain = () => h("div", {}, [button("Yes", { rect: [420, 400, 80, 30] })], { rect: [400, 300, 400, 200], zIndex: "6" });
-    for (const zIndex of ["1", "99"]) await notALayer([page(), bar(zIndex), backdrop(), plain()]);
-  });
   it("a cookie bar right after the backdrop: not when it lies under it, nor when the backdrop is a declared dialog's", async () => {
     await notALayer([page(), backdrop(), bar("1")]);
     const { snapshot } = await read([page({}, [button("Share", { rect: [10, 110, 100, 30] }), button("Export", { rect: [10, 160, 100, 30] })]), backdrop(), bar("99"), box({ "aria-modal": "true" })]);

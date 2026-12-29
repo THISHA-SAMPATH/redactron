@@ -21,11 +21,13 @@ Details and case numbers: `docs/research/V7_PREREGISTRATION.md`.
 - **Goals without a known verb are read as a place.** "Ban user 12" has no "the" to mark "ban" as a verb. A dialog or
   page that asks about it does not finish it, but a click that opens a page titled "Ban user 12" can.
 - **An open modal dialog stops the guide until you finish or close it**, unless the goal's control is in it. Redactron
-  does not propose closing it. A cookie bar marked `aria-modal`, or one that puts a backdrop over the page, stops the guide too. Of two
+  does not propose closing it. A cookie bar marked `aria-modal`, or one that puts a tinted backdrop over the page, stops the guide too. Of two
   dialogs that block the page open at once, the one in front is judged by z-index and document order, not by which opened last.
-- **Some dialogs and menus are not recognised as open layers.** A dialog needs `<dialog>` or the role `dialog` or
-  `alertdialog`, and must say it is modal, visibly block the page, or be named by an expanded button. A plain `div` with a
-  backdrop is missed, and controls behind it are still proposed. A menu without `role="menu"` or `role="listbox"`
+- **Some dialogs and menus are not recognised as open layers.** A dialog with a role counts when it
+  says it is modal, visibly blocks the page, or is named by an expanded button. A plain `div` counts only with a tinted
+  backdrop over most of the page's controls: with a transparent or only blurred one, or one drawn by a pseudo-element or
+  a shadow, it is missed, and controls behind it are still proposed. So is a page behind a loading screen. A list without
+  a role that a plain dialog opens elsewhere in the page counts as behind it. A menu without `role="menu"` or `role="listbox"`
   (huggingface.co, vercel.com, Google Translate) is read as part of the page.
 - **"Block" followed by only a phone number is called unclear** once the number is redacted. "Block the number ..." works.
 

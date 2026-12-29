@@ -61,11 +61,42 @@
     for(let next=top.nextElementSibling;next;next=next.nextElementSibling){if(isDescendantOf(layer,next))return true;const r=next.getBoundingClientRect();if(r.width>0&&r.height>0)return false;}
     return false;
   }
+  // A menu or list in front that this dialog did not open: the backdrop may be there to close that one.
+  function foreignPopup(layer,popups,named){return popups.some(popup=>!isDescendantOf(popup,layer)&&!named.has(popup.getAttribute("id"))&&!over(popup)?.some(fillsScreen));}
+  // A dialog that is a plain element: the only sign is a tinted backdrop over most of the page's controls. The tint tells
+  // it from a menu's transparent click-catcher and from a layout box; an opaque view is a page of its own. The dialog is
+  // the backdrop itself when it holds controls, or what lies beside it.
+  function tinted(node){
+    const s=window.getComputedStyle(node),color=String(s.backgroundColor||""),part=/^rgba\(.*,\s*([\d.]+)\)$/.exec(color)||/\/\s*([\d.]+)\)$/.exec(color),alpha=(part?Number(part[1]):1)*(Number.parseFloat(s.opacity)||0);
+    return alpha>0.05&&alpha<0.98;
+  }
+  // All controls in it, also those wired up by script only.
+  function controlsIn(node){return[...node.querySelectorAll(INTERACTIVE_SELECTOR),...Array.from(node.querySelectorAll(POINTER_TAGS)).filter(pointerOnly)];}
+  function plainDialog(nodes,popups){
+    const seen=[];for(const el of nodes){if(seen.length>=PROOF_LIMIT)break;const above=isVisible(el)&&over(el);if(above)seen.push({el,above});}
+    const midX=window.innerWidth/2,midY=window.innerHeight/2;
+    for(const cover of new Set(seen.flatMap(one=>one.above.filter(node=>fillsScreen(node)&&tinted(node))))){
+      const below=seen.filter(one=>one.above.includes(cover)).map(one=>one.el),holdsPage=node=>below.some(el=>isDescendantOf(el,node));
+      // Has a control above the backdrop. A menu in a wrapper is still a menu.
+      const inFront=node=>{const front=controlsIn(node).filter(el=>{const above=isVisible(el)&&over(el);return above&&!above.includes(cover);});return front.length>0&&!front.every(el=>within(el,popups));};
+      // A header or a chat can lie above the backdrop too. The dialog is what lies in the middle of the screen, or what
+      // follows the backdrop and is not in a corner (a drawer, a dialog near the top).
+      const middle=Array.from(document.elementsFromPoint(midX,midY)),central=node=>middle.some(one=>isDescendantOf(one,node));
+      const outer=(at,size)=>Math.abs(at/size-0.5)>0.3,inCorner=node=>{const r=node.getBoundingClientRect();return outer((r.left+r.right)/2,window.innerWidth)&&outer((r.top+r.bottom)/2,window.innerHeight);};
+      let layer=inFront(cover)?cover:null;
+      for(let top=cover;!layer&&top&&top!==document.body&&!holdsPage(top);top=parentOrHost(top)){
+        const beside=step=>{const found=[];for(let node=top[step];node;node=node[step])if(!holdsPage(node)&&inFront(node))found.push(node);return found;};
+        const after=beside("nextElementSibling");layer=[...after,...beside("previousElementSibling")].find(central)||after.find(node=>!inCorner(node))||null;
+      }
+      if(!layer||below.length<=seen.filter(one=>!isDescendantOf(one.el,layer)).length/2)continue;
+      if(!foreignPopup(layer,popups,new Set(Array.from(layer.querySelectorAll("[aria-controls],[aria-owns]")).flatMap(controlledIds))))return layer;
+    }
+    return null;
+  }
   function blocksPage(layer,proof,popups){
     if(proof.off)return true;if(!proof.blocked)return false;
     const controls=[layer,...layer.querySelectorAll(INTERACTIVE_SELECTOR)],named=new Set(controls.flatMap(controlledIds));
-    // A menu or list in front that this dialog did not open: the backdrop may be there to close that one.
-    if(popups.some(popup=>!isDescendantOf(popup,layer)&&!named.has(popup.getAttribute("id"))&&!over(popup)?.some(fillsScreen)))return false;
+    if(foreignPopup(layer,popups,named))return false;
     return proof.covers.some(cover=>ownBackdrop(layer,cover,proof.page)&&controls.some(el=>{const above=over(el);return above&&!above.includes(cover);}));
   }
   // Open because the page says so (an expanded button names it), e.g. a popover. It blocks nothing by itself.
@@ -79,19 +110,23 @@
     const declared=shown.filter(declaredModal),silent=shown.filter(layer=>!declared.includes(layer)&&!isPopup(layer));
     const proof=silent.length?pageProof(declared.length?nodes.filter(el=>within(el,declared)):nodes,shown.filter(layer=>!declared.includes(layer))):null;
     blocking=new Set([...declared,...silent.filter(layer=>blocksPage(layer,proof,shown.filter(isPopup)))]);
+    const plain=plainDialog(blocking.size?nodes.filter(el=>within(el,[...blocking])):nodes,shown.filter(isPopup));
+    // One that lies over another dialog is the one in front, whatever their z-index: it was found by what it covers.
+    front=plain||(declared.length?topLayer(silent.filter(isModal)):null);
+    if(plain){blocking.add(plain);if(!shown.includes(plain))shown.push(plain);}
     return shown.filter(layer=>blocking.has(layer)||!roleDialog(layer)||layer.matches("dialog[open]")||named.has(layer.getAttribute("id")));
   }
-  let blocking=new Set();
+  let blocking=new Set(),front=null;
   function isModal(layer){return blocking.has(layer);}
   function topLayer(layers){const z=layer=>{try{return Number.parseInt(window.getComputedStyle(layer).zIndex,10)||0;}catch{return 0;}};return layers.length?layers.reduce((top,layer)=>z(layer)>=z(top)?layer:top):null;}
   // The dialog in front, and what is still reachable besides it: a menu or listbox opened from it that the page put
   // elsewhere in the document. The browser itself makes everything outside a showModal() dialog inert, popups included.
   function openLayers(layers){
-    const natives=layers.filter(nativeModal),modal=topLayer(natives.length?natives:layers.filter(isModal)),native=!!modal&&natives.length>0;
+    const natives=layers.filter(nativeModal),modal=natives.length?topLayer(natives):front||topLayer(layers.filter(isModal)),native=!!modal&&natives.length>0;
     if(!modal||native)return{active:topLayer(native?layers.filter(layer=>isDescendantOf(layer,modal)):layers),modal,popups:[]};
     const named=new Set();try{for(const el of modal.querySelectorAll("[aria-controls],[aria-owns]"))for(const id of controlledIds(el))named.add(id);}catch{}
     // A popover of the page itself (a chat) is behind the dialog, whatever its z-index; one opened from the dialog is not.
-    const popover=layer=>!isModal(layer)&&!isPopup(layer),opened=layer=>named.has(layer.getAttribute("id"));
+    const popover=layer=>layer!==modal&&!isPopup(layer),opened=layer=>named.has(layer.getAttribute("id"));
     const active=topLayer(layers.filter(layer=>!popover(layer)||opened(layer)||isDescendantOf(layer,modal)));
     return{active,modal,popups:layers.filter(layer=>opened(layer)&&!isModal(layer)||layer===active&&isPopup(layer))};
   }
@@ -194,7 +229,10 @@
     if(!layer)return"";const normalize=value=>String(value||"").replace(/\s+/g," ").trim();
     const labelled=(layer.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean).map(id=>{try{return normalize(layer.getRootNode?.().getElementById?.(id)?.innerText||document.getElementById(id)?.innerText);}catch{return"";}}).join(" ");
     const heading=layer.querySelector?.("h1,h2,h3,h4,h5,h6,[role='heading']");
-    return normalize(layer.getAttribute("aria-label")||labelled||heading?.innerText||heading?.textContent||"").slice(0,120);
+    // A dialog that is a plain element often has no heading either: its first line of text with a word in it that is not a
+    // control's (a close sign, "Close").
+    const line=()=>{const controls=new Set(controlsIn(layer).map(el=>normalize(el.innerText)));return String(layer.innerText||"").split("\n").map(normalize).find(text=>/\p{L}{2}/u.test(text)&&!/^(?:close|back)$/i.test(text)&&!controls.has(text))||"";};
+    return normalize(layer.getAttribute("aria-label")||labelled||heading?.innerText||heading?.textContent||(layer===front&&!layer.getAttribute("role")?line():"")).slice(0,120);
   }
   function describeElement(el){
     let rid=ridOf.get(el);if(!rid||registry.get(rid)!==el){if(idCounter>=99999999)idCounter=0;rid=`r${idCounter++}`;ridOf.set(el,rid);}registry.set(rid,el);const rect=el.getBoundingClientRect();
