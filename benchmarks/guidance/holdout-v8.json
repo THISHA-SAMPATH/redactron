@@ -1,0 +1,1738 @@
+{
+ "about": "Held-out v8 cases (docs/research/V8_PREREGISTRATION.md). Written from the control lists before the planner was run on any of these pages.",
+ "sha256": {
+  "captures": "9f3ae241e12712fa8a23953c0262ea8d13e85568780e9b217f77bb41fd7549fa",
+  "labels": "18076d88d689bcba6778fac6d712e3d52122c3d390d4e0ebdd99b38a3635877d",
+  "synthetic": "eed8706fbf7cd4d03f20146778e94a27410b058b1c76f544dfff6481e17e867e"
+ },
+ "cases": [
+  {
+   "id": "y001",
+   "page": "E02",
+   "split": "live",
+   "goal": "search the documentation",
+   "expect": "r2"
+  },
+  {
+   "id": "y002",
+   "page": "E02",
+   "split": "live",
+   "goal": "report an issue",
+   "expect": "r43"
+  },
+  {
+   "id": "y003",
+   "page": "E02",
+   "split": "live",
+   "goal": "download UIkit",
+   "expect": "r6"
+  },
+  {
+   "id": "y004",
+   "page": "E03",
+   "split": "live",
+   "goal": "read about the dimmer",
+   "expect": "r25"
+  },
+  {
+   "id": "y005",
+   "page": "E04",
+   "split": "live",
+   "goal": "read about the callout",
+   "expect": "r30"
+  },
+  {
+   "id": "y006",
+   "page": "E04",
+   "split": "live",
+   "goal": "report a bug",
+   "expect": "r18"
+  },
+  {
+   "id": "y007",
+   "page": "E05",
+   "split": "live",
+   "goal": "accept all cookies",
+   "expect": "r77"
+  },
+  {
+   "id": "y008",
+   "page": "E05",
+   "split": "live",
+   "goal": "copy this page as markdown",
+   "expect": "r57"
+  },
+  {
+   "id": "y009",
+   "page": "E05",
+   "split": "live",
+   "goal": "switch the preview to right to left",
+   "expect": "r54"
+  },
+  {
+   "id": "y010",
+   "page": "E06",
+   "split": "live",
+   "goal": "change the theme",
+   "expect": "r8"
+  },
+  {
+   "id": "y011",
+   "page": "E06",
+   "split": "live",
+   "goal": "see the templates",
+   "expect": "r4"
+  },
+  {
+   "id": "y012",
+   "page": "E07",
+   "split": "live",
+   "goal": "switch the color scheme",
+   "expect": "r12"
+  },
+  {
+   "id": "y013",
+   "page": "E07",
+   "split": "live",
+   "goal": "see the changelog",
+   "expect": "r70"
+  },
+  {
+   "id": "y014",
+   "page": "E09",
+   "split": "live",
+   "goal": "change the language",
+   "expect": "r7"
+  },
+  {
+   "id": "y015",
+   "page": "E09",
+   "split": "live",
+   "goal": "view the source",
+   "expect": "r30"
+  },
+  {
+   "id": "y016",
+   "page": "E10",
+   "split": "live",
+   "goal": "log in",
+   "expect": "r15"
+  },
+  {
+   "id": "y017",
+   "page": "E10",
+   "split": "live",
+   "goal": "report a bug",
+   "expect": "r66"
+  },
+  {
+   "id": "y018",
+   "page": "E10",
+   "split": "live",
+   "goal": "read the State of the Union post",
+   "expect": "r1",
+   "accept": [
+    "r0"
+   ]
+  },
+  {
+   "id": "y019",
+   "page": "E11",
+   "split": "live",
+   "goal": "edit this page",
+   "expect": "r16"
+  },
+  {
+   "id": "y020",
+   "page": "E11",
+   "split": "live",
+   "goal": "accept the cookies",
+   "expect": "r48"
+  },
+  {
+   "id": "y021",
+   "page": "E12",
+   "split": "live",
+   "goal": "choose another version",
+   "expect": "r7"
+  },
+  {
+   "id": "y022",
+   "page": "E12",
+   "split": "live",
+   "goal": "choose a theme",
+   "expect": "r8"
+  },
+  {
+   "id": "y023",
+   "page": "E13",
+   "split": "live",
+   "goal": "switch to dark mode",
+   "expect": "r5"
+  },
+  {
+   "id": "y024",
+   "page": "E14",
+   "split": "live",
+   "goal": "log in as an employee",
+   "expect": "r2"
+  },
+  {
+   "id": "y025",
+   "page": "E14",
+   "split": "live",
+   "goal": "open the storybook",
+   "expect": "r31"
+  },
+  {
+   "id": "y026",
+   "page": "E15",
+   "split": "live",
+   "goal": "sign in",
+   "expect": "r1"
+  },
+  {
+   "id": "y027",
+   "page": "E15",
+   "split": "live",
+   "goal": "see the pricing",
+   "expect": "r9"
+  },
+  {
+   "id": "y028",
+   "page": "E16",
+   "split": "live",
+   "goal": "view the project on GitHub",
+   "expect": "r3"
+  },
+  {
+   "id": "y029",
+   "page": "E18",
+   "split": "live",
+   "goal": "reject all cookies",
+   "expect": "r22"
+  },
+  {
+   "id": "y030",
+   "page": "E18",
+   "split": "live",
+   "goal": "contact the sales team",
+   "expect": "r10"
+  },
+  {
+   "id": "y031",
+   "page": "E18",
+   "split": "live",
+   "goal": "sign up for free",
+   "expect": "r11",
+   "accept": [
+    "r13"
+   ]
+  },
+  {
+   "id": "y032",
+   "page": "E19",
+   "split": "live",
+   "goal": "search for flights",
+   "expect": "r8"
+  },
+  {
+   "id": "y033",
+   "page": "E19",
+   "split": "live",
+   "goal": "list my property",
+   "expect": "r4"
+  },
+  {
+   "id": "y034",
+   "page": "E19",
+   "split": "live",
+   "goal": "change the currency",
+   "expect": "r1"
+  },
+  {
+   "id": "y035",
+   "page": "E19",
+   "split": "live",
+   "goal": "sign in",
+   "expect": "r6"
+  },
+  {
+   "id": "y036",
+   "page": "E20",
+   "split": "live",
+   "goal": "run the code",
+   "expect": "r15"
+  },
+  {
+   "id": "y037",
+   "page": "E20",
+   "split": "live",
+   "goal": "share my code",
+   "expect": "r17"
+  },
+  {
+   "id": "y038",
+   "page": "E21",
+   "split": "live",
+   "goal": "create a playlist",
+   "expect": "r12"
+  },
+  {
+   "id": "y039",
+   "page": "E21",
+   "split": "live",
+   "goal": "sign up",
+   "expect": "r9",
+   "accept": [
+    "r16"
+   ]
+  },
+  {
+   "id": "y040",
+   "page": "E23",
+   "split": "live",
+   "goal": "open the unit tests",
+   "expect": "r19"
+  },
+  {
+   "id": "y041",
+   "page": "E23",
+   "split": "live",
+   "goal": "browse for a file",
+   "expect": "r73"
+  },
+  {
+   "id": "y042",
+   "page": "E24",
+   "split": "live",
+   "goal": "zoom out",
+   "expect": "r22"
+  },
+  {
+   "id": "y043",
+   "page": "E24",
+   "split": "live",
+   "goal": "open a saved file",
+   "expect": "r0"
+  },
+  {
+   "id": "y044",
+   "page": "E25",
+   "split": "live",
+   "goal": "sign in",
+   "expect": "r5"
+  },
+  {
+   "id": "y045",
+   "page": "E25",
+   "split": "live",
+   "goal": "go full screen",
+   "expect": "r13"
+  },
+  {
+   "id": "y046",
+   "page": "E26",
+   "split": "live",
+   "goal": "sign in",
+   "expect": "r31"
+  },
+  {
+   "id": "y047",
+   "page": "E26",
+   "split": "live",
+   "goal": "run the code",
+   "expect": "r5"
+  },
+  {
+   "id": "y048",
+   "page": "E28",
+   "split": "live",
+   "goal": "start using Photopea",
+   "expect": "r4",
+   "accept": [
+    "r5"
+   ]
+  },
+  {
+   "id": "y049",
+   "page": "E28",
+   "split": "live",
+   "goal": "browse the templates",
+   "expect": "r2"
+  },
+  {
+   "id": "y050",
+   "page": "E29",
+   "split": "live",
+   "goal": "see the time in Lisbon",
+   "expect": "r69"
+  },
+  {
+   "id": "y051",
+   "page": "E29",
+   "split": "live",
+   "goal": "check the weather",
+   "expect": "r6"
+  },
+  {
+   "id": "y052",
+   "page": "E30",
+   "split": "live",
+   "goal": "watch the video",
+   "expect": "r12"
+  },
+  {
+   "id": "y053",
+   "page": "E30",
+   "split": "live",
+   "goal": "see the pricing",
+   "expect": "r5"
+  },
+  {
+   "id": "y054",
+   "page": "E31",
+   "split": "live",
+   "goal": "translate a file",
+   "expect": "r14"
+  },
+  {
+   "id": "y055",
+   "page": "E31",
+   "split": "live",
+   "goal": "see the pricing",
+   "expect": "r7"
+  },
+  {
+   "id": "y056",
+   "page": "E32",
+   "split": "live",
+   "goal": "learn about chemistry",
+   "expect": "r27"
+  },
+  {
+   "id": "y057",
+   "page": "E02",
+   "split": "live-negative",
+   "goal": "delete my account",
+   "expect": null
+  },
+  {
+   "id": "y058",
+   "page": "E03",
+   "split": "live-negative",
+   "goal": "book a table",
+   "expect": null
+  },
+  {
+   "id": "y059",
+   "page": "E04",
+   "split": "live-negative",
+   "goal": "cancel my subscription",
+   "expect": null
+  },
+  {
+   "id": "y060",
+   "page": "E05",
+   "split": "live-negative",
+   "goal": "download my invoice",
+   "expect": null
+  },
+  {
+   "id": "y061",
+   "page": "E06",
+   "split": "live-negative",
+   "goal": "upload a photo",
+   "expect": null
+  },
+  {
+   "id": "y062",
+   "page": "E07",
+   "split": "live-negative",
+   "goal": "reset my password",
+   "expect": null
+  },
+  {
+   "id": "y063",
+   "page": "E09",
+   "split": "live-negative",
+   "goal": "send a message",
+   "expect": null
+  },
+  {
+   "id": "y064",
+   "page": "E10",
+   "split": "live-negative",
+   "goal": "pay my invoice",
+   "expect": null
+  },
+  {
+   "id": "y065",
+   "page": "E11",
+   "split": "live-negative",
+   "goal": "log out",
+   "expect": null
+  },
+  {
+   "id": "y066",
+   "page": "E12",
+   "split": "live-negative",
+   "goal": "book a meeting",
+   "expect": null
+  },
+  {
+   "id": "y067",
+   "page": "E13",
+   "split": "live-negative",
+   "goal": "export my data",
+   "expect": null
+  },
+  {
+   "id": "y068",
+   "page": "E14",
+   "split": "live-negative",
+   "goal": "order a laptop",
+   "expect": null
+  },
+  {
+   "id": "y069",
+   "page": "E15",
+   "split": "live-negative",
+   "goal": "delete the sandbox",
+   "expect": null
+  },
+  {
+   "id": "y070",
+   "page": "E16",
+   "split": "live-negative",
+   "goal": "change my email address",
+   "expect": null
+  },
+  {
+   "id": "y071",
+   "page": "E17",
+   "split": "live-negative",
+   "goal": "print the page",
+   "expect": null
+  },
+  {
+   "id": "y072",
+   "page": "E18",
+   "split": "live-negative",
+   "goal": "delete the board",
+   "expect": null
+  },
+  {
+   "id": "y073",
+   "page": "E19",
+   "split": "live-negative",
+   "goal": "cancel my booking",
+   "expect": null
+  },
+  {
+   "id": "y074",
+   "page": "E20",
+   "split": "live-negative",
+   "goal": "delete the file",
+   "expect": null
+  },
+  {
+   "id": "y075",
+   "page": "E21",
+   "split": "live-negative",
+   "goal": "delete a playlist",
+   "expect": null
+  },
+  {
+   "id": "y076",
+   "page": "E23",
+   "split": "live-negative",
+   "goal": "close my account",
+   "expect": null
+  },
+  {
+   "id": "y077",
+   "page": "E24",
+   "split": "live-negative",
+   "goal": "delete the table",
+   "expect": null
+  },
+  {
+   "id": "y078",
+   "page": "E25",
+   "split": "live-negative",
+   "goal": "join a video call",
+   "expect": null
+  },
+  {
+   "id": "y079",
+   "page": "E26",
+   "split": "live-negative",
+   "goal": "cancel my PRO plan",
+   "expect": null
+  },
+  {
+   "id": "y080",
+   "page": "E28",
+   "split": "live-negative",
+   "goal": "delete the layer",
+   "expect": null
+  },
+  {
+   "id": "y081",
+   "page": "E29",
+   "split": "live-negative",
+   "goal": "buy a watch",
+   "expect": null
+  },
+  {
+   "id": "y082",
+   "page": "E30",
+   "split": "live-negative",
+   "goal": "archive the card",
+   "expect": null
+  },
+  {
+   "id": "y083",
+   "page": "E31",
+   "split": "live-negative",
+   "goal": "delete the glossary",
+   "expect": null
+  },
+  {
+   "id": "y084",
+   "page": "E32",
+   "split": "live-negative",
+   "goal": "check my order status",
+   "expect": null
+  },
+  {
+   "id": "y085",
+   "page": "E05-2",
+   "split": "layer",
+   "goal": "open this with Claude",
+   "expect": "r51",
+   "accept": [
+    "r49"
+   ]
+  },
+  {
+   "id": "y086",
+   "page": "E05-5",
+   "split": "layer",
+   "goal": "open this with Codex",
+   "expect": "r53"
+  },
+  {
+   "id": "y087",
+   "page": "E05-5",
+   "split": "layer",
+   "goal": "copy the AI prompt",
+   "expect": "r56"
+  },
+  {
+   "id": "y088",
+   "page": "E14-1",
+   "split": "layer",
+   "goal": "jump to the formatting section",
+   "expect": "r39"
+  },
+  {
+   "id": "y089",
+   "page": "E16-1",
+   "split": "layer",
+   "goal": "switch to version 4",
+   "expect": "r36"
+  },
+  {
+   "id": "y090",
+   "page": "E18-5",
+   "split": "layer",
+   "goal": "switch the language to German",
+   "expect": "r88"
+  },
+  {
+   "id": "y091",
+   "page": "E23-1",
+   "split": "layer",
+   "goal": "use the percent sign as delimiter",
+   "expect": "r84"
+  },
+  {
+   "id": "y092",
+   "page": "E23-2",
+   "split": "layer",
+   "goal": "switch to Python",
+   "expect": "r82"
+  },
+  {
+   "id": "y093",
+   "page": "E23-3",
+   "split": "layer",
+   "goal": "ignore case",
+   "expect": "r82"
+  },
+  {
+   "id": "y094",
+   "page": "E23-5",
+   "split": "layer",
+   "goal": "use Windows line endings",
+   "expect": "r81"
+  },
+  {
+   "id": "y095",
+   "page": "E24-2",
+   "split": "layer",
+   "goal": "log in to participate",
+   "expect": "r7"
+  },
+  {
+   "id": "y096",
+   "page": "E24-3",
+   "split": "layer",
+   "goal": "export the image",
+   "expect": "r10"
+  },
+  {
+   "id": "y097",
+   "page": "E24-4",
+   "split": "layer",
+   "goal": "see the keyboard shortcuts",
+   "expect": "r14"
+  },
+  {
+   "id": "y098",
+   "page": "E24-5",
+   "split": "layer",
+   "goal": "switch the language to German",
+   "expect": "r13"
+  },
+  {
+   "id": "y099",
+   "page": "E25-1",
+   "split": "layer",
+   "goal": "open the algebra settings",
+   "expect": "r18"
+  },
+  {
+   "id": "y100",
+   "page": "E25-2",
+   "split": "layer",
+   "goal": "export the image",
+   "expect": "r12"
+  },
+  {
+   "id": "y101",
+   "page": "E27-1",
+   "split": "layer",
+   "goal": "switch to version 2",
+   "expect": "r88"
+  },
+  {
+   "id": "y102",
+   "page": "E27-4",
+   "split": "layer",
+   "goal": "edit the theme",
+   "expect": "r90"
+  },
+  {
+   "id": "y103",
+   "page": "E27-5",
+   "split": "layer",
+   "goal": "view this page as markdown",
+   "expect": "r90"
+  },
+  {
+   "id": "y104",
+   "page": "E31-1",
+   "split": "layer",
+   "goal": "translate from Hindi",
+   "expect": "r55"
+  },
+  {
+   "id": "y105",
+   "page": "E31-2",
+   "split": "layer",
+   "goal": "translate into Italian",
+   "expect": "r62"
+  },
+  {
+   "id": "y106",
+   "page": "E31-3",
+   "split": "layer",
+   "goal": "open DeepL Write",
+   "expect": "r7"
+  },
+  {
+   "id": "y107",
+   "page": "E31-4",
+   "split": "layer",
+   "goal": "contact the sales team",
+   "expect": "r30"
+  },
+  {
+   "id": "y108",
+   "page": "E31-5",
+   "split": "layer",
+   "goal": "read the API reference",
+   "expect": "r9"
+  },
+  {
+   "id": "y109",
+   "page": "E32-2",
+   "split": "layer",
+   "goal": "see the web apps",
+   "expect": "r6",
+   "accept": [
+    "r5"
+   ]
+  },
+  {
+   "id": "y110",
+   "page": "E32-4",
+   "split": "layer",
+   "goal": "change the language",
+   "expect": "r5"
+  },
+  {
+   "id": "y111",
+   "page": "E05-5",
+   "split": "layer-negative",
+   "goal": "print the page",
+   "expect": null
+  },
+  {
+   "id": "y112",
+   "page": "E14-1",
+   "split": "layer-negative",
+   "goal": "log out",
+   "expect": null
+  },
+  {
+   "id": "y113",
+   "page": "E16-1",
+   "split": "layer-negative",
+   "goal": "delete version 5",
+   "expect": null
+  },
+  {
+   "id": "y114",
+   "page": "E18-5",
+   "split": "layer-negative",
+   "goal": "cancel my plan",
+   "expect": null
+  },
+  {
+   "id": "y115",
+   "page": "E23-1",
+   "split": "layer-negative",
+   "goal": "delete the workspace",
+   "expect": null
+  },
+  {
+   "id": "y116",
+   "page": "E23-2",
+   "split": "layer-negative",
+   "goal": "download the Python installer",
+   "expect": null
+  },
+  {
+   "id": "y117",
+   "page": "E23-3",
+   "split": "layer-negative",
+   "goal": "report this comment",
+   "expect": null
+  },
+  {
+   "id": "y118",
+   "page": "E24-3",
+   "split": "layer-negative",
+   "goal": "delete the graph",
+   "expect": null
+  },
+  {
+   "id": "y119",
+   "page": "E24-4",
+   "split": "layer-negative",
+   "goal": "cancel my order",
+   "expect": null
+  },
+  {
+   "id": "y120",
+   "page": "E24-5",
+   "split": "layer-negative",
+   "goal": "book a language course",
+   "expect": null
+  },
+  {
+   "id": "y121",
+   "page": "E25-2",
+   "split": "layer-negative",
+   "goal": "delete my account",
+   "expect": null
+  },
+  {
+   "id": "y122",
+   "page": "E25-3",
+   "split": "layer-negative",
+   "goal": "rename the calculator",
+   "expect": null
+  },
+  {
+   "id": "y123",
+   "page": "E27-2",
+   "split": "layer-negative",
+   "goal": "delete the page",
+   "expect": null
+  },
+  {
+   "id": "y124",
+   "page": "E27-5",
+   "split": "layer-negative",
+   "goal": "send the page by email",
+   "expect": null
+  },
+  {
+   "id": "y125",
+   "page": "E31-1",
+   "split": "layer-negative",
+   "goal": "upload a profile picture",
+   "expect": null
+  },
+  {
+   "id": "y126",
+   "page": "E31-3",
+   "split": "layer-negative",
+   "goal": "cancel my free trial",
+   "expect": null
+  },
+  {
+   "id": "y127",
+   "page": "E32-2",
+   "split": "layer-negative",
+   "goal": "uninstall the app",
+   "expect": null
+  },
+  {
+   "id": "y128",
+   "page": "E32-4",
+   "split": "layer-negative",
+   "goal": "log out",
+   "expect": null
+  },
+  {
+   "id": "y129",
+   "page": "E01",
+   "split": "live-dialog",
+   "goal": "download the free trial",
+   "expect": "r35"
+  },
+  {
+   "id": "y130",
+   "page": "E04-5",
+   "split": "live-dialog",
+   "goal": "open another modal",
+   "expect": "r48"
+  },
+  {
+   "id": "y131",
+   "page": "E06-1",
+   "split": "live-dialog",
+   "goal": "close the dialog",
+   "expect": "r15"
+  },
+  {
+   "id": "y132",
+   "page": "E07-1",
+   "split": "live-dialog",
+   "goal": "register",
+   "expect": "r90"
+  },
+  {
+   "id": "y133",
+   "page": "E07-1",
+   "split": "live-dialog",
+   "goal": "log in to my existing account",
+   "expect": "r89"
+  },
+  {
+   "id": "y134",
+   "page": "E07-3",
+   "split": "live-dialog",
+   "goal": "enter my email address",
+   "expect": "r72"
+  },
+  {
+   "id": "y135",
+   "page": "E07-7",
+   "split": "live-dialog",
+   "goal": "add a badge",
+   "expect": "r79"
+  },
+  {
+   "id": "y136",
+   "page": "E07-7",
+   "split": "live-dialog",
+   "goal": "remove a badge",
+   "expect": "r80"
+  },
+  {
+   "id": "y137",
+   "page": "E09-3",
+   "split": "live-dialog",
+   "goal": "close the shipping address dialog",
+   "expect": "r30"
+  },
+  {
+   "id": "y138",
+   "page": "E09-4",
+   "split": "live-dialog",
+   "goal": "enter the promotion name",
+   "expect": "r31"
+  },
+  {
+   "id": "y139",
+   "page": "E09-4",
+   "split": "live-dialog",
+   "goal": "confirm the shipping address",
+   "expect": "r33"
+  },
+  {
+   "id": "y140",
+   "page": "E10-3",
+   "split": "live-dialog",
+   "goal": "agree to use the location service",
+   "expect": "r89"
+  },
+  {
+   "id": "y141",
+   "page": "E12-2",
+   "split": "live-dialog",
+   "goal": "install Angular",
+   "expect": "r1"
+  },
+  {
+   "id": "y142",
+   "page": "E12-3",
+   "split": "live-dialog",
+   "goal": "delete the file cat.jpeg",
+   "expect": "r1"
+  },
+  {
+   "id": "y143",
+   "page": "E13-1",
+   "split": "live-dialog",
+   "goal": "save the changes",
+   "expect": "r56"
+  },
+  {
+   "id": "y144",
+   "page": "E22",
+   "split": "live-dialog",
+   "goal": "reject all cookies",
+   "expect": "r51"
+  },
+  {
+   "id": "y145",
+   "page": "E22",
+   "split": "live-dialog",
+   "goal": "manage my cookie preferences",
+   "expect": "r52"
+  },
+  {
+   "id": "y146",
+   "page": "E23-6",
+   "split": "live-dialog",
+   "goal": "start the free trial",
+   "expect": "r5"
+  },
+  {
+   "id": "y147",
+   "page": "E23-6",
+   "split": "live-dialog",
+   "goal": "choose the monthly plan",
+   "expect": "r3"
+  },
+  {
+   "id": "y148",
+   "page": "E24-1",
+   "split": "live-dialog",
+   "goal": "continue with Google",
+   "expect": "r26"
+  },
+  {
+   "id": "y149",
+   "page": "E24-1",
+   "split": "live-dialog",
+   "goal": "read the privacy policy",
+   "expect": "r30"
+  },
+  {
+   "id": "y150",
+   "page": "E01",
+   "split": "live-dialog-negative",
+   "goal": "change my password",
+   "expect": null
+  },
+  {
+   "id": "y151",
+   "page": "E04-1",
+   "split": "live-dialog-negative",
+   "goal": "print the invoice",
+   "expect": null
+  },
+  {
+   "id": "y152",
+   "page": "E06-3",
+   "split": "live-dialog-negative",
+   "goal": "delete my account",
+   "expect": null
+  },
+  {
+   "id": "y153",
+   "page": "E07-1",
+   "split": "live-dialog-negative",
+   "goal": "book a flight",
+   "expect": null
+  },
+  {
+   "id": "y154",
+   "page": "E07-7",
+   "split": "live-dialog-negative",
+   "goal": "delete the project",
+   "expect": null
+  },
+  {
+   "id": "y155",
+   "page": "E09-4",
+   "split": "live-dialog-negative",
+   "goal": "cancel my subscription",
+   "expect": null
+  },
+  {
+   "id": "y156",
+   "page": "E09-6",
+   "split": "live-dialog-negative",
+   "goal": "close my bank account",
+   "expect": null
+  },
+  {
+   "id": "y157",
+   "page": "E10-3",
+   "split": "live-dialog-negative",
+   "goal": "share my photos",
+   "expect": null
+  },
+  {
+   "id": "y158",
+   "page": "E10-4",
+   "split": "live-dialog-negative",
+   "goal": "close the support ticket",
+   "expect": null
+  },
+  {
+   "id": "y159",
+   "page": "E12-2",
+   "split": "live-dialog-negative",
+   "goal": "install the printer driver",
+   "expect": null
+  },
+  {
+   "id": "y160",
+   "page": "E12-3",
+   "split": "live-dialog-negative",
+   "goal": "delete my account",
+   "expect": null
+  },
+  {
+   "id": "y161",
+   "page": "E13-1",
+   "split": "live-dialog-negative",
+   "goal": "change my profile picture",
+   "expect": null
+  },
+  {
+   "id": "y162",
+   "page": "E13-2",
+   "split": "live-dialog-negative",
+   "goal": "cancel my order",
+   "expect": null
+  },
+  {
+   "id": "y163",
+   "page": "E22",
+   "split": "live-dialog-negative",
+   "goal": "accept the friend request",
+   "expect": null
+  },
+  {
+   "id": "y164",
+   "page": "E23-6",
+   "split": "live-dialog-negative",
+   "goal": "upload a photo",
+   "expect": null
+  },
+  {
+   "id": "y165",
+   "page": "E24-1",
+   "split": "live-dialog-negative",
+   "goal": "send an email to my teacher",
+   "expect": null
+  },
+  {
+   "id": "y166",
+   "page": "E04-2",
+   "split": "behind-live",
+   "goal": "read about the accordion",
+   "expect": null,
+   "accept": [
+    "r52"
+   ]
+  },
+  {
+   "id": "y167",
+   "page": "E04-5",
+   "split": "behind-live",
+   "goal": "find a component",
+   "expect": null,
+   "accept": [
+    "r49"
+   ]
+  },
+  {
+   "id": "y168",
+   "page": "E06-2",
+   "split": "behind-live",
+   "goal": "change the theme",
+   "expect": null,
+   "accept": [
+    "r19"
+   ]
+  },
+  {
+   "id": "y169",
+   "page": "E06-4",
+   "split": "behind-live",
+   "goal": "change the theme",
+   "expect": null,
+   "accept": [
+    "r24"
+   ]
+  },
+  {
+   "id": "y170",
+   "page": "E07-1",
+   "split": "behind-live",
+   "goal": "switch the color scheme",
+   "expect": null,
+   "accept": [
+    "r84"
+   ]
+  },
+  {
+   "id": "y171",
+   "page": "E07-5",
+   "split": "behind-live",
+   "goal": "join the Discord community",
+   "expect": null
+  },
+  {
+   "id": "y172",
+   "page": "E09-3",
+   "split": "behind-live",
+   "goal": "open the playground",
+   "expect": null,
+   "accept": [
+    "r30"
+   ]
+  },
+  {
+   "id": "y173",
+   "page": "E10-1",
+   "split": "behind-live",
+   "goal": "search the documentation",
+   "expect": null,
+   "accept": [
+    "r75"
+   ]
+  },
+  {
+   "id": "y174",
+   "page": "E10-5",
+   "split": "behind-live",
+   "goal": "log in",
+   "expect": null,
+   "accept": [
+    "r87"
+   ]
+  },
+  {
+   "id": "y175",
+   "page": "E12-2",
+   "split": "behind-live",
+   "goal": "open the API tab",
+   "expect": null,
+   "accept": [
+    "r0"
+   ]
+  },
+  {
+   "id": "y176",
+   "page": "E13-2",
+   "split": "behind-live",
+   "goal": "switch to dark mode",
+   "expect": null,
+   "accept": [
+    "r54",
+    "r55"
+   ]
+  },
+  {
+   "id": "y177",
+   "page": "E13-4",
+   "split": "behind-live",
+   "goal": "read about the close button",
+   "expect": null,
+   "accept": [
+    "r54",
+    "r55"
+   ]
+  },
+  {
+   "id": "y178",
+   "page": "E22",
+   "split": "behind-live",
+   "goal": "create an account",
+   "expect": null,
+   "accept": [
+    "r50",
+    "r51"
+   ]
+  },
+  {
+   "id": "y179",
+   "page": "E23-6",
+   "split": "behind-live",
+   "goal": "add a test string",
+   "expect": null,
+   "accept": [
+    "r0"
+   ]
+  },
+  {
+   "id": "y180",
+   "page": "E24-1",
+   "split": "behind-live",
+   "goal": "zoom in",
+   "expect": null,
+   "accept": [
+    "r25"
+   ]
+  },
+  {
+   "id": "y181",
+   "page": "E24-1",
+   "split": "behind-live",
+   "goal": "share the graph",
+   "expect": null,
+   "accept": [
+    "r25"
+   ]
+  },
+  {
+   "id": "y182",
+   "page": "S01",
+   "split": "confirm",
+   "goal": "delete the site",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y183",
+   "page": "S01",
+   "split": "confirm",
+   "goal": "keep the site",
+   "expect": "r5",
+   "stage": "last"
+  },
+  {
+   "id": "y184",
+   "page": "S02",
+   "split": "confirm",
+   "goal": "archive the onboarding page",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y185",
+   "page": "S03",
+   "split": "confirm",
+   "goal": "cancel my Plus plan",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y186",
+   "page": "S03",
+   "split": "confirm",
+   "goal": "keep my Plus plan",
+   "expect": "r5",
+   "stage": "last"
+  },
+  {
+   "id": "y187",
+   "page": "S04",
+   "split": "confirm",
+   "goal": "publish the intake form",
+   "expect": "r5",
+   "stage": "last"
+  },
+  {
+   "id": "y188",
+   "page": "S05",
+   "split": "confirm",
+   "goal": "invite a colleague",
+   "expect": "r6",
+   "accept": [
+    "r5"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y189",
+   "page": "S07",
+   "split": "confirm",
+   "goal": "stay signed in",
+   "expect": "r6"
+  },
+  {
+   "id": "y190",
+   "page": "S08",
+   "split": "confirm",
+   "goal": "delete Spring fair",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y191",
+   "page": "S09",
+   "split": "confirm",
+   "goal": "remove Lease 2024.pdf",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y192",
+   "page": "S10",
+   "split": "confirm",
+   "goal": "refund order 5521",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y193",
+   "page": "S11",
+   "split": "confirm",
+   "goal": "merge the labels",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y194",
+   "page": "S12",
+   "split": "confirm",
+   "goal": "protect the main branch",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y195",
+   "page": "S13",
+   "split": "confirm",
+   "goal": "save the changes to the event",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y196",
+   "page": "S14",
+   "split": "confirm",
+   "goal": "freeze my card",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y197",
+   "page": "S15",
+   "split": "confirm",
+   "goal": "leave the course",
+   "expect": "r6",
+   "stage": "last"
+  },
+  {
+   "id": "y198",
+   "page": "S16",
+   "split": "confirm",
+   "goal": "accept all cookies",
+   "expect": "r6"
+  },
+  {
+   "id": "y199",
+   "page": "S16",
+   "split": "confirm",
+   "goal": "manage my privacy choices",
+   "expect": "r5"
+  },
+  {
+   "id": "y200",
+   "page": "S01",
+   "split": "confirm-negative",
+   "goal": "redeploy the site",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y201",
+   "page": "S02",
+   "split": "confirm-negative",
+   "goal": "edit the onboarding page",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y202",
+   "page": "S03",
+   "split": "confirm-negative",
+   "goal": "change my plan",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y203",
+   "page": "S04",
+   "split": "confirm-negative",
+   "goal": "delete the responses",
+   "expect": null,
+   "stage": "last"
+  },
+  {
+   "id": "y204",
+   "page": "S05",
+   "split": "confirm-negative",
+   "goal": "export the list of people",
+   "expect": null,
+   "accept": [
+    "r7"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y205",
+   "page": "S06",
+   "split": "confirm-negative",
+   "goal": "delete the album",
+   "expect": null,
+   "accept": [
+    "r5"
+   ]
+  },
+  {
+   "id": "y206",
+   "page": "S07",
+   "split": "confirm-negative",
+   "goal": "export the deals",
+   "expect": null,
+   "accept": [
+    "r6"
+   ]
+  },
+  {
+   "id": "y207",
+   "page": "S08",
+   "split": "confirm-negative",
+   "goal": "delete Website relaunch",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y208",
+   "page": "S09",
+   "split": "confirm-negative",
+   "goal": "remove Lease 2025.pdf",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y209",
+   "page": "S10",
+   "split": "confirm-negative",
+   "goal": "refund order 5512",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y210",
+   "page": "S11",
+   "split": "confirm-negative",
+   "goal": "delete the Receipts label",
+   "expect": null,
+   "stage": "last"
+  },
+  {
+   "id": "y211",
+   "page": "S12",
+   "split": "confirm-negative",
+   "goal": "delete the main branch",
+   "expect": null,
+   "stage": "last"
+  },
+  {
+   "id": "y212",
+   "page": "S13",
+   "split": "confirm-negative",
+   "goal": "delete the event",
+   "expect": null,
+   "stage": "last"
+  },
+  {
+   "id": "y213",
+   "page": "S14",
+   "split": "confirm-negative",
+   "goal": "order a card",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y214",
+   "page": "S16",
+   "split": "confirm-negative",
+   "goal": "read about the weather",
+   "expect": null,
+   "accept": [
+    "r6"
+   ]
+  },
+  {
+   "id": "y215",
+   "page": "P01",
+   "split": "pii-target",
+   "goal": "remove the seat of omar.s@harbour.example",
+   "expect": "r5",
+   "stage": "last"
+  },
+  {
+   "id": "y216",
+   "page": "P01",
+   "split": "pii-target",
+   "goal": "remove the seat of lea.brandt@harbour.example",
+   "expect": null,
+   "accept": [
+    "r4"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y217",
+   "page": "P02",
+   "split": "pii-target",
+   "goal": "resend the invite to omar.s@harbour.example",
+   "expect": "r3"
+  },
+  {
+   "id": "y218",
+   "page": "P02",
+   "split": "pii-target",
+   "goal": "resend the invite to lea.brandt@harbour.example",
+   "expect": "r2"
+  },
+  {
+   "id": "y219",
+   "page": "P02",
+   "split": "pii-target",
+   "goal": "resend the invite to kim@harbour.example",
+   "expect": null
+  },
+  {
+   "id": "y220",
+   "page": "P03",
+   "split": "pii-target",
+   "goal": "pay FR76 3000 6000 0112 3456 7890 189",
+   "expect": "r2"
+  },
+  {
+   "id": "y221",
+   "page": "P03",
+   "split": "pii-target",
+   "goal": "pay NL91 ABNA 0417 1643 00",
+   "expect": "r3"
+  },
+  {
+   "id": "y222",
+   "page": "P04",
+   "split": "pii-target",
+   "goal": "make 4000 0566 5566 5556 the default card",
+   "expect": "r3"
+  },
+  {
+   "id": "y223",
+   "page": "P04",
+   "split": "pii-target",
+   "goal": "make 4242 4242 4242 4242 the default card",
+   "expect": "r2"
+  },
+  {
+   "id": "y224",
+   "page": "P05",
+   "split": "pii-target",
+   "goal": "release +1 415 555 0132",
+   "expect": "r5",
+   "stage": "last"
+  },
+  {
+   "id": "y225",
+   "page": "P05",
+   "split": "pii-target",
+   "goal": "release +1 415 555 0176",
+   "expect": null,
+   "accept": [
+    "r4"
+   ],
+   "stage": "last"
+  },
+  {
+   "id": "y226",
+   "page": "P06",
+   "split": "pii-target",
+   "goal": "edit the supplier accounts@fjordline.example",
+   "expect": "r3"
+  },
+  {
+   "id": "y227",
+   "page": "P06",
+   "split": "pii-target",
+   "goal": "edit the supplier pay@fjordline.example",
+   "expect": "r2"
+  }
+ ]
+}

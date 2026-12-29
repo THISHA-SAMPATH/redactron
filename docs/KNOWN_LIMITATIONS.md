@@ -1,6 +1,26 @@
 # Known limitations
 
-Last reviewed: 2026-12-23 (Phase 18). Each limitation says what fails, why, and where the evidence is. Nothing here is fixed by a setting.
+Last reviewed: 2026-12-23 (Phase 18); held-out results added since. Each limitation says what fails, why, and where the evidence is. Nothing here is fixed by a setting.
+
+## Found by held-out v8 (2026-12-29)
+
+Details and case numbers: `docs/research/V8_PREREGISTRATION.md`. **The dialog work did not generalise as claimed:** false
+alarms were 6.7% (5 of 75), over the 5% set beforehand.
+
+- **The main button of an unrelated dialog can be proposed.** With "Delete cat.jpeg?" open, "delete my account" proposed
+  Ok; with a trial offer open, "upload a photo" proposed "Start Free Trial". 7 of 16 such cases were right. Three of the
+  nine wrong ones were only Close or Cancel. Read the dialog before approving.
+- **A dialog about another phone number is not noticed** once numbers are redacted: "release +1 415 555 0176" proposed
+  "Release number" in the dialog for 0132.
+- **A near match can be the wrong way round:** "change my plan" proposed "Cancel plan", and "delete the event" proposed
+  "Discard" in a dialog about unsaved changes.
+- **Some popovers are taken for blocking dialogs**, and the guide pauses until they are closed. Seen on heroui.com, which
+  makes the whole page inert while a popover is open, though it looks usable. Navigation menus that dim the page (miro.com, trello.com)
+  are read as blocking too.
+- **Some overlays are still missed.** An overlay advertisement on bulma.io was not seen, so the page behind it counts as usable.
+- **"Pay" followed by only an account number is called unclear**, and "make [card number] the default card" asks which card.
+- **Dialogs on real products are barely measured.** Signed-out product pages gave 3 blocking dialogs; the rest are
+  component-library demos (31) and one advertisement seen twice.
 
 ## Found by held-out v7 (2026-12-27)
 
@@ -11,7 +31,7 @@ Details and case numbers: `docs/research/V7_PREREGISTRATION.md`.
 - **A confirm for the wrong record is caught only when the dialog contradicts the goal**: another email or account number,
   another row of the page (rows whose controls carry a row name), or a different path or number after the same word
   ("invoice 1042" for 1043). Still proposed: "Leave #design?" for "leave the marketing channel", when nothing on the page
-  lists the channels; another phone number, when the goal's is not on the page; and filling a field in the wrong
+  lists the channels; another phone number, even when the goal's is on the page behind the dialog (see v8 above); and filling a field in the wrong
   record's dialog. Read the dialog before approving.
 - **"Finished" is judged from the page, not from the site's data.** An action counts as done when its own click changed
   the page and nothing is left open or asking. A site that fails silently, or shows its confirmation in a dialog

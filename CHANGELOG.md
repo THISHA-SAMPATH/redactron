@@ -108,7 +108,17 @@
 - Held-out v7, v6 and `bench:guidance`: no pick changed; none of them can show this fix.
 - Tests: `tests/rolelessDialog.test.js` (24), four more real-browser cases and one whole guide, mutations M268-M282; M263 and M264 re-anchored. Review found five faults in the first version (a header taken for the dialog, "×" as its name, script-only buttons, a shared portal, a wrapped menu), and the browser suite a sixth (a dialog off the middle was missed). All fixed, each with a test. Gates: npm test 910/910, e2e 59/59, native 16/16 (Chromium), all 43 mutations on the changed file killed, each against the test files that cover it (237 others not re-run). Package 43 files, SHA-256 `7920416d...cd22a3`.
 
-**Next.** Menus without a role.
+**Held-out v8: real dialogs** (`docs/research/V8_PREREGISTRATION.md`; no file in `src/` changed). 32 sites not used before, 118 page states labelled from pictures before any output was read, 22 synthetic pages, 227 cases. Scored once on `f9e2ede` and on `3fc8c2b`, the code v7 first scored.
+- **The dialog work did not generalise as claimed.** The rule set beforehand was at most 5% false alarms; it was 5 of 75 (6.7%), all popovers on one site (HeroUI). That site makes the page inert while a popover is open, so the page really is blocked though it does not look it; by the rule they still count.
+- Blocking dialogs seen: 34 of 36 (94.4%), against 24 with the old code. 31 of the 36 are component-library demos, 2 are one advertisement on a library site, and product sites gave only 3.
+- Planning: **179/227 right (78.9%), against 141 (62.1%)**. A control behind a dialog: 15/16 right, against 4/16. Closed live pages: 48/56 targets, 22/28 negatives refused.
+- **Worst split: an open dialog that has nothing to do with the goal, 7/16 right.** "Delete my account" proposed Ok on "Delete cat.jpeg?" (the old code refused), "upload a photo" proposed "Start Free Trial".
+- **Wrong record with redaction on:** "release +1 415 555 0176" proposed "Release number" in the dialog for another number. Raw text gets it right.
+- **Redaction still costs utility:** sensitive-value targets 8/13, against 13/13 raw. Predicted within 10 points; it failed. No planted value leaked.
+- Nothing was fixed in this pass. The set has been read; any fix from here is tuned against it.
+- Tests: `tests/holdoutV8.test.js` (2) keeps the frozen files as hashed.
+
+**Next.** The unrelated-dialog and wrong-number picks found by v8. Menus without a role.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 
