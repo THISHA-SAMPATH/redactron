@@ -118,7 +118,17 @@
 - Nothing was fixed in this pass. The set has been read; any fix from here is tuned against it.
 - Tests: `tests/holdoutV8.test.js` (2) keeps the frozen files as hashed.
 
-**Next.** The unrelated-dialog and wrong-number picks found by v8. Menus without a role.
+**Fixed: the wrong button in an unrelated dialog** (`src/agentLoop.js`), the three serious problems v8 found.
+- **A dialog about something else.** Sharing only a verb with the goal was enough ("Ok" on "Delete file" for "delete my account"). A button is now refused when the dialog's title or the button names another thing and it only shares the kind of act, only consents, or only leaves. Cookie goals may still use a consent dialog that does not say "cookies".
+- **"The guide opened it" now needs a click made for the goal**, or a "Continue" after one. Any click on the page used to count.
+- **Another phone number.** The goal's number was looked for only among the controls still in reach, so once its row was behind the dialog the check was skipped. It now looks at the whole page.
+- **"Change my plan" no longer proposes "Cancel plan".** A goal that says change, edit, update, modify or rename is not served by a control that starts with cancel, delete, remove or the like.
+- **Results** (tuned against, not held-out): v8 179 to 189 of 227, unrelated dialogs 7 to 14 of 16; 10 picks changed, all to right (`results/holdout-v8-unrelated-dialog.json`). v7 136 to 137 of 180. v6: no pick changed. `bench:guidance`: no score changed.
+- **Cost:** a dialog that you opened yourself and whose title gives only a name ("Delete Apollo?" for "delete my project") is refused when its button is a plain "Delete".
+- **Not fixed:** an untitled dialog (y161), "Discard" for "delete the event" (y212), goals that name a card or an IBAN (y220 to y223).
+- Tests: `tests/unrelatedDialog.test.js` (29; 13 fail on the old code). Mutations M283-M297. M151, M161 and M173 re-anchored; M183 got a case of its own in `tests/openLayer.test.js`. Gates: npm test 941/941, e2e 59/59, native 16/16 (Chromium), all 74 mutations on the changed file killed, each against suites that cover it (221 others not re-run). Package 43 files, SHA-256 `188c4e47...45f5e2`.
+
+**Next.** Menus without a role.
 
 ## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 

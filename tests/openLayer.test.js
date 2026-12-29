@@ -94,6 +94,8 @@ describe("open layer: what fits the goal keeps its lift", () => {
     const dialog = name => page("Files", [["r1", "button", "Save name", inDialog(name)]]);
     expect(pick(dialog("Edit document"), "edit the document")).toBe("r1");
     expect(pick(dialog("Your profile"), "edit the document")).toBeNull();
+    // Nor one without a title: nothing says that it is the document's.
+    expect(pick(dialog(""), "edit the document")).toBeNull();
   });
 
   it("'Cancel' is the way out of a dialog, not a delete, unless the goal says cancel", () => {

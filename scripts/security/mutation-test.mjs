@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/falseFinish.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/dialogRecord.test.js", "tests/behindModal.test.js", "tests/undeclaredDialog.test.js", "tests/rolelessDialog.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/falseFinish.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/dialogRecord.test.js", "tests/behindModal.test.js", "tests/undeclaredDialog.test.js", "tests/rolelessDialog.test.js", "tests/unrelatedDialog.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -354,7 +354,7 @@ const MUTATIONS = [
   { id: "M150", inv: "P27", what: "for a goal that acts, a control's place alone is a match", file: "src/agentLoop.js",
     find: "score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||", replace: "score:(false&&!ownMatch(index)&&!valueHit(index)||" },
   { id: "M151", inv: "P27", what: "another row's control is put up for the row the goal names", file: "src/agentLoop.js",
-    find: "(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)", replace: "(siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)" },
+    find: "(!valueHit(index)&&wrongRow(index)||siteOnly(index)||", replace: "(siteOnly(index)||" },
   { id: "M152", inv: "P27", what: "the canonical verb is added to a goal that has its own (\"edit unlock payee\")", file: "src/agentLoop.js",
     find: `phase==="discovery"||verbInTopic||terminalIntent==="open"`, replace: `phase==="discovery"||terminalIntent==="open"` },
   { id: "M153", inv: "P27", what: "a step the page did not block can be marked", file: "src/actionGrounder.js",
@@ -375,7 +375,7 @@ const MUTATIONS = [
     find: "-(controls[index].pointer===true?POINTER_PENALTY:0)", replace: "" },
   // Phase 28 (held-out v6, live pages).
   { id: "M161", inv: "P28", what: "a control sharing only the site's name with the goal is proposed", file: "src/agentLoop.js",
-    find: "&&wrongRow(index)||siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)", replace: "&&wrongRow(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)" },
+    find: "&&wrongRow(index)||siteOnly(index)||", replace: "&&wrongRow(index)||" },
   { id: "M162", inv: "P28", what: "a word on one control counts as the site's name", file: "src/agentLoop.js",
     find: "const SITE_SPREAD=3;", replace: "const SITE_SPREAD=1;" },
   { id: "M163", inv: "P28", what: "a longer goal word starting with the site's name counts as it", file: "src/agentLoop.js",
@@ -400,7 +400,7 @@ const MUTATIONS = [
   { id: "M172", inv: "P28", what: "a match or checked mark the page supplies is trusted", file: "src/agentLoop.js",
     find: "const {valueMatches:_ignored,valueChecked:_unchecked,...snapshot}=response.snapshot,", replace: "const snapshot=response.snapshot," },
   { id: "M173", inv: "P28", what: "another record's control is proposed for the goal's record", file: "src/agentLoop.js",
-    find: "||siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)", replace: "||siteOnly(index)||anotherRecord&&controls[index].inActiveLayer)" },
+    find: "||siteOnly(index)||otherRecord(index)||", replace: "||siteOnly(index)||" },
   { id: "M174", inv: "P28", what: "the content script fingerprints a snapshot outside the guide's session", file: "src/content.js",
     find: "valueKey:forSession&&forSession===activeSession?valueKey:null", replace: "valueKey:valueKey" },
   { id: "M175", inv: "P28", what: "the worker keeps the key and goal fingerprints after the guide", file: "src/background.js",
@@ -626,6 +626,36 @@ const MUTATIONS = [
     find: `&&!front.every(el=>within(el,popups))`, replace: `` },
   { id: "M282", inv: "P28", what: "a dialog is named by its close sign", file: "src/pageStateExtractor.js",
     find: `/\\p{L}{2}/u.test(text)&&!/^(?:close|back)$/i.test(text)&&`, replace: `` },
+  { id: "M283", inv: "P28", what: "a dialog about another thing keeps its buttons", file: "src/agentLoop.js",
+    find: `||otherDialog(index)||changing`, replace: `||changing` },
+  { id: "M284", inv: "P28", what: "any click on the page makes a dialog the goal's", file: "src/agentLoop.js",
+    find: `&&(fitsGoal(lastAction)||COMMIT_NAME.test(normalizeName(lastAction.label))&&sequence.completedSteps.some(fitsGoal));`, replace: `;` },
+  { id: "M285", inv: "P28", what: "a Continue after the goal's click no longer counts", file: "src/agentLoop.js",
+    find: `||COMMIT_NAME.test(normalizeName(lastAction.label))&&sequence.completedSteps.some(fitsGoal)`, replace: `` },
+  { id: "M286", inv: "P28", what: "a dialog the guide opened is held to its title", file: "src/agentLoop.js",
+    find: `||dismissing||followsClick||!el.inActiveLayer`, replace: `||dismissing||!el.inActiveLayer` },
+  { id: "M287", inv: "P28", what: "a menu item is held to the menu's title", file: "src/agentLoop.js",
+    find: `||!el.dialogName||String(el.role||el.tag||"").toLowerCase()!=="button"||valueHit(index)`, replace: `||!el.dialogName||valueHit(index)` },
+  { id: "M288", inv: "P28", what: "the thing named under another word is another thing", file: "src/agentLoop.js",
+    find: `&&!conceptOverlap(goalAbout.join(" "),about.join(" "))`, replace: `` },
+  { id: "M289", inv: "P28", what: "a button that names another thing is kept", file: "src/agentLoop.js",
+    find: `if(WAY_OUT.test(nameOf(index))||own.length)return true;`, replace: `if(WAY_OUT.test(nameOf(index)))return true;` },
+  { id: "M290", inv: "P28", what: "the way out of another dialog is kept", file: "src/agentLoop.js",
+    find: `if(WAY_OUT.test(nameOf(index))||own.length)return true;`, replace: `if(own.length)return true;` },
+  { id: "M291", inv: "P28", what: "a consent button serves any request", file: "src/agentLoop.js",
+    find: `return!goalAbout.some(w=>CONSENT_TOPIC.test(w));`, replace: `return false;` },
+  { id: "M292", inv: "P28", what: "a cookie goal cannot use a consent dialog that does not say cookies", file: "src/agentLoop.js",
+    find: `return!goalAbout.some(w=>CONSENT_TOPIC.test(w));`, replace: `return true;` },
+  { id: "M293", inv: "P28", what: "any title about another thing refuses every button", file: "src/agentLoop.js",
+    find: `return[...actionClasses(title)].some(c=>goalClasses.has(c));};`, replace: `return true;};` },
+  { id: "M294", inv: "P28", what: "the goal's value behind the dialog is not seen", file: "src/agentLoop.js",
+    find: `const anyValueHit=goalValues.size>0&&Object.values(valueMatches).some(list=>Array.isArray(list)&&list.some(m=>goalValues.has(m?.token))),`, replace: `const anyValueHit=goalValues.size>0&&controls.some((_,index)=>valueHit(index)),` },
+  { id: "M295", inv: "P28", what: "ending something counts as changing it", file: "src/agentLoop.js",
+    find: `||changing&&ENDS.test(String(controls[index].accessibleName||controls[index].label||""))`, replace: `` },
+  { id: "M296", inv: "P28", what: "any verb without a class counts as change", file: "src/agentLoop.js",
+    find: `changing=!goalClasses.size&&CHANGES.test(leadingVerb(goalText)?.word||"")`, replace: `changing=!goalClasses.size` },
+  { id: "M297", inv: "P28", what: "an ending verb anywhere in the name counts", file: "src/agentLoop.js",
+    find: `ENDS=/^\\s*(?:cancel`, replace: `ENDS=/(?:cancel` },
 ];
 
 const filters = process.argv.slice(2);

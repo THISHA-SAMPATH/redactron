@@ -7,13 +7,14 @@ Last reviewed: 2026-12-23 (Phase 18); held-out results added since. Each limitat
 Details and case numbers: `docs/research/V8_PREREGISTRATION.md`. **The dialog work did not generalise as claimed:** false
 alarms were 6.7% (5 of 75), over the 5% set beforehand.
 
-- **The main button of an unrelated dialog can be proposed.** With "Delete cat.jpeg?" open, "delete my account" proposed
-  Ok; with a trial offer open, "upload a photo" proposed "Start Free Trial". 7 of 16 such cases were right. Three of the
-  nine wrong ones were only Close or Cancel. Read the dialog before approving.
-- **A dialog about another phone number is not noticed** once numbers are redacted: "release +1 415 555 0176" proposed
-  "Release number" in the dialog for 0132.
-- **A near match can be the wrong way round:** "change my plan" proposed "Cancel plan", and "delete the event" proposed
-  "Discard" in a dialog about unsaved changes.
+- **The main button of an unrelated dialog can still be proposed when the dialog has no title**, or asks without naming
+  anything: "Save Changes" in an untitled dialog for "change my profile picture". A dialog whose title or button names
+  another thing is refused (fixed after v8). Read the dialog before approving.
+- **A dialog that you opened yourself may be refused although it is the right one**, when its title gives only a name:
+  "Delete Apollo?" for "delete my project" with a plain Delete button. If the guide opened it, it goes on.
+- **A dialog about another phone number is noticed only when the goal's number is on the page**, written the same way but
+  for spaces, dashes, dots and brackets.
+- **"Delete the event" can propose "Discard"** in a dialog about unsaved changes.
 - **Some popovers are taken for blocking dialogs**, and the guide pauses until they are closed. Seen on heroui.com, which
   makes the whole page inert while a popover is open, though it looks usable. Navigation menus that dim the page (miro.com, trello.com)
   are read as blocking too.
@@ -31,7 +32,7 @@ Details and case numbers: `docs/research/V7_PREREGISTRATION.md`.
 - **A confirm for the wrong record is caught only when the dialog contradicts the goal**: another email or account number,
   another row of the page (rows whose controls carry a row name), or a different path or number after the same word
   ("invoice 1042" for 1043). Still proposed: "Leave #design?" for "leave the marketing channel", when nothing on the page
-  lists the channels; another phone number, even when the goal's is on the page behind the dialog (see v8 above); and filling a field in the wrong
+  lists the channels; another phone number, when the goal's is not on the page; and filling a field in the wrong
   record's dialog. Read the dialog before approving.
 - **"Finished" is judged from the page, not from the site's data.** An action counts as done when its own click changed
   the page and nothing is left open or asking. A site that fails silently, or shows its confirmation in a dialog

@@ -1,6 +1,6 @@
 import { inferModality, scoreDescriptors, sharesWord } from "./semanticFallback.js";
 import { conceptOverlap, fullMeaning, sameConcept } from "./semanticConcepts.js";
-import { GET_VERB, asksAbout, intentOf, isOrdinal, leadingVerb } from "./goalParser.js";
+import { GET_VERB, VERB, asksAbout, intentOf, isOrdinal, leadingVerb } from "./goalParser.js";
 
 import "./redaction.js";
 import "./valueMatch.js";
@@ -192,6 +192,15 @@ function dialogOfAnotherRecord(goalText,dialogName,rowNames,recordTypes,showsGoa
 }
 const ASKS_ONLY=new Set("are sure is ok okay confirm confirmation please really want do continue proceed warning attention cannot can't can be undone undo action".split(" "));
 const OWN_STOP=new Set("the and for this that these those with from into onto your you my our its their his her them all any".split(" "));
+// Phase 28 (held-out v8): a dialog about something else that shares only its verb with the goal ("Ok" on "Delete file" for
+// "delete my account"). What a text is about is its words less verbs, small words and words that only say how.
+const VERB_WORD=new RegExp(`^(?:${VERB})$`,"i"),HOW_WORDS=new Set("now permanently forever anyway here later again yes not all everything selected danger zone settings".split(" "));
+const aboutWords=text=>lowerWords(String(text||"").replace(GOAL_TOKEN," ").replace(PAGE_TOKEN," ")).filter(w=>w.length>=3&&!/^\d+$/.test(w)&&!OWN_STOP.has(w)&&!ASKS_ONLY.has(w)&&!GOAL_NOISE.has(w)&&!HOW_WORDS.has(w)&&!VERB_WORD.test(w)&&!CLASS_OF.has(w));
+const aboutOther=(goalAbout,about)=>goalAbout.length>0&&about.length>0&&!sharesWord(goalAbout,about)&&!conceptOverlap(goalAbout.join(" "),about.join(" "));
+// Consent dialogs rarely say "cookies" in their title.
+const CONSENT_TOPIC=/^(?:cookies?|consent|tracking|privacy)$/;
+// "Cancel plan" is not a way to "change my plan": a goal that changes something keeps it.
+const CHANGES=/^(?:change|edit|update|modify|rename)$/i,ENDS=/^\s*(?:cancel|delete|remove|erase|destroy|terminate|deactivate|revoke|uninstall|unsubscribe|leave)\b/i;
 function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=sequence.searchAsClick?{action:"click",value:undefined}:inferModality(safeGoal),action=modality.action;
   const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)&&(!sequence.searchAsClick||SEARCH_CONTROL.test(String(el.accessibleName||el.label||""))));
@@ -233,7 +242,17 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   const dismissing=goalClasses.size===1&&goalClasses.has("dismiss"); // "close my account" is a remove goal too
   // A bare "Continue" says nothing of what it continues. It counts when the dialog names the goal's thing, names nothing
   // ("Are you sure?"), or followed the guide's last click on this same page; not in a "Back up your photos" that was simply there.
-  const lastAction=(sequence.completedSteps||[]).at(-1),followsClick=!!lastAction&&lastAction.pathname===sequence.pathname;
+  const lastAction=(sequence.completedSteps||[]).at(-1),fitsGoal=step=>{const label=String(step.label||"");return sharesWord(goalOwnTerms,lowerWords(label))||conceptOverlap(scoringGoal,label)>0||[...actionClasses(label)].some(c=>goalClasses.has(c));};
+  // Only a click made for the goal counts, or a "Continue" after one: any other click may have opened anything.
+  const followsClick=!!lastAction&&lastAction.pathname===sequence.pathname&&(fitsGoal(lastAction)||COMMIT_NAME.test(normalizeName(lastAction.label))&&sequence.completedSteps.some(fitsGoal));
+  const goalText=redactText(String(sequence.actionText||safeGoal)),goalAbout=aboutWords(goalText),changing=!goalClasses.size&&CHANGES.test(leadingVerb(goalText)?.word||"");
+  // A button of an open dialog that the guide did not open, for a goal about another thing: the button or the dialog's
+  // title names that other thing and does the goal's kind of act to it, or the button only consents, or only leaves.
+  const otherDialog=index=>{const el=controls[index],name=String(el.accessibleName||el.label||"");if(!requireOwn||dismissing||followsClick||!el.inActiveLayer||!el.dialogName||String(el.role||el.tag||"").toLowerCase()!=="button"||valueHit(index))return false;
+    const own=aboutWords(name),title=String(el.dialogName);if(!aboutOther(goalAbout,[...own,...aboutWords(title)]))return false;
+    if(WAY_OUT.test(nameOf(index))||own.length)return true;
+    const classes=[...actionClasses(name)];if(classes.length&&classes.every(c=>c==="consent"||c==="refuse"))return!goalAbout.some(w=>CONSENT_TOPIC.test(w));
+    return[...actionClasses(title)].some(c=>goalClasses.has(c));};
   const ownDialog=el=>{const words=lowerWords(el.dialogName).filter(w=>!OWN_STOP.has(w)&&!ASKS_ONLY.has(w));return!words.length&&snapshot.modalOpen!==false||followsClick||sharesWord(goalOwnTerms,words)||conceptOverlap(scoringGoal,words.join(" "))>0;};
   const commitsLayer=index=>{const el=controls[index];if(!requireOwn||!el.inActiveLayer||String(el.role||el.tag||"").toLowerCase()!=="button"&&!(String(el.tag||"").toLowerCase()==="input"&&/^(?:button|submit)$/i.test(el.type||"")))return false;
     return COMMIT_NAME.test(nameOf(index))&&ownDialog(el)||COMMIT_START.test(nameOf(index))&&sharesWord(goalOwnTerms,normalizeName(el.dialogName).split(" "));};
@@ -251,7 +270,9 @@ function deterministicPlan(goal,snapshot,sequence={}) {
   const address=action==="click"?siteWords(snapshot?.url):new Set(),nameWords=controls.map(el=>String(el.accessibleName||el.label||"").toLocaleLowerCase().match(/\p{L}+/gu)||[]);
   const goalValues=new Set([...(safeGoal.match(GOAL_TOKEN)||[]),...(String(sequence.actionText||"").match(GOAL_TOKEN)||[])]),valueMatches=snapshot?.valueMatches&&typeof snapshot.valueMatches==="object"?snapshot.valueMatches:{};
   const valueHit=index=>goalValues.size>0&&Array.isArray(valueMatches[controls[index].rid])&&valueMatches[controls[index].rid].some(m=>goalValues.has(m?.token));
-  const anyValueHit=goalValues.size>0&&controls.some((_,index)=>valueHit(index)),valueTypes=new Set([...goalValues].map(token=>token.slice(6).replace(/_\d+\]$/,"")));
+  // Also when the goal's record is out of reach (its row is behind the dialog, or its button was used): the page shows the
+  // value as the goal writes it, so another number in the dialog is another record.
+  const anyValueHit=goalValues.size>0&&Object.values(valueMatches).some(list=>Array.isArray(list)&&list.some(m=>goalValues.has(m?.token))),valueTypes=new Set([...goalValues].map(token=>token.slice(6).replace(/_\d+\]$/,"")));
   const recordTypes=anyValueHit?valueTypes:snapshot?.valueChecked===true?new Set([...valueTypes].filter(type=>CANONICAL_VALUE.has(type))):new Set();
   const otherRecord=index=>{if(!recordTypes.size||valueHit(index))return false;const el=controls[index];return[...`${el.accessibleName||el.label||""} ${el.item||""}`.matchAll(PAGE_TOKEN)].some(m=>recordTypes.has(m[1]));};
   // Nothing in such a dialog is proposed, nor what it covers. A menu or a popover (the page says that no dialog blocks
@@ -266,7 +287,7 @@ function deterministicPlan(goal,snapshot,sequence={}) {
     // The numbers the goal names are evidence too, all of them ("Python 3.12", not "Python 3.15").
     const numbers=String(el.accessibleName||el.label||"").match(/\d+/g)||[];if(goalNumbers.length&&goalNumbers.every(n=>numbers.includes(n)))return false;
     return conceptOverlap(otherTopic.join(" "),own.join(" "))===0;};
-  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||action==="click"&&(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index)||anotherRecord&&controls[index].inActiveLayer)?-1:0)+(valueHit(index)?VALUE_MATCH:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer&&layerFit(index)?LAYER_LIFT:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
+  const ranked=candidates.map((item,index)=>({item,element:controls[index],score:(requireOwn&&!ownMatch(index)&&!valueHit(index)||action==="click"&&(!valueHit(index)&&wrongRow(index)||siteOnly(index)||otherRecord(index)||otherDialog(index)||changing&&ENDS.test(String(controls[index].accessibleName||controls[index].label||""))||anotherRecord&&controls[index].inActiveLayer)?-1:0)+(valueHit(index)?VALUE_MATCH:0)+(base=>base+milestoneBoost(safeGoal,snapshot,controls[index],sequence,base))(action==="fill"?(String(controls[index].role||"").toLowerCase()==="searchbox"?1:0.5):Math.max(scores[index],conceptScores[index]))+verbFit(goalClasses,controls[index].accessibleName||controls[index].label||"",conceptScores[index]>0&&conceptScores[index]>=scores[index],acting)+(controls[index].inActiveLayer&&layerFit(index)?LAYER_LIFT:0)-(linksHere(controls[index],snapshot)?0.3:0)-(controls[index].pointer===true?POINTER_PENALTY:0),name:String(controls[index].accessibleName||controls[index].label||""),area:Math.max(0,Number(controls[index].position?.w)||0)*Math.max(0,Number(controls[index].position?.h)||0)})).sort((a,b)=>b.score-a.score);
   const threshold=action==="fill"?0.04:0.12;
   if(!ranked.length||ranked[0].score<threshold)return searchFirstFallback(safeGoal,snapshot,sequence)||{action:"unclear",reason:`No matching control (scanned ${controls.length} controls).`};
   // Phase 24: only same-named controls that scored about as well compete; a look-alike the ranking put far below (its

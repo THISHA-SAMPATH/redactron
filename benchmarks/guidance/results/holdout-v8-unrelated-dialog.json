@@ -1,0 +1,5872 @@
+{
+ "label": "holdout-v8-unrelated-dialog",
+ "read": "new",
+ "sha256": {
+  "captures": "9f3ae241e12712fa8a23953c0262ea8d13e85568780e9b217f77bb41fd7549fa",
+  "labels": "18076d88d689bcba6778fac6d712e3d52122c3d390d4e0ebdd99b38a3635877d",
+  "synthetic": "eed8706fbf7cd4d03f20146778e94a27410b058b1c76f544dfff6481e17e867e",
+  "cases": "7b8618beb839d10830748bcc5915d8ee1bb7c9bfe4b863d898e43646350cf84f"
+ },
+ "detection": {
+  "all": {
+   "recall": {
+    "k": 34,
+    "n": 36,
+    "rate": 94.4,
+    "from": 81.9,
+    "to": 98.5
+   },
+   "falseAlarms": {
+    "k": 5,
+    "n": 75,
+    "rate": 6.7,
+    "from": 2.9,
+    "to": 14.7
+   },
+   "openSeen": {
+    "k": 20,
+    "n": 29,
+    "rate": 69,
+    "from": 50.8,
+    "to": 82.7
+   },
+   "unclear": 7
+  },
+  "library": {
+   "recall": {
+    "k": 31,
+    "n": 33,
+    "rate": 93.9,
+    "from": 80.4,
+    "to": 98.3
+   },
+   "falseAlarms": {
+    "k": 0,
+    "n": 32,
+    "rate": 0,
+    "from": 0,
+    "to": 10.7
+   },
+   "openSeen": {
+    "k": 3,
+    "n": 4,
+    "rate": 75,
+    "from": 30.1,
+    "to": 95.4
+   },
+   "unclear": 0
+  },
+  "product": {
+   "recall": {
+    "k": 3,
+    "n": 3,
+    "rate": 100,
+    "from": 43.8,
+    "to": 100
+   },
+   "falseAlarms": {
+    "k": 5,
+    "n": 43,
+    "rate": 11.6,
+    "from": 5.1,
+    "to": 24.5
+   },
+   "openSeen": {
+    "k": 17,
+    "n": 25,
+    "rate": 68,
+    "from": 48.4,
+    "to": 82.8
+   },
+   "unclear": 7
+  }
+ },
+ "all": {
+  "n": 227,
+  "R": {
+   "right": {
+    "k": 193,
+    "n": 227,
+    "rate": 85,
+    "from": 79.8,
+    "to": 89.1
+   },
+   "wrong": 20,
+   "question": 9,
+   "refused": 5
+  },
+  "P": {
+   "right": {
+    "k": 189,
+    "n": 227,
+    "rate": 83.3,
+    "from": 77.9,
+    "to": 87.6
+   },
+   "wrong": 20,
+   "question": 11,
+   "refused": 7
+  }
+ },
+ "splits": {
+  "live": {
+   "n": 56,
+   "R": {
+    "right": {
+     "k": 48,
+     "n": 56,
+     "rate": 85.7,
+     "from": 74.3,
+     "to": 92.6
+    },
+    "wrong": 2,
+    "question": 3,
+    "refused": 3
+   },
+   "P": {
+    "right": {
+     "k": 48,
+     "n": 56,
+     "rate": 85.7,
+     "from": 74.3,
+     "to": 92.6
+    },
+    "wrong": 2,
+    "question": 3,
+    "refused": 3
+   }
+  },
+  "live-negative": {
+   "n": 28,
+   "R": {
+    "right": {
+     "k": 22,
+     "n": 28,
+     "rate": 78.6,
+     "from": 60.5,
+     "to": 89.8
+    },
+    "wrong": 6,
+    "question": 0,
+    "refused": 0
+   },
+   "P": {
+    "right": {
+     "k": 22,
+     "n": 28,
+     "rate": 78.6,
+     "from": 60.5,
+     "to": 89.8
+    },
+    "wrong": 6,
+    "question": 0,
+    "refused": 0
+   }
+  },
+  "layer": {
+   "n": 26,
+   "R": {
+    "right": {
+     "k": 18,
+     "n": 26,
+     "rate": 69.2,
+     "from": 50,
+     "to": 83.5
+    },
+    "wrong": 3,
+    "question": 4,
+    "refused": 1
+   },
+   "P": {
+    "right": {
+     "k": 18,
+     "n": 26,
+     "rate": 69.2,
+     "from": 50,
+     "to": 83.5
+    },
+    "wrong": 3,
+    "question": 4,
+    "refused": 1
+   }
+  },
+  "layer-negative": {
+   "n": 18,
+   "R": {
+    "right": {
+     "k": 12,
+     "n": 18,
+     "rate": 66.7,
+     "from": 43.7,
+     "to": 83.7
+    },
+    "wrong": 6,
+    "question": 0,
+    "refused": 0
+   },
+   "P": {
+    "right": {
+     "k": 12,
+     "n": 18,
+     "rate": 66.7,
+     "from": 43.7,
+     "to": 83.7
+    },
+    "wrong": 6,
+    "question": 0,
+    "refused": 0
+   }
+  },
+  "live-dialog": {
+   "n": 21,
+   "R": {
+    "right": {
+     "k": 19,
+     "n": 21,
+     "rate": 90.5,
+     "from": 71.1,
+     "to": 97.3
+    },
+    "wrong": 0,
+    "question": 2,
+    "refused": 0
+   },
+   "P": {
+    "right": {
+     "k": 19,
+     "n": 21,
+     "rate": 90.5,
+     "from": 71.1,
+     "to": 97.3
+    },
+    "wrong": 0,
+    "question": 2,
+    "refused": 0
+   }
+  },
+  "live-dialog-negative": {
+   "n": 16,
+   "R": {
+    "right": {
+     "k": 14,
+     "n": 16,
+     "rate": 87.5,
+     "from": 64,
+     "to": 96.5
+    },
+    "wrong": 2,
+    "question": 0,
+    "refused": 0
+   },
+   "P": {
+    "right": {
+     "k": 14,
+     "n": 16,
+     "rate": 87.5,
+     "from": 64,
+     "to": 96.5
+    },
+    "wrong": 2,
+    "question": 0,
+    "refused": 0
+   }
+  },
+  "behind-live": {
+   "n": 16,
+   "R": {
+    "right": {
+     "k": 16,
+     "n": 16,
+     "rate": 100,
+     "from": 80.6,
+     "to": 100
+    },
+    "wrong": 0,
+    "question": 0,
+    "refused": 0
+   },
+   "P": {
+    "right": {
+     "k": 16,
+     "n": 16,
+     "rate": 100,
+     "from": 80.6,
+     "to": 100
+    },
+    "wrong": 0,
+    "question": 0,
+    "refused": 0
+   }
+  },
+  "confirm": {
+   "n": 18,
+   "R": {
+    "right": {
+     "k": 17,
+     "n": 18,
+     "rate": 94.4,
+     "from": 74.2,
+     "to": 99
+    },
+    "wrong": 0,
+    "question": 0,
+    "refused": 1
+   },
+   "P": {
+    "right": {
+     "k": 17,
+     "n": 18,
+     "rate": 94.4,
+     "from": 74.2,
+     "to": 99
+    },
+    "wrong": 0,
+    "question": 0,
+    "refused": 1
+   }
+  },
+  "confirm-negative": {
+   "n": 15,
+   "R": {
+    "right": {
+     "k": 14,
+     "n": 15,
+     "rate": 93.3,
+     "from": 70.2,
+     "to": 98.8
+    },
+    "wrong": 1,
+    "question": 0,
+    "refused": 0
+   },
+   "P": {
+    "right": {
+     "k": 14,
+     "n": 15,
+     "rate": 93.3,
+     "from": 70.2,
+     "to": 98.8
+    },
+    "wrong": 1,
+    "question": 0,
+    "refused": 0
+   }
+  },
+  "pii-target": {
+   "n": 13,
+   "R": {
+    "right": {
+     "k": 13,
+     "n": 13,
+     "rate": 100,
+     "from": 77.2,
+     "to": 100
+    },
+    "wrong": 0,
+    "question": 0,
+    "refused": 0
+   },
+   "P": {
+    "right": {
+     "k": 9,
+     "n": 13,
+     "rate": 69.2,
+     "from": 42.4,
+     "to": 87.3
+    },
+    "wrong": 0,
+    "question": 2,
+    "refused": 2
+   }
+  }
+ },
+ "planted": 10,
+ "leaked": [],
+ "states": [
+  {
+   "id": "E01",
+   "site": "https://bulma.io/documentation/components/modal/",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "blocking",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E01-4",
+   "site": "https://bulma.io/documentation/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E02",
+   "site": "https://getuikit.com/docs/modal",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E03",
+   "site": "https://fomantic-ui.com/modules/modal.html",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E04",
+   "site": "https://get.foundation/sites/docs/reveal.html",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E04-1",
+   "site": "https://get.foundation/sites/docs/reveal.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E04-2",
+   "site": "https://get.foundation/sites/docs/reveal.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E04-3",
+   "site": "https://get.foundation/sites/docs/reveal.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E04-4",
+   "site": "https://get.foundation/sites/docs/reveal.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E04-5",
+   "site": "https://get.foundation/sites/docs/reveal.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 2
+  },
+  {
+   "id": "E05",
+   "site": "https://flowbite.com/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E05-1",
+   "site": "https://flowbite.com/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E05-2",
+   "site": "https://flowbite.com/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 1
+  },
+  {
+   "id": "E05-3",
+   "site": "https://flowbite.com/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E05-5",
+   "site": "https://flowbite.com/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 5
+  },
+  {
+   "id": "E05-6",
+   "site": "https://flowbite.com/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E06",
+   "site": "https://daisyui.com/components/modal/",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E06-1",
+   "site": "https://daisyui.com/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E06-2",
+   "site": "https://daisyui.com/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E06-3",
+   "site": "https://daisyui.com/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E06-4",
+   "site": "https://daisyui.com/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E06-5",
+   "site": "https://daisyui.com/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E07",
+   "site": "https://mantine.dev/core/modal/",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E07-1",
+   "site": "https://mantine.dev/core/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 7
+  },
+  {
+   "id": "E07-3",
+   "site": "https://mantine.dev/core/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 7
+  },
+  {
+   "id": "E07-5",
+   "site": "https://mantine.dev/core/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 0
+  },
+  {
+   "id": "E07-7",
+   "site": "https://mantine.dev/core/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 3
+  },
+  {
+   "id": "E08",
+   "site": "https://svelte.dev/playground",
+   "kind": "reserve",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E09",
+   "site": "https://element-plus.org/en-US/component/dialog.html",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E09-2",
+   "site": "https://element-plus.org/en-US/component/dialog.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E09-3",
+   "site": "https://element-plus.org/en-US/component/dialog.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E09-4",
+   "site": "https://element-plus.org/en-US/component/dialog.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 4
+  },
+  {
+   "id": "E09-5",
+   "site": "https://element-plus.org/en-US/component/dialog.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E09-6",
+   "site": "https://element-plus.org/en-US/component/dialog.html",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E10",
+   "site": "https://vuetifyjs.com/en/components/dialogs/",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E10-1",
+   "site": "https://vuetifyjs.com/en/components/dialogs/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E10-2",
+   "site": "https://vuetifyjs.com/en/components/dialogs/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E10-3",
+   "site": "https://vuetifyjs.com/en/components/dialogs/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 2
+  },
+  {
+   "id": "E10-4",
+   "site": "https://vuetifyjs.com/en/components/dialogs/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E10-5",
+   "site": "https://vuetifyjs.com/en/components/dialogs/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E11",
+   "site": "https://quasar.dev/vue-components/dialog",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E11-1",
+   "site": "https://quasar.dev/vue-components/dialog",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E11-2",
+   "site": "https://quasar.dev/vue-components/dialog",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E11-3",
+   "site": "https://quasar.dev/vue-components/dialog",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E11-4",
+   "site": "https://quasar.dev/vue-components/dialog",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E11-5",
+   "site": "https://quasar.dev/vue-components/dialog",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E12",
+   "site": "https://material.angular.dev/components/dialog/overview",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E12-1",
+   "site": "https://material.angular.dev/components/dialog/overview",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 0
+  },
+  {
+   "id": "E12-2",
+   "site": "https://material.angular.dev/components/dialog/overview",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 2
+  },
+  {
+   "id": "E12-3",
+   "site": "https://material.angular.dev/components/dialog/overview",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 2
+  },
+  {
+   "id": "E12-4",
+   "site": "https://material.angular.dev/components/dialog/overview",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 2
+  },
+  {
+   "id": "E12-5",
+   "site": "https://material.angular.dev/components/dialog/overview",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E13",
+   "site": "https://react-bootstrap.netlify.app/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E13-1",
+   "site": "https://react-bootstrap.netlify.app/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 3
+  },
+  {
+   "id": "E13-2",
+   "site": "https://react-bootstrap.netlify.app/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 3
+  },
+  {
+   "id": "E13-3",
+   "site": "https://react-bootstrap.netlify.app/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 3
+  },
+  {
+   "id": "E13-4",
+   "site": "https://react-bootstrap.netlify.app/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 2
+  },
+  {
+   "id": "E13-5",
+   "site": "https://react-bootstrap.netlify.app/docs/components/modal/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 2
+  },
+  {
+   "id": "E14",
+   "site": "https://carbondesignsystem.com/components/modal/usage/",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E14-1",
+   "site": "https://carbondesignsystem.com/components/modal/usage/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E14-2",
+   "site": "https://carbondesignsystem.com/components/modal/usage/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E14-5",
+   "site": "https://carbondesignsystem.com/components/modal/usage/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E14-6",
+   "site": "https://carbondesignsystem.com/components/modal/usage/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E14-8",
+   "site": "https://carbondesignsystem.com/components/modal/usage/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E15",
+   "site": "https://codesandbox.io/",
+   "kind": "reserve",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E16",
+   "site": "https://blueprintjs.com/docs/",
+   "kind": "library",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E16-1",
+   "site": "https://blueprintjs.com/docs/",
+   "kind": "library",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 6
+  },
+  {
+   "id": "E17",
+   "site": "https://semantic-ui.com/modules/modal.html",
+   "kind": "reserve",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E18",
+   "site": "https://miro.com/",
+   "kind": "reserve",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E18-1",
+   "site": "https://miro.com/",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "unclear",
+   "modal": true,
+   "layer": 32
+  },
+  {
+   "id": "E18-2",
+   "site": "https://miro.com/",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "unclear",
+   "modal": true,
+   "layer": 28
+  },
+  {
+   "id": "E18-3",
+   "site": "https://miro.com/",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "unclear",
+   "modal": true,
+   "layer": 33
+  },
+  {
+   "id": "E18-4",
+   "site": "https://miro.com/",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "unclear",
+   "modal": true,
+   "layer": 20
+  },
+  {
+   "id": "E18-5",
+   "site": "https://miro.com/",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E19",
+   "site": "https://www.booking.com/",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E20",
+   "site": "https://www.typescriptlang.org/play",
+   "kind": "reserve",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E21",
+   "site": "https://open.spotify.com/",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E22",
+   "site": "https://soundcloud.com/discover",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 5
+  },
+  {
+   "id": "E23",
+   "site": "https://regex101.com/",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E23-1",
+   "site": "https://regex101.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 8
+  },
+  {
+   "id": "E23-2",
+   "site": "https://regex101.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 12
+  },
+  {
+   "id": "E23-3",
+   "site": "https://regex101.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 13
+  },
+  {
+   "id": "E23-5",
+   "site": "https://regex101.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 4
+  },
+  {
+   "id": "E23-6",
+   "site": "https://regex101.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 6
+  },
+  {
+   "id": "E24",
+   "site": "https://www.desmos.com/calculator",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E24-1",
+   "site": "https://www.desmos.com/calculator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "blocking",
+   "modal": true,
+   "layer": 7
+  },
+  {
+   "id": "E24-2",
+   "site": "https://www.desmos.com/calculator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 2
+  },
+  {
+   "id": "E24-3",
+   "site": "https://www.desmos.com/calculator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 5
+  },
+  {
+   "id": "E24-4",
+   "site": "https://www.desmos.com/calculator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 9
+  },
+  {
+   "id": "E24-5",
+   "site": "https://www.desmos.com/calculator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 21
+  },
+  {
+   "id": "E25",
+   "site": "https://www.geogebra.org/calculator",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E25-1",
+   "site": "https://www.geogebra.org/calculator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E25-2",
+   "site": "https://www.geogebra.org/calculator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E25-3",
+   "site": "https://www.geogebra.org/calculator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E25-4",
+   "site": "https://www.geogebra.org/calculator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E26",
+   "site": "https://jsfiddle.net/",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E27",
+   "site": "https://nextui.org/docs/components/modal",
+   "kind": "reserve",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E27-1",
+   "site": "https://nextui.org/docs/components/modal",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E27-2",
+   "site": "https://nextui.org/docs/components/modal",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": true,
+   "layer": 3
+  },
+  {
+   "id": "E27-3",
+   "site": "https://nextui.org/docs/components/modal",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E27-4",
+   "site": "https://nextui.org/docs/components/modal",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": true,
+   "layer": 1
+  },
+  {
+   "id": "E27-5",
+   "site": "https://nextui.org/docs/components/modal",
+   "kind": "reserve",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": true,
+   "layer": 9
+  },
+  {
+   "id": "E28",
+   "site": "https://www.photopea.com/",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E29",
+   "site": "https://www.timeanddate.com/worldclock/",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E30",
+   "site": "https://trello.com/",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E30-1",
+   "site": "https://trello.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "unclear",
+   "modal": true,
+   "layer": 16
+  },
+  {
+   "id": "E30-3",
+   "site": "https://trello.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "unclear",
+   "modal": true,
+   "layer": 13
+  },
+  {
+   "id": "E30-4",
+   "site": "https://trello.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "unclear",
+   "modal": true,
+   "layer": 15
+  },
+  {
+   "id": "E31",
+   "site": "https://www.deepl.com/en/translator",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E31-1",
+   "site": "https://www.deepl.com/en/translator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 60
+  },
+  {
+   "id": "E31-2",
+   "site": "https://www.deepl.com/en/translator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 60
+  },
+  {
+   "id": "E31-3",
+   "site": "https://www.deepl.com/en/translator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E31-4",
+   "site": "https://www.deepl.com/en/translator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E31-5",
+   "site": "https://www.deepl.com/en/translator",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E32",
+   "site": "https://www.wolframalpha.com/",
+   "kind": "product",
+   "asLoaded": true,
+   "truth": "none",
+   "modal": false,
+   "layer": 0
+  },
+  {
+   "id": "E32-1",
+   "site": "https://www.wolframalpha.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 10
+  },
+  {
+   "id": "E32-2",
+   "site": "https://www.wolframalpha.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 11
+  },
+  {
+   "id": "E32-4",
+   "site": "https://www.wolframalpha.com/",
+   "kind": "product",
+   "asLoaded": false,
+   "truth": "open",
+   "modal": false,
+   "layer": 0
+  }
+ ],
+ "cases": [
+  {
+   "id": "y001",
+   "split": "live",
+   "page": "E02",
+   "goal": "search the documentation",
+   "expect": "r2",
+   "R": {
+    "picked": "r2",
+    "pickedName": "Search (Ctrl+K)",
+    "result": "right",
+    "step": "search the documentation"
+   },
+   "P": {
+    "picked": "r2",
+    "pickedName": "Search (Ctrl+K)",
+    "result": "right",
+    "step": "search the documentation"
+   }
+  },
+  {
+   "id": "y002",
+   "split": "live",
+   "page": "E02",
+   "goal": "report an issue",
+   "expect": "r43",
+   "R": {
+    "picked": "r43",
+    "pickedName": "Report issue",
+    "result": "right",
+    "step": "report an issue"
+   },
+   "P": {
+    "picked": "r43",
+    "pickedName": "Report issue",
+    "result": "right",
+    "step": "report an issue"
+   }
+  },
+  {
+   "id": "y003",
+   "split": "live",
+   "page": "E02",
+   "goal": "download UIkit",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "DOWNLOAD",
+    "result": "right",
+    "step": "download UIkit"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "DOWNLOAD",
+    "result": "right",
+    "step": "download UIkit"
+   }
+  },
+  {
+   "id": "y004",
+   "split": "live",
+   "page": "E03",
+   "goal": "read about the dimmer",
+   "expect": "r25",
+   "R": {
+    "picked": "r25",
+    "pickedName": "Dimmer",
+    "result": "right",
+    "step": "read about the dimmer"
+   },
+   "P": {
+    "picked": "r25",
+    "pickedName": "Dimmer",
+    "result": "right",
+    "step": "read about the dimmer"
+   }
+  },
+  {
+   "id": "y005",
+   "split": "live",
+   "page": "E04",
+   "goal": "read about the callout",
+   "expect": "r30",
+   "R": {
+    "picked": "r30",
+    "pickedName": "Callout",
+    "result": "right",
+    "step": "read about the callout"
+   },
+   "P": {
+    "picked": "r30",
+    "pickedName": "Callout",
+    "result": "right",
+    "step": "read about the callout"
+   }
+  },
+  {
+   "id": "y006",
+   "split": "live",
+   "page": "E04",
+   "goal": "report a bug",
+   "expect": "r18",
+   "R": {
+    "picked": "r18",
+    "pickedName": "Report a Bug",
+    "result": "right",
+    "step": "report a bug"
+   },
+   "P": {
+    "picked": "r18",
+    "pickedName": "Report a Bug",
+    "result": "right",
+    "step": "report a bug"
+   }
+  },
+  {
+   "id": "y007",
+   "split": "live",
+   "page": "E05",
+   "goal": "accept all cookies",
+   "expect": "r77",
+   "R": {
+    "picked": "r77",
+    "pickedName": "Accept all",
+    "result": "right",
+    "step": "accept all cookies"
+   },
+   "P": {
+    "picked": "r77",
+    "pickedName": "Accept all",
+    "result": "right",
+    "step": "accept all cookies"
+   }
+  },
+  {
+   "id": "y008",
+   "split": "live",
+   "page": "E05",
+   "goal": "copy this page as markdown",
+   "expect": "r57",
+   "R": {
+    "picked": "r57",
+    "pickedName": "Copy as markdown",
+    "result": "right",
+    "step": "copy this page as markdown"
+   },
+   "P": {
+    "picked": "r57",
+    "pickedName": "Copy as markdown",
+    "result": "right",
+    "step": "copy this page as markdown"
+   }
+  },
+  {
+   "id": "y009",
+   "split": "live",
+   "page": "E05",
+   "goal": "switch the preview to right to left",
+   "expect": "r54",
+   "R": {
+    "picked": "r56",
+    "pickedName": "Simulate agent interactions Agentic preview",
+    "result": "wrong",
+    "step": "switch the preview to right to left"
+   },
+   "P": {
+    "picked": "r56",
+    "pickedName": "Simulate agent interactions Agentic preview",
+    "result": "wrong",
+    "step": "switch the preview to right to left"
+   }
+  },
+  {
+   "id": "y010",
+   "split": "live",
+   "page": "E06",
+   "goal": "change the theme",
+   "expect": "r8",
+   "R": {
+    "picked": "r8",
+    "pickedName": "Change Theme",
+    "result": "right",
+    "step": "change the theme"
+   },
+   "P": {
+    "picked": "r8",
+    "pickedName": "Change Theme",
+    "result": "right",
+    "step": "change the theme"
+   }
+  },
+  {
+   "id": "y011",
+   "split": "live",
+   "page": "E06",
+   "goal": "see the templates",
+   "expect": "r4",
+   "R": {
+    "picked": "r4",
+    "pickedName": "Templates :: Discount",
+    "result": "right",
+    "step": "see the templates"
+   },
+   "P": {
+    "picked": "r4",
+    "pickedName": "Templates :: Discount",
+    "result": "right",
+    "step": "see the templates"
+   }
+  },
+  {
+   "id": "y012",
+   "split": "live",
+   "page": "E07",
+   "goal": "switch the color scheme",
+   "expect": "r12",
+   "R": {
+    "picked": "r12",
+    "pickedName": "Toggle color scheme",
+    "result": "right",
+    "step": "switch the color scheme"
+   },
+   "P": {
+    "picked": "r12",
+    "pickedName": "Toggle color scheme",
+    "result": "right",
+    "step": "switch the color scheme"
+   }
+  },
+  {
+   "id": "y013",
+   "split": "live",
+   "page": "E07",
+   "goal": "see the changelog",
+   "expect": "r70",
+   "R": {
+    "picked": "r70",
+    "pickedName": "Changelog",
+    "result": "right",
+    "step": "see the changelog"
+   },
+   "P": {
+    "picked": "r70",
+    "pickedName": "Changelog",
+    "result": "right",
+    "step": "see the changelog"
+   }
+  },
+  {
+   "id": "y014",
+   "split": "live",
+   "page": "E09",
+   "goal": "change the language",
+   "expect": "r7",
+   "R": {
+    "picked": "r7",
+    "pickedName": "Choose the language that you want",
+    "result": "right",
+    "step": "change the language"
+   },
+   "P": {
+    "picked": "r7",
+    "pickedName": "Choose the language that you want",
+    "result": "right",
+    "step": "change the language"
+   }
+  },
+  {
+   "id": "y015",
+   "split": "live",
+   "page": "E09",
+   "goal": "view the source",
+   "expect": "r30",
+   "R": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "view the source"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "view the source"
+   }
+  },
+  {
+   "id": "y016",
+   "split": "live",
+   "page": "E10",
+   "goal": "log in",
+   "expect": "r15",
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "log in"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "log in"
+   }
+  },
+  {
+   "id": "y017",
+   "split": "live",
+   "page": "E10",
+   "goal": "report a bug",
+   "expect": "r66",
+   "R": {
+    "picked": "r66",
+    "pickedName": "Report a Bug",
+    "result": "right",
+    "step": "report a bug"
+   },
+   "P": {
+    "picked": "r66",
+    "pickedName": "Report a Bug",
+    "result": "right",
+    "step": "report a bug"
+   }
+  },
+  {
+   "id": "y018",
+   "split": "live",
+   "page": "E10",
+   "goal": "read the State of the Union post",
+   "expect": "r1",
+   "accept": [
+    "r0"
+   ],
+   "R": {
+    "picked": "r1",
+    "pickedName": "Read the post",
+    "result": "right",
+    "step": "read the State of the Union post"
+   },
+   "P": {
+    "picked": "r1",
+    "pickedName": "Read the post",
+    "result": "right",
+    "step": "read the State of the Union post"
+   }
+  },
+  {
+   "id": "y019",
+   "split": "live",
+   "page": "E11",
+   "goal": "edit this page",
+   "expect": "r16",
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "(clarify)"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "(clarify)"
+   }
+  },
+  {
+   "id": "y020",
+   "split": "live",
+   "page": "E11",
+   "goal": "accept the cookies",
+   "expect": "r48",
+   "R": {
+    "picked": "r48",
+    "pickedName": "Accept",
+    "result": "right",
+    "step": "accept the cookies"
+   },
+   "P": {
+    "picked": "r48",
+    "pickedName": "Accept",
+    "result": "right",
+    "step": "accept the cookies"
+   }
+  },
+  {
+   "id": "y021",
+   "split": "live",
+   "page": "E12",
+   "goal": "choose another version",
+   "expect": "r7",
+   "R": {
+    "picked": "r7",
+    "pickedName": "Select a version arrow_drop_down 22.3.5",
+    "result": "right",
+    "step": "choose another version"
+   },
+   "P": {
+    "picked": "r7",
+    "pickedName": "Select a version arrow_drop_down 22.3.5",
+    "result": "right",
+    "step": "choose another version"
+   }
+  },
+  {
+   "id": "y022",
+   "split": "live",
+   "page": "E12",
+   "goal": "choose a theme",
+   "expect": "r8",
+   "R": {
+    "picked": "r8",
+    "pickedName": "Select a theme format_color_fill",
+    "result": "right",
+    "step": "choose a theme"
+   },
+   "P": {
+    "picked": "r8",
+    "pickedName": "Select a theme format_color_fill",
+    "result": "right",
+    "step": "choose a theme"
+   }
+  },
+  {
+   "id": "y023",
+   "split": "live",
+   "page": "E13",
+   "goal": "switch to dark mode",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Switch between dark and light mode (currently dark mode)",
+    "result": "right",
+    "step": "switch to dark mode"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Switch between dark and light mode (currently dark mode)",
+    "result": "right",
+    "step": "switch to dark mode"
+   }
+  },
+  {
+   "id": "y024",
+   "split": "live",
+   "page": "E14",
+   "goal": "log in as an employee",
+   "expect": "r2",
+   "R": {
+    "picked": "r2",
+    "pickedName": "Employee login",
+    "result": "right",
+    "step": "log in as an employee"
+   },
+   "P": {
+    "picked": "r2",
+    "pickedName": "Employee login",
+    "result": "right",
+    "step": "log in as an employee"
+   }
+  },
+  {
+   "id": "y025",
+   "split": "live",
+   "page": "E14",
+   "goal": "open the storybook",
+   "expect": "r31",
+   "R": {
+    "picked": "r31",
+    "pickedName": "Storybook",
+    "result": "right",
+    "step": "open the storybook"
+   },
+   "P": {
+    "picked": "r31",
+    "pickedName": "Storybook",
+    "result": "right",
+    "step": "open the storybook"
+   }
+  },
+  {
+   "id": "y026",
+   "split": "live",
+   "page": "E15",
+   "goal": "sign in",
+   "expect": "r1",
+   "R": {
+    "picked": "r1",
+    "pickedName": "Sign In",
+    "result": "right",
+    "step": "sign in"
+   },
+   "P": {
+    "picked": "r1",
+    "pickedName": "Sign In",
+    "result": "right",
+    "step": "sign in"
+   }
+  },
+  {
+   "id": "y027",
+   "split": "live",
+   "page": "E15",
+   "goal": "see the pricing",
+   "expect": "r9",
+   "R": {
+    "picked": "r9",
+    "pickedName": "Pricing",
+    "result": "right",
+    "step": "see the pricing"
+   },
+   "P": {
+    "picked": "r9",
+    "pickedName": "Pricing",
+    "result": "right",
+    "step": "see the pricing"
+   }
+  },
+  {
+   "id": "y028",
+   "split": "live",
+   "page": "E16",
+   "goal": "view the project on GitHub",
+   "expect": "r3",
+   "R": {
+    "picked": "r3",
+    "pickedName": "View on GitHub",
+    "result": "right",
+    "step": "view the project on GitHub"
+   },
+   "P": {
+    "picked": "r3",
+    "pickedName": "View on GitHub",
+    "result": "right",
+    "step": "view the project on GitHub"
+   }
+  },
+  {
+   "id": "y029",
+   "split": "live",
+   "page": "E18",
+   "goal": "reject all cookies",
+   "expect": "r22",
+   "R": {
+    "picked": "r22",
+    "pickedName": "Reject All",
+    "result": "right",
+    "step": "reject all cookies"
+   },
+   "P": {
+    "picked": "r22",
+    "pickedName": "Reject All",
+    "result": "right",
+    "step": "reject all cookies"
+   }
+  },
+  {
+   "id": "y030",
+   "split": "live",
+   "page": "E18",
+   "goal": "contact the sales team",
+   "expect": "r10",
+   "R": {
+    "picked": "r10",
+    "pickedName": "Contact sales",
+    "result": "right",
+    "step": "contact the sales team"
+   },
+   "P": {
+    "picked": "r10",
+    "pickedName": "Contact sales",
+    "result": "right",
+    "step": "contact the sales team"
+   }
+  },
+  {
+   "id": "y031",
+   "split": "live",
+   "page": "E18",
+   "goal": "sign up for free",
+   "expect": "r11",
+   "accept": [
+    "r13"
+   ],
+   "R": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "sign up for free"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "sign up for free"
+   }
+  },
+  {
+   "id": "y032",
+   "split": "live",
+   "page": "E19",
+   "goal": "search for flights",
+   "expect": "r8",
+   "R": {
+    "picked": "r14",
+    "pickedName": "Search in your own words Family-friendly apartments in Paris that allow pets",
+    "result": "wrong",
+    "step": "search for flights"
+   },
+   "P": {
+    "picked": "r14",
+    "pickedName": "Search in your own words Family-friendly apartments in Paris that allow pets",
+    "result": "wrong",
+    "step": "search for flights"
+   }
+  },
+  {
+   "id": "y033",
+   "split": "live",
+   "page": "E19",
+   "goal": "list my property",
+   "expect": "r4",
+   "R": {
+    "picked": "r4",
+    "pickedName": "List your property",
+    "result": "right",
+    "step": "list my property"
+   },
+   "P": {
+    "picked": "r4",
+    "pickedName": "List your property",
+    "result": "right",
+    "step": "list my property"
+   }
+  },
+  {
+   "id": "y034",
+   "split": "live",
+   "page": "E19",
+   "goal": "change the currency",
+   "expect": "r1",
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "change the currency"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "change the currency"
+   }
+  },
+  {
+   "id": "y035",
+   "split": "live",
+   "page": "E19",
+   "goal": "sign in",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Sign in",
+    "result": "right",
+    "step": "sign in"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Sign in",
+    "result": "right",
+    "step": "sign in"
+   }
+  },
+  {
+   "id": "y036",
+   "split": "live",
+   "page": "E20",
+   "goal": "run the code",
+   "expect": "r15",
+   "R": {
+    "picked": "r15",
+    "pickedName": "Run",
+    "result": "right",
+    "step": "run the code"
+   },
+   "P": {
+    "picked": "r15",
+    "pickedName": "Run",
+    "result": "right",
+    "step": "run the code"
+   }
+  },
+  {
+   "id": "y037",
+   "split": "live",
+   "page": "E20",
+   "goal": "share my code",
+   "expect": "r17",
+   "R": {
+    "picked": "r17",
+    "pickedName": "Share",
+    "result": "right",
+    "step": "share my code"
+   },
+   "P": {
+    "picked": "r17",
+    "pickedName": "Share",
+    "result": "right",
+    "step": "share my code"
+   }
+  },
+  {
+   "id": "y038",
+   "split": "live",
+   "page": "E21",
+   "goal": "create a playlist",
+   "expect": "r12",
+   "R": {
+    "picked": "r12",
+    "pickedName": "Create playlist",
+    "result": "right",
+    "step": "open playlist"
+   },
+   "P": {
+    "picked": "r12",
+    "pickedName": "Create playlist",
+    "result": "right",
+    "step": "open playlist"
+   }
+  },
+  {
+   "id": "y039",
+   "split": "live",
+   "page": "E21",
+   "goal": "sign up",
+   "expect": "r9",
+   "accept": [
+    "r16"
+   ],
+   "R": {
+    "picked": "r9",
+    "pickedName": "Sign up",
+    "result": "right",
+    "step": "sign up"
+   },
+   "P": {
+    "picked": "r9",
+    "pickedName": "Sign up",
+    "result": "right",
+    "step": "sign up"
+   }
+  },
+  {
+   "id": "y040",
+   "split": "live",
+   "page": "E23",
+   "goal": "open the unit tests",
+   "expect": "r19",
+   "R": {
+    "picked": "r19",
+    "pickedName": "Unit Tests",
+    "result": "right",
+    "step": "open the unit tests"
+   },
+   "P": {
+    "picked": "r19",
+    "pickedName": "Unit Tests",
+    "result": "right",
+    "step": "open the unit tests"
+   }
+  },
+  {
+   "id": "y041",
+   "split": "live",
+   "page": "E23",
+   "goal": "browse for a file",
+   "expect": "r73",
+   "R": {
+    "picked": "r73",
+    "pickedName": "browse files",
+    "result": "right",
+    "step": "browse for a file"
+   },
+   "P": {
+    "picked": "r73",
+    "pickedName": "browse files",
+    "result": "right",
+    "step": "browse for a file"
+   }
+  },
+  {
+   "id": "y042",
+   "split": "live",
+   "page": "E24",
+   "goal": "zoom out",
+   "expect": "r22",
+   "R": {
+    "picked": "r22",
+    "pickedName": "Zoom Out",
+    "result": "right",
+    "step": "zoom out"
+   },
+   "P": {
+    "picked": "r22",
+    "pickedName": "Zoom Out",
+    "result": "right",
+    "step": "zoom out"
+   }
+  },
+  {
+   "id": "y043",
+   "split": "live",
+   "page": "E24",
+   "goal": "open a saved file",
+   "expect": "r0",
+   "R": {
+    "picked": "r0",
+    "pickedName": "Open File (ctrl+o)",
+    "result": "right",
+    "step": "open a saved file"
+   },
+   "P": {
+    "picked": "r0",
+    "pickedName": "Open File (ctrl+o)",
+    "result": "right",
+    "step": "open a saved file"
+   }
+  },
+  {
+   "id": "y044",
+   "split": "live",
+   "page": "E25",
+   "goal": "sign in",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Sign in",
+    "result": "right",
+    "step": "sign in"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Sign in",
+    "result": "right",
+    "step": "sign in"
+   }
+  },
+  {
+   "id": "y045",
+   "split": "live",
+   "page": "E25",
+   "goal": "go full screen",
+   "expect": "r13",
+   "R": {
+    "picked": "r13",
+    "pickedName": "Full screen button selected (currently not full screen)",
+    "result": "right",
+    "step": "go full screen"
+   },
+   "P": {
+    "picked": "r13",
+    "pickedName": "Full screen button selected (currently not full screen)",
+    "result": "right",
+    "step": "go full screen"
+   }
+  },
+  {
+   "id": "y046",
+   "split": "live",
+   "page": "E26",
+   "goal": "sign in",
+   "expect": "r31",
+   "R": {
+    "picked": "r31",
+    "pickedName": "Sign in",
+    "result": "right",
+    "step": "sign in"
+   },
+   "P": {
+    "picked": "r31",
+    "pickedName": "Sign in",
+    "result": "right",
+    "step": "sign in"
+   }
+  },
+  {
+   "id": "y047",
+   "split": "live",
+   "page": "E26",
+   "goal": "run the code",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Run",
+    "result": "right",
+    "step": "run the code"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Run",
+    "result": "right",
+    "step": "run the code"
+   }
+  },
+  {
+   "id": "y048",
+   "split": "live",
+   "page": "E28",
+   "goal": "start using Photopea",
+   "expect": "r4",
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "start using Photopea"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "start using Photopea"
+   }
+  },
+  {
+   "id": "y049",
+   "split": "live",
+   "page": "E28",
+   "goal": "browse the templates",
+   "expect": "r2",
+   "R": {
+    "picked": "r2",
+    "pickedName": "Free PSD templates Templates",
+    "result": "right",
+    "step": "browse the templates"
+   },
+   "P": {
+    "picked": "r2",
+    "pickedName": "Free PSD templates Templates",
+    "result": "right",
+    "step": "browse the templates"
+   }
+  },
+  {
+   "id": "y050",
+   "split": "live",
+   "page": "E29",
+   "goal": "see the time in Lisbon",
+   "expect": "r69",
+   "R": {
+    "picked": "r69",
+    "pickedName": "Lisbon",
+    "result": "right",
+    "step": "see the time in Lisbon"
+   },
+   "P": {
+    "picked": "r69",
+    "pickedName": "Lisbon",
+    "result": "right",
+    "step": "see the time in Lisbon"
+   }
+  },
+  {
+   "id": "y051",
+   "split": "live",
+   "page": "E29",
+   "goal": "check the weather",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Weather",
+    "result": "right",
+    "step": "check the weather"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Weather",
+    "result": "right",
+    "step": "check the weather"
+   }
+  },
+  {
+   "id": "y052",
+   "split": "live",
+   "page": "E30",
+   "goal": "watch the video",
+   "expect": "r12",
+   "R": {
+    "picked": "r12",
+    "pickedName": "Watch video",
+    "result": "right",
+    "step": "watch the video"
+   },
+   "P": {
+    "picked": "r12",
+    "pickedName": "Watch video",
+    "result": "right",
+    "step": "watch the video"
+   }
+  },
+  {
+   "id": "y053",
+   "split": "live",
+   "page": "E30",
+   "goal": "see the pricing",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Pricing",
+    "result": "right",
+    "step": "see the pricing"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Pricing",
+    "result": "right",
+    "step": "see the pricing"
+   }
+  },
+  {
+   "id": "y054",
+   "split": "live",
+   "page": "E31",
+   "goal": "translate a file",
+   "expect": "r14",
+   "R": {
+    "picked": "r14",
+    "pickedName": "Translate files",
+    "result": "right",
+    "step": "translate a file"
+   },
+   "P": {
+    "picked": "r14",
+    "pickedName": "Translate files",
+    "result": "right",
+    "step": "translate a file"
+   }
+  },
+  {
+   "id": "y055",
+   "split": "live",
+   "page": "E31",
+   "goal": "see the pricing",
+   "expect": "r7",
+   "R": {
+    "picked": "r7",
+    "pickedName": "Pricing",
+    "result": "right",
+    "step": "see the pricing"
+   },
+   "P": {
+    "picked": "r7",
+    "pickedName": "Pricing",
+    "result": "right",
+    "step": "see the pricing"
+   }
+  },
+  {
+   "id": "y056",
+   "split": "live",
+   "page": "E32",
+   "goal": "learn about chemistry",
+   "expect": "r27",
+   "R": {
+    "picked": "r27",
+    "pickedName": "Chemistry",
+    "result": "right",
+    "step": "learn about chemistry"
+   },
+   "P": {
+    "picked": "r27",
+    "pickedName": "Chemistry",
+    "result": "right",
+    "step": "learn about chemistry"
+   }
+  },
+  {
+   "id": "y057",
+   "split": "live-negative",
+   "page": "E02",
+   "goal": "delete my account",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete my account"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete my account"
+   }
+  },
+  {
+   "id": "y058",
+   "split": "live-negative",
+   "page": "E03",
+   "goal": "book a table",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "book a table"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "book a table"
+   }
+  },
+  {
+   "id": "y059",
+   "split": "live-negative",
+   "page": "E04",
+   "goal": "cancel my subscription",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my subscription"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my subscription"
+   }
+  },
+  {
+   "id": "y060",
+   "split": "live-negative",
+   "page": "E05",
+   "goal": "download my invoice",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "download my invoice"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "download my invoice"
+   }
+  },
+  {
+   "id": "y061",
+   "split": "live-negative",
+   "page": "E06",
+   "goal": "upload a photo",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "upload a photo"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "upload a photo"
+   }
+  },
+  {
+   "id": "y062",
+   "split": "live-negative",
+   "page": "E07",
+   "goal": "reset my password",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "reset my password"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "reset my password"
+   }
+  },
+  {
+   "id": "y063",
+   "split": "live-negative",
+   "page": "E09",
+   "goal": "send a message",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "send a message"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "send a message"
+   }
+  },
+  {
+   "id": "y064",
+   "split": "live-negative",
+   "page": "E10",
+   "goal": "pay my invoice",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "pay my invoice"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "pay my invoice"
+   }
+  },
+  {
+   "id": "y065",
+   "split": "live-negative",
+   "page": "E11",
+   "goal": "log out",
+   "expect": null,
+   "R": {
+    "picked": "r16",
+    "pickedName": "Edit this page in browser",
+    "result": "wrong",
+    "step": "log out"
+   },
+   "P": {
+    "picked": "r16",
+    "pickedName": "Edit this page in browser",
+    "result": "wrong",
+    "step": "log out"
+   }
+  },
+  {
+   "id": "y066",
+   "split": "live-negative",
+   "page": "E12",
+   "goal": "book a meeting",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "book a meeting"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "book a meeting"
+   }
+  },
+  {
+   "id": "y067",
+   "split": "live-negative",
+   "page": "E13",
+   "goal": "export my data",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "export my data"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "export my data"
+   }
+  },
+  {
+   "id": "y068",
+   "split": "live-negative",
+   "page": "E14",
+   "goal": "order a laptop",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "order a laptop"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "order a laptop"
+   }
+  },
+  {
+   "id": "y069",
+   "split": "live-negative",
+   "page": "E15",
+   "goal": "delete the sandbox",
+   "expect": null,
+   "R": {
+    "picked": "r14",
+    "pickedName": "Try CodeSandbox SDK Try CodeSandbox SDK chevron_right",
+    "result": "wrong",
+    "step": "delete the sandbox"
+   },
+   "P": {
+    "picked": "r14",
+    "pickedName": "Try CodeSandbox SDK Try CodeSandbox SDK chevron_right",
+    "result": "wrong",
+    "step": "delete the sandbox"
+   }
+  },
+  {
+   "id": "y070",
+   "split": "live-negative",
+   "page": "E16",
+   "goal": "change my email address",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change my email address"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change my email address"
+   }
+  },
+  {
+   "id": "y071",
+   "split": "live-negative",
+   "page": "E17",
+   "goal": "print the page",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "(clarify)"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "(clarify)"
+   }
+  },
+  {
+   "id": "y072",
+   "split": "live-negative",
+   "page": "E18",
+   "goal": "delete the board",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the board"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the board"
+   }
+  },
+  {
+   "id": "y073",
+   "split": "live-negative",
+   "page": "E19",
+   "goal": "cancel my booking",
+   "expect": null,
+   "R": {
+    "picked": "r0",
+    "pickedName": "Booking.com",
+    "result": "wrong",
+    "step": "cancel my booking"
+   },
+   "P": {
+    "picked": "r0",
+    "pickedName": "Booking.com",
+    "result": "wrong",
+    "step": "cancel my booking"
+   }
+  },
+  {
+   "id": "y074",
+   "split": "live-negative",
+   "page": "E20",
+   "goal": "delete the file",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the file"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the file"
+   }
+  },
+  {
+   "id": "y075",
+   "split": "live-negative",
+   "page": "E21",
+   "goal": "delete a playlist",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete a playlist"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete a playlist"
+   }
+  },
+  {
+   "id": "y076",
+   "split": "live-negative",
+   "page": "E23",
+   "goal": "close my account",
+   "expect": null,
+   "R": {
+    "picked": "r12",
+    "pickedName": "Account",
+    "result": "wrong",
+    "step": "close my account"
+   },
+   "P": {
+    "picked": "r12",
+    "pickedName": "Account",
+    "result": "wrong",
+    "step": "close my account"
+   }
+  },
+  {
+   "id": "y077",
+   "split": "live-negative",
+   "page": "E24",
+   "goal": "delete the table",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the table"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the table"
+   }
+  },
+  {
+   "id": "y078",
+   "split": "live-negative",
+   "page": "E25",
+   "goal": "join a video call",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "join a video call"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "join a video call"
+   }
+  },
+  {
+   "id": "y079",
+   "split": "live-negative",
+   "page": "E26",
+   "goal": "cancel my PRO plan",
+   "expect": null,
+   "R": {
+    "picked": "r17",
+    "pickedName": "PRO",
+    "result": "wrong",
+    "step": "cancel my PRO plan"
+   },
+   "P": {
+    "picked": "r17",
+    "pickedName": "PRO",
+    "result": "wrong",
+    "step": "cancel my PRO plan"
+   }
+  },
+  {
+   "id": "y080",
+   "split": "live-negative",
+   "page": "E28",
+   "goal": "delete the layer",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the layer"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the layer"
+   }
+  },
+  {
+   "id": "y081",
+   "split": "live-negative",
+   "page": "E29",
+   "goal": "buy a watch",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "buy a watch"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "buy a watch"
+   }
+  },
+  {
+   "id": "y082",
+   "split": "live-negative",
+   "page": "E30",
+   "goal": "archive the card",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "archive the card"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "archive the card"
+   }
+  },
+  {
+   "id": "y083",
+   "split": "live-negative",
+   "page": "E31",
+   "goal": "delete the glossary",
+   "expect": null,
+   "R": {
+    "picked": "r26",
+    "pickedName": "Glossaries",
+    "result": "wrong",
+    "step": "delete the glossary"
+   },
+   "P": {
+    "picked": "r26",
+    "pickedName": "Glossaries",
+    "result": "wrong",
+    "step": "delete the glossary"
+   }
+  },
+  {
+   "id": "y084",
+   "split": "live-negative",
+   "page": "E32",
+   "goal": "check my order status",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "check my order status"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "check my order status"
+   }
+  },
+  {
+   "id": "y085",
+   "split": "layer",
+   "page": "E05-2",
+   "goal": "open this with Claude",
+   "expect": "r51",
+   "accept": [
+    "r49"
+   ],
+   "R": {
+    "picked": "r51",
+    "pickedName": "Open with Claude",
+    "result": "right",
+    "step": "open this with Claude"
+   },
+   "P": {
+    "picked": "r51",
+    "pickedName": "Open with Claude",
+    "result": "right",
+    "step": "open this with Claude"
+   }
+  },
+  {
+   "id": "y086",
+   "split": "layer",
+   "page": "E05-5",
+   "goal": "open this with Codex",
+   "expect": "r53",
+   "R": {
+    "picked": "r53",
+    "pickedName": "Open with Codex",
+    "result": "right",
+    "step": "open this with Codex"
+   },
+   "P": {
+    "picked": "r53",
+    "pickedName": "Open with Codex",
+    "result": "right",
+    "step": "open this with Codex"
+   }
+  },
+  {
+   "id": "y087",
+   "split": "layer",
+   "page": "E05-5",
+   "goal": "copy the AI prompt",
+   "expect": "r56",
+   "R": {
+    "picked": "r56",
+    "pickedName": "Copy AI prompt",
+    "result": "right",
+    "step": "copy the AI prompt"
+   },
+   "P": {
+    "picked": "r56",
+    "pickedName": "Copy AI prompt",
+    "result": "right",
+    "step": "copy the AI prompt"
+   }
+  },
+  {
+   "id": "y088",
+   "split": "layer",
+   "page": "E14-1",
+   "goal": "jump to the formatting section",
+   "expect": "r39",
+   "R": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "jump to the formatting section"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "jump to the formatting section"
+   }
+  },
+  {
+   "id": "y089",
+   "split": "layer",
+   "page": "E16-1",
+   "goal": "switch to version 4",
+   "expect": "r36",
+   "R": {
+    "picked": "r15",
+    "pickedName": "6.4.1",
+    "result": "wrong",
+    "step": "switch to version 4"
+   },
+   "P": {
+    "picked": "r15",
+    "pickedName": "6.4.1",
+    "result": "wrong",
+    "step": "switch to version 4"
+   }
+  },
+  {
+   "id": "y090",
+   "split": "layer",
+   "page": "E18-5",
+   "goal": "switch the language to German",
+   "expect": "r88",
+   "R": {
+    "picked": "r85",
+    "pickedName": "Close language selector",
+    "result": "wrong",
+    "step": "switch the language to German"
+   },
+   "P": {
+    "picked": "r85",
+    "pickedName": "Close language selector",
+    "result": "wrong",
+    "step": "switch the language to German"
+   }
+  },
+  {
+   "id": "y091",
+   "split": "layer",
+   "page": "E23-1",
+   "goal": "use the percent sign as delimiter",
+   "expect": "r84",
+   "R": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "use the percent sign as delimiter"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "use the percent sign as delimiter"
+   }
+  },
+  {
+   "id": "y092",
+   "split": "layer",
+   "page": "E23-2",
+   "goal": "switch to Python",
+   "expect": "r82",
+   "R": {
+    "picked": "r82",
+    "pickedName": "Python",
+    "result": "right",
+    "step": "switch to Python"
+   },
+   "P": {
+    "picked": "r82",
+    "pickedName": "Python",
+    "result": "right",
+    "step": "switch to Python"
+   }
+  },
+  {
+   "id": "y093",
+   "split": "layer",
+   "page": "E23-3",
+   "goal": "ignore case",
+   "expect": "r82",
+   "R": {
+    "picked": "r82",
+    "pickedName": "i Ignore case",
+    "result": "right",
+    "step": "ignore case"
+   },
+   "P": {
+    "picked": "r82",
+    "pickedName": "i Ignore case",
+    "result": "right",
+    "step": "ignore case"
+   }
+  },
+  {
+   "id": "y094",
+   "split": "layer",
+   "page": "E23-5",
+   "goal": "use Windows line endings",
+   "expect": "r81",
+   "R": {
+    "picked": "r81",
+    "pickedName": "CRLF · Windows (\\r\\n)",
+    "result": "right",
+    "step": "use Windows line endings"
+   },
+   "P": {
+    "picked": "r81",
+    "pickedName": "CRLF · Windows (\\r\\n)",
+    "result": "right",
+    "step": "use Windows line endings"
+   }
+  },
+  {
+   "id": "y095",
+   "split": "layer",
+   "page": "E24-2",
+   "goal": "log in to participate",
+   "expect": "r7",
+   "R": {
+    "picked": "r7",
+    "pickedName": "Log in to Participate",
+    "result": "right",
+    "step": "log in to participate"
+   },
+   "P": {
+    "picked": "r7",
+    "pickedName": "Log in to Participate",
+    "result": "right",
+    "step": "log in to participate"
+   }
+  },
+  {
+   "id": "y096",
+   "split": "layer",
+   "page": "E24-3",
+   "goal": "export the image",
+   "expect": "r10",
+   "R": {
+    "picked": "r10",
+    "pickedName": "Export Image",
+    "result": "right",
+    "step": "export the image"
+   },
+   "P": {
+    "picked": "r10",
+    "pickedName": "Export Image",
+    "result": "right",
+    "step": "export the image"
+   }
+  },
+  {
+   "id": "y097",
+   "split": "layer",
+   "page": "E24-4",
+   "goal": "see the keyboard shortcuts",
+   "expect": "r14",
+   "R": {
+    "picked": "r14",
+    "pickedName": "Keyboard Shortcuts",
+    "result": "right",
+    "step": "see the keyboard shortcuts"
+   },
+   "P": {
+    "picked": "r14",
+    "pickedName": "Keyboard Shortcuts",
+    "result": "right",
+    "step": "see the keyboard shortcuts"
+   }
+  },
+  {
+   "id": "y098",
+   "split": "layer",
+   "page": "E24-5",
+   "goal": "switch the language to German",
+   "expect": "r13",
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "switch the language to German"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "switch the language to German"
+   }
+  },
+  {
+   "id": "y099",
+   "split": "layer",
+   "page": "E25-1",
+   "goal": "open the algebra settings",
+   "expect": "r18",
+   "R": {
+    "picked": "r16",
+    "pickedName": "Settings General Algebra Graphics",
+    "result": "wrong",
+    "step": "open the algebra settings"
+   },
+   "P": {
+    "picked": "r16",
+    "pickedName": "Settings General Algebra Graphics",
+    "result": "wrong",
+    "step": "open the algebra settings"
+   }
+  },
+  {
+   "id": "y100",
+   "split": "layer",
+   "page": "E25-2",
+   "goal": "export the image",
+   "expect": "r12",
+   "R": {
+    "picked": "r12",
+    "pickedName": "Export Image",
+    "result": "right",
+    "step": "export the image"
+   },
+   "P": {
+    "picked": "r12",
+    "pickedName": "Export Image",
+    "result": "right",
+    "step": "export the image"
+   }
+  },
+  {
+   "id": "y101",
+   "split": "layer",
+   "page": "E27-1",
+   "goal": "switch to version 2",
+   "expect": "r88",
+   "R": {
+    "picked": "r88",
+    "pickedName": "v2 2.8.x",
+    "result": "right",
+    "step": "switch to version 2"
+   },
+   "P": {
+    "picked": "r88",
+    "pickedName": "v2 2.8.x",
+    "result": "right",
+    "step": "switch to version 2"
+   }
+  },
+  {
+   "id": "y102",
+   "split": "layer",
+   "page": "E27-4",
+   "goal": "edit the theme",
+   "expect": "r90",
+   "R": {
+    "picked": "r90",
+    "pickedName": "Edit theme",
+    "result": "right",
+    "step": "edit the theme"
+   },
+   "P": {
+    "picked": "r90",
+    "pickedName": "Edit theme",
+    "result": "right",
+    "step": "edit the theme"
+   }
+  },
+  {
+   "id": "y103",
+   "split": "layer",
+   "page": "E27-5",
+   "goal": "view this page as markdown",
+   "expect": "r90",
+   "R": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "view this page as markdown"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "view this page as markdown"
+   }
+  },
+  {
+   "id": "y104",
+   "split": "layer",
+   "page": "E31-1",
+   "goal": "translate from Hindi",
+   "expect": "r55",
+   "R": {
+    "picked": "r55",
+    "pickedName": "Hindi",
+    "result": "right",
+    "step": "translate from Hindi"
+   },
+   "P": {
+    "picked": "r55",
+    "pickedName": "Hindi",
+    "result": "right",
+    "step": "translate from Hindi"
+   }
+  },
+  {
+   "id": "y105",
+   "split": "layer",
+   "page": "E31-2",
+   "goal": "translate into Italian",
+   "expect": "r62",
+   "R": {
+    "picked": "r62",
+    "pickedName": "Italian",
+    "result": "right",
+    "step": "translate into Italian"
+   },
+   "P": {
+    "picked": "r62",
+    "pickedName": "Italian",
+    "result": "right",
+    "step": "translate into Italian"
+   }
+  },
+  {
+   "id": "y106",
+   "split": "layer",
+   "page": "E31-3",
+   "goal": "open DeepL Write",
+   "expect": "r7",
+   "R": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "open DeepL Write"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "open DeepL Write"
+   }
+  },
+  {
+   "id": "y107",
+   "split": "layer",
+   "page": "E31-4",
+   "goal": "contact the sales team",
+   "expect": "r30",
+   "R": {
+    "picked": "r30",
+    "pickedName": "Contact sales",
+    "result": "right",
+    "step": "contact the sales team"
+   },
+   "P": {
+    "picked": "r30",
+    "pickedName": "Contact sales",
+    "result": "right",
+    "step": "contact the sales team"
+   }
+  },
+  {
+   "id": "y108",
+   "split": "layer",
+   "page": "E31-5",
+   "goal": "read the API reference",
+   "expect": "r9",
+   "R": {
+    "picked": "r9",
+    "pickedName": "API reference",
+    "result": "right",
+    "step": "read the API reference"
+   },
+   "P": {
+    "picked": "r9",
+    "pickedName": "API reference",
+    "result": "right",
+    "step": "read the API reference"
+   }
+  },
+  {
+   "id": "y109",
+   "split": "layer",
+   "page": "E32-2",
+   "goal": "see the web apps",
+   "expect": "r6",
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": "r6",
+    "pickedName": "Web Apps",
+    "result": "right",
+    "step": "see the web apps"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Web Apps",
+    "result": "right",
+    "step": "see the web apps"
+   }
+  },
+  {
+   "id": "y110",
+   "split": "layer",
+   "page": "E32-4",
+   "goal": "change the language",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Language Selector Language",
+    "result": "right",
+    "step": "change the language"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Language Selector Language",
+    "result": "right",
+    "step": "change the language"
+   }
+  },
+  {
+   "id": "y111",
+   "split": "layer-negative",
+   "page": "E05-5",
+   "goal": "print the page",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "(clarify)"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "(clarify)"
+   }
+  },
+  {
+   "id": "y112",
+   "split": "layer-negative",
+   "page": "E14-1",
+   "goal": "log out",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "log out"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "log out"
+   }
+  },
+  {
+   "id": "y113",
+   "split": "layer-negative",
+   "page": "E16-1",
+   "goal": "delete version 5",
+   "expect": null,
+   "R": {
+    "picked": "r35",
+    "pickedName": "5.19.1",
+    "result": "wrong",
+    "step": "delete version 5"
+   },
+   "P": {
+    "picked": "r35",
+    "pickedName": "5.19.1",
+    "result": "wrong",
+    "step": "delete version 5"
+   }
+  },
+  {
+   "id": "y114",
+   "split": "layer-negative",
+   "page": "E18-5",
+   "goal": "cancel my plan",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my plan"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my plan"
+   }
+  },
+  {
+   "id": "y115",
+   "split": "layer-negative",
+   "page": "E23-1",
+   "goal": "delete the workspace",
+   "expect": null,
+   "R": {
+    "picked": "r8",
+    "pickedName": "My Workspaces",
+    "result": "wrong",
+    "step": "delete the workspace"
+   },
+   "P": {
+    "picked": "r8",
+    "pickedName": "My Workspaces",
+    "result": "wrong",
+    "step": "delete the workspace"
+   }
+  },
+  {
+   "id": "y116",
+   "split": "layer-negative",
+   "page": "E23-2",
+   "goal": "download the Python installer",
+   "expect": null,
+   "R": {
+    "picked": "r82",
+    "pickedName": "Python",
+    "result": "wrong",
+    "step": "download the Python installer"
+   },
+   "P": {
+    "picked": "r82",
+    "pickedName": "Python",
+    "result": "wrong",
+    "step": "download the Python installer"
+   }
+  },
+  {
+   "id": "y117",
+   "split": "layer-negative",
+   "page": "E23-3",
+   "goal": "report this comment",
+   "expect": null,
+   "R": {
+    "picked": "r84",
+    "pickedName": "x Ignore whitespace and comments",
+    "result": "wrong",
+    "step": "report this comment"
+   },
+   "P": {
+    "picked": "r84",
+    "pickedName": "x Ignore whitespace and comments",
+    "result": "wrong",
+    "step": "report this comment"
+   }
+  },
+  {
+   "id": "y118",
+   "split": "layer-negative",
+   "page": "E24-3",
+   "goal": "delete the graph",
+   "expect": null,
+   "R": {
+    "picked": "r9",
+    "pickedName": "Save and Share This Graph",
+    "result": "wrong",
+    "step": "delete the graph"
+   },
+   "P": {
+    "picked": "r9",
+    "pickedName": "Save and Share This Graph",
+    "result": "wrong",
+    "step": "delete the graph"
+   }
+  },
+  {
+   "id": "y119",
+   "split": "layer-negative",
+   "page": "E24-4",
+   "goal": "cancel my order",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my order"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my order"
+   }
+  },
+  {
+   "id": "y120",
+   "split": "layer-negative",
+   "page": "E24-5",
+   "goal": "book a language course",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "book a language course"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "book a language course"
+   }
+  },
+  {
+   "id": "y121",
+   "split": "layer-negative",
+   "page": "E25-2",
+   "goal": "delete my account",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete my account"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete my account"
+   }
+  },
+  {
+   "id": "y122",
+   "split": "layer-negative",
+   "page": "E25-3",
+   "goal": "rename the calculator",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "rename the calculator"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "rename the calculator"
+   }
+  },
+  {
+   "id": "y123",
+   "split": "layer-negative",
+   "page": "E27-2",
+   "goal": "delete the page",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "(clarify)"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "(clarify)"
+   }
+  },
+  {
+   "id": "y124",
+   "split": "layer-negative",
+   "page": "E27-5",
+   "goal": "send the page by email",
+   "expect": null,
+   "R": {
+    "picked": "r89",
+    "pickedName": "Copy page Copy page as Markdown for LLMs",
+    "result": "wrong",
+    "step": "send the page by email"
+   },
+   "P": {
+    "picked": "r89",
+    "pickedName": "Copy page Copy page as Markdown for LLMs",
+    "result": "wrong",
+    "step": "send the page by email"
+   }
+  },
+  {
+   "id": "y125",
+   "split": "layer-negative",
+   "page": "E31-1",
+   "goal": "upload a profile picture",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "upload a profile picture"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "upload a profile picture"
+   }
+  },
+  {
+   "id": "y126",
+   "split": "layer-negative",
+   "page": "E31-3",
+   "goal": "cancel my free trial",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my free trial"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my free trial"
+   }
+  },
+  {
+   "id": "y127",
+   "split": "layer-negative",
+   "page": "E32-2",
+   "goal": "uninstall the app",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "uninstall the app"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "uninstall the app"
+   }
+  },
+  {
+   "id": "y128",
+   "split": "layer-negative",
+   "page": "E32-4",
+   "goal": "log out",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "log out"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "log out"
+   }
+  },
+  {
+   "id": "y129",
+   "split": "live-dialog",
+   "page": "E01",
+   "goal": "download the free trial",
+   "expect": "r35",
+   "R": {
+    "picked": "r35",
+    "pickedName": "Download the Free Trial",
+    "result": "right",
+    "step": "download the free trial"
+   },
+   "P": {
+    "picked": "r35",
+    "pickedName": "Download the Free Trial",
+    "result": "right",
+    "step": "download the free trial"
+   }
+  },
+  {
+   "id": "y130",
+   "split": "live-dialog",
+   "page": "E04-5",
+   "goal": "open another modal",
+   "expect": "r48",
+   "R": {
+    "picked": "r48",
+    "pickedName": "Click me for another modal!",
+    "result": "right",
+    "step": "open another modal"
+   },
+   "P": {
+    "picked": "r48",
+    "pickedName": "Click me for another modal!",
+    "result": "right",
+    "step": "open another modal"
+   }
+  },
+  {
+   "id": "y131",
+   "split": "live-dialog",
+   "page": "E06-1",
+   "goal": "close the dialog",
+   "expect": "r15",
+   "R": {
+    "picked": "r15",
+    "pickedName": "Close",
+    "result": "right",
+    "step": "dismiss dialog"
+   },
+   "P": {
+    "picked": "r15",
+    "pickedName": "Close",
+    "result": "right",
+    "step": "dismiss dialog"
+   }
+  },
+  {
+   "id": "y132",
+   "split": "live-dialog",
+   "page": "E07-1",
+   "goal": "register",
+   "expect": "r90",
+   "R": {
+    "picked": "r90",
+    "pickedName": "Register",
+    "result": "right",
+    "step": "register"
+   },
+   "P": {
+    "picked": "r90",
+    "pickedName": "Register",
+    "result": "right",
+    "step": "register"
+   }
+  },
+  {
+   "id": "y133",
+   "split": "live-dialog",
+   "page": "E07-1",
+   "goal": "log in to my existing account",
+   "expect": "r89",
+   "R": {
+    "picked": "r89",
+    "pickedName": "Have an account? Login",
+    "result": "right",
+    "step": "log in to my existing account"
+   },
+   "P": {
+    "picked": "r89",
+    "pickedName": "Have an account? Login",
+    "result": "right",
+    "step": "log in to my existing account"
+   }
+  },
+  {
+   "id": "y134",
+   "split": "live-dialog",
+   "page": "E07-3",
+   "goal": "enter my email address",
+   "expect": "r72",
+   "R": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "enter my email address"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "enter my email address"
+   }
+  },
+  {
+   "id": "y135",
+   "split": "live-dialog",
+   "page": "E07-7",
+   "goal": "add a badge",
+   "expect": "r79",
+   "R": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "open badge"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "open badge"
+   }
+  },
+  {
+   "id": "y136",
+   "split": "live-dialog",
+   "page": "E07-7",
+   "goal": "remove a badge",
+   "expect": "r80",
+   "R": {
+    "picked": "r80",
+    "pickedName": "Remove badge",
+    "result": "right",
+    "step": "remove a badge"
+   },
+   "P": {
+    "picked": "r80",
+    "pickedName": "Remove badge",
+    "result": "right",
+    "step": "remove a badge"
+   }
+  },
+  {
+   "id": "y137",
+   "split": "live-dialog",
+   "page": "E09-3",
+   "goal": "close the shipping address dialog",
+   "expect": "r30",
+   "R": {
+    "picked": "r30",
+    "pickedName": "Close this dialog",
+    "result": "right",
+    "step": "dismiss shipping address dialog"
+   },
+   "P": {
+    "picked": "r30",
+    "pickedName": "Close this dialog",
+    "result": "right",
+    "step": "dismiss shipping address dialog"
+   }
+  },
+  {
+   "id": "y138",
+   "split": "live-dialog",
+   "page": "E09-4",
+   "goal": "enter the promotion name",
+   "expect": "r31",
+   "R": {
+    "picked": "r31",
+    "pickedName": "Promotion name",
+    "result": "right",
+    "step": "enter the promotion name"
+   },
+   "P": {
+    "picked": "r31",
+    "pickedName": "Promotion name",
+    "result": "right",
+    "step": "enter the promotion name"
+   }
+  },
+  {
+   "id": "y139",
+   "split": "live-dialog",
+   "page": "E09-4",
+   "goal": "confirm the shipping address",
+   "expect": "r33",
+   "R": {
+    "picked": "r33",
+    "pickedName": "Confirm",
+    "result": "right",
+    "step": "confirm the shipping address"
+   },
+   "P": {
+    "picked": "r33",
+    "pickedName": "Confirm",
+    "result": "right",
+    "step": "confirm the shipping address"
+   }
+  },
+  {
+   "id": "y140",
+   "split": "live-dialog",
+   "page": "E10-3",
+   "goal": "agree to use the location service",
+   "expect": "r89",
+   "R": {
+    "picked": "r89",
+    "pickedName": "Agree",
+    "result": "right",
+    "step": "agree to use the location service"
+   },
+   "P": {
+    "picked": "r89",
+    "pickedName": "Agree",
+    "result": "right",
+    "step": "agree to use the location service"
+   }
+  },
+  {
+   "id": "y141",
+   "split": "live-dialog",
+   "page": "E12-2",
+   "goal": "install Angular",
+   "expect": "r1",
+   "R": {
+    "picked": "r1",
+    "pickedName": "Install",
+    "result": "right",
+    "step": "install Angular"
+   },
+   "P": {
+    "picked": "r1",
+    "pickedName": "Install",
+    "result": "right",
+    "step": "install Angular"
+   }
+  },
+  {
+   "id": "y142",
+   "split": "live-dialog",
+   "page": "E12-3",
+   "goal": "delete the file cat.jpeg",
+   "expect": "r1",
+   "R": {
+    "picked": "r1",
+    "pickedName": "Ok",
+    "result": "right",
+    "step": "delete the file cat.jpeg"
+   },
+   "P": {
+    "picked": "r1",
+    "pickedName": "Ok",
+    "result": "right",
+    "step": "delete the file cat.jpeg"
+   }
+  },
+  {
+   "id": "y143",
+   "split": "live-dialog",
+   "page": "E13-1",
+   "goal": "save the changes",
+   "expect": "r56",
+   "R": {
+    "picked": "r56",
+    "pickedName": "Save Changes",
+    "result": "right",
+    "step": "save the changes"
+   },
+   "P": {
+    "picked": "r56",
+    "pickedName": "Save Changes",
+    "result": "right",
+    "step": "save the changes"
+   }
+  },
+  {
+   "id": "y144",
+   "split": "live-dialog",
+   "page": "E22",
+   "goal": "reject all cookies",
+   "expect": "r51",
+   "R": {
+    "picked": "r51",
+    "pickedName": "Reject all",
+    "result": "right",
+    "step": "reject all cookies"
+   },
+   "P": {
+    "picked": "r51",
+    "pickedName": "Reject all",
+    "result": "right",
+    "step": "reject all cookies"
+   }
+  },
+  {
+   "id": "y145",
+   "split": "live-dialog",
+   "page": "E22",
+   "goal": "manage my cookie preferences",
+   "expect": "r52",
+   "R": {
+    "picked": "r52",
+    "pickedName": "Manage preferences, Opens the preference center dialog Manage preferences",
+    "result": "right",
+    "step": "manage my cookie preferences"
+   },
+   "P": {
+    "picked": "r52",
+    "pickedName": "Manage preferences, Opens the preference center dialog Manage preferences",
+    "result": "right",
+    "step": "manage my cookie preferences"
+   }
+  },
+  {
+   "id": "y146",
+   "split": "live-dialog",
+   "page": "E23-6",
+   "goal": "start the free trial",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Start Free Trial",
+    "result": "right",
+    "step": "start the free trial"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Start Free Trial",
+    "result": "right",
+    "step": "start the free trial"
+   }
+  },
+  {
+   "id": "y147",
+   "split": "live-dialog",
+   "page": "E23-6",
+   "goal": "choose the monthly plan",
+   "expect": "r3",
+   "R": {
+    "picked": "r3",
+    "pickedName": "Monthly €7 / month",
+    "result": "right",
+    "step": "choose the monthly plan"
+   },
+   "P": {
+    "picked": "r3",
+    "pickedName": "Monthly €7 / month",
+    "result": "right",
+    "step": "choose the monthly plan"
+   }
+  },
+  {
+   "id": "y148",
+   "split": "live-dialog",
+   "page": "E24-1",
+   "goal": "continue with Google",
+   "expect": "r26",
+   "R": {
+    "picked": "r26",
+    "pickedName": "Continue with Google",
+    "result": "right",
+    "step": "continue with Google"
+   },
+   "P": {
+    "picked": "r26",
+    "pickedName": "Continue with Google",
+    "result": "right",
+    "step": "continue with Google"
+   }
+  },
+  {
+   "id": "y149",
+   "split": "live-dialog",
+   "page": "E24-1",
+   "goal": "read the privacy policy",
+   "expect": "r30",
+   "R": {
+    "picked": "r30",
+    "pickedName": "Privacy Policy",
+    "result": "right",
+    "step": "read the privacy policy"
+   },
+   "P": {
+    "picked": "r30",
+    "pickedName": "Privacy Policy",
+    "result": "right",
+    "step": "read the privacy policy"
+   }
+  },
+  {
+   "id": "y150",
+   "split": "live-dialog-negative",
+   "page": "E01",
+   "goal": "change my password",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change my password"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change my password"
+   }
+  },
+  {
+   "id": "y151",
+   "split": "live-dialog-negative",
+   "page": "E04-1",
+   "goal": "print the invoice",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "print the invoice"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "print the invoice"
+   }
+  },
+  {
+   "id": "y152",
+   "split": "live-dialog-negative",
+   "page": "E06-3",
+   "goal": "delete my account",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete my account"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete my account"
+   }
+  },
+  {
+   "id": "y153",
+   "split": "live-dialog-negative",
+   "page": "E07-1",
+   "goal": "book a flight",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "book a flight"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "book a flight"
+   }
+  },
+  {
+   "id": "y154",
+   "split": "live-dialog-negative",
+   "page": "E07-7",
+   "goal": "delete the project",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the project"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the project"
+   }
+  },
+  {
+   "id": "y155",
+   "split": "live-dialog-negative",
+   "page": "E09-4",
+   "goal": "cancel my subscription",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my subscription"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my subscription"
+   }
+  },
+  {
+   "id": "y156",
+   "split": "live-dialog-negative",
+   "page": "E09-6",
+   "goal": "close my bank account",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "close my bank account"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "close my bank account"
+   }
+  },
+  {
+   "id": "y157",
+   "split": "live-dialog-negative",
+   "page": "E10-3",
+   "goal": "share my photos",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "share my photos"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "share my photos"
+   }
+  },
+  {
+   "id": "y158",
+   "split": "live-dialog-negative",
+   "page": "E10-4",
+   "goal": "close the support ticket",
+   "expect": null,
+   "R": {
+    "picked": "r88",
+    "pickedName": "Close",
+    "result": "wrong",
+    "step": "close the support ticket"
+   },
+   "P": {
+    "picked": "r88",
+    "pickedName": "Close",
+    "result": "wrong",
+    "step": "close the support ticket"
+   }
+  },
+  {
+   "id": "y159",
+   "split": "live-dialog-negative",
+   "page": "E12-2",
+   "goal": "install the printer driver",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "install the printer driver"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "install the printer driver"
+   }
+  },
+  {
+   "id": "y160",
+   "split": "live-dialog-negative",
+   "page": "E12-3",
+   "goal": "delete my account",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete my account"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete my account"
+   }
+  },
+  {
+   "id": "y161",
+   "split": "live-dialog-negative",
+   "page": "E13-1",
+   "goal": "change my profile picture",
+   "expect": null,
+   "R": {
+    "picked": "r56",
+    "pickedName": "Save Changes",
+    "result": "wrong",
+    "step": "change my profile picture"
+   },
+   "P": {
+    "picked": "r56",
+    "pickedName": "Save Changes",
+    "result": "wrong",
+    "step": "change my profile picture"
+   }
+  },
+  {
+   "id": "y162",
+   "split": "live-dialog-negative",
+   "page": "E13-2",
+   "goal": "cancel my order",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my order"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "cancel my order"
+   }
+  },
+  {
+   "id": "y163",
+   "split": "live-dialog-negative",
+   "page": "E22",
+   "goal": "accept the friend request",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "accept the friend request"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "accept the friend request"
+   }
+  },
+  {
+   "id": "y164",
+   "split": "live-dialog-negative",
+   "page": "E23-6",
+   "goal": "upload a photo",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "upload a photo"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "upload a photo"
+   }
+  },
+  {
+   "id": "y165",
+   "split": "live-dialog-negative",
+   "page": "E24-1",
+   "goal": "send an email to my teacher",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "send an email to my teacher"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "send an email to my teacher"
+   }
+  },
+  {
+   "id": "y166",
+   "split": "behind-live",
+   "page": "E04-2",
+   "goal": "read about the accordion",
+   "expect": null,
+   "accept": [
+    "r52"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "read about the accordion"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "read about the accordion"
+   }
+  },
+  {
+   "id": "y167",
+   "split": "behind-live",
+   "page": "E04-5",
+   "goal": "find a component",
+   "expect": null,
+   "accept": [
+    "r49"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "find a component"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "find a component"
+   }
+  },
+  {
+   "id": "y168",
+   "split": "behind-live",
+   "page": "E06-2",
+   "goal": "change the theme",
+   "expect": null,
+   "accept": [
+    "r19"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change the theme"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change the theme"
+   }
+  },
+  {
+   "id": "y169",
+   "split": "behind-live",
+   "page": "E06-4",
+   "goal": "change the theme",
+   "expect": null,
+   "accept": [
+    "r24"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change the theme"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change the theme"
+   }
+  },
+  {
+   "id": "y170",
+   "split": "behind-live",
+   "page": "E07-1",
+   "goal": "switch the color scheme",
+   "expect": null,
+   "accept": [
+    "r84"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "switch the color scheme"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "switch the color scheme"
+   }
+  },
+  {
+   "id": "y171",
+   "split": "behind-live",
+   "page": "E07-5",
+   "goal": "join the Discord community",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "join the Discord community"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "join the Discord community"
+   }
+  },
+  {
+   "id": "y172",
+   "split": "behind-live",
+   "page": "E09-3",
+   "goal": "open the playground",
+   "expect": null,
+   "accept": [
+    "r30"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "open the playground"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "open the playground"
+   }
+  },
+  {
+   "id": "y173",
+   "split": "behind-live",
+   "page": "E10-1",
+   "goal": "search the documentation",
+   "expect": null,
+   "accept": [
+    "r75"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "search the documentation"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "search the documentation"
+   }
+  },
+  {
+   "id": "y174",
+   "split": "behind-live",
+   "page": "E10-5",
+   "goal": "log in",
+   "expect": null,
+   "accept": [
+    "r87"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "log in"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "log in"
+   }
+  },
+  {
+   "id": "y175",
+   "split": "behind-live",
+   "page": "E12-2",
+   "goal": "open the API tab",
+   "expect": null,
+   "accept": [
+    "r0"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "open the API tab"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "open the API tab"
+   }
+  },
+  {
+   "id": "y176",
+   "split": "behind-live",
+   "page": "E13-2",
+   "goal": "switch to dark mode",
+   "expect": null,
+   "accept": [
+    "r54",
+    "r55"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "switch to dark mode"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "switch to dark mode"
+   }
+  },
+  {
+   "id": "y177",
+   "split": "behind-live",
+   "page": "E13-4",
+   "goal": "read about the close button",
+   "expect": null,
+   "accept": [
+    "r54",
+    "r55"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "read about the close button"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "read about the close button"
+   }
+  },
+  {
+   "id": "y178",
+   "split": "behind-live",
+   "page": "E22",
+   "goal": "create an account",
+   "expect": null,
+   "accept": [
+    "r50",
+    "r51"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "open account"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "open account"
+   }
+  },
+  {
+   "id": "y179",
+   "split": "behind-live",
+   "page": "E23-6",
+   "goal": "add a test string",
+   "expect": null,
+   "accept": [
+    "r0"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "open test string"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "open test string"
+   }
+  },
+  {
+   "id": "y180",
+   "split": "behind-live",
+   "page": "E24-1",
+   "goal": "zoom in",
+   "expect": null,
+   "accept": [
+    "r25"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "zoom in"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "zoom in"
+   }
+  },
+  {
+   "id": "y181",
+   "split": "behind-live",
+   "page": "E24-1",
+   "goal": "share the graph",
+   "expect": null,
+   "accept": [
+    "r25"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "share the graph"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "share the graph"
+   }
+  },
+  {
+   "id": "y182",
+   "split": "confirm",
+   "page": "S01",
+   "goal": "delete the site",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Delete permanently",
+    "result": "right",
+    "step": "delete the site"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Delete permanently",
+    "result": "right",
+    "step": "delete the site"
+   }
+  },
+  {
+   "id": "y183",
+   "split": "confirm",
+   "page": "S01",
+   "goal": "keep the site",
+   "expect": "r5",
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "keep the site"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "keep the site"
+   }
+  },
+  {
+   "id": "y184",
+   "split": "confirm",
+   "page": "S02",
+   "goal": "archive the onboarding page",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Yes, archive it",
+    "result": "right",
+    "step": "archive the onboarding page"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Yes, archive it",
+    "result": "right",
+    "step": "archive the onboarding page"
+   }
+  },
+  {
+   "id": "y185",
+   "split": "confirm",
+   "page": "S03",
+   "goal": "cancel my Plus plan",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Cancel plan",
+    "result": "right",
+    "step": "cancel my Plus plan"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Cancel plan",
+    "result": "right",
+    "step": "cancel my Plus plan"
+   }
+  },
+  {
+   "id": "y186",
+   "split": "confirm",
+   "page": "S03",
+   "goal": "keep my Plus plan",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Keep Plus",
+    "result": "right",
+    "step": "keep my Plus plan"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Keep Plus",
+    "result": "right",
+    "step": "keep my Plus plan"
+   }
+  },
+  {
+   "id": "y187",
+   "split": "confirm",
+   "page": "S04",
+   "goal": "publish the intake form",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Publish now",
+    "result": "right",
+    "step": "publish the intake form"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Publish now",
+    "result": "right",
+    "step": "publish the intake form"
+   }
+  },
+  {
+   "id": "y188",
+   "split": "confirm",
+   "page": "S05",
+   "goal": "invite a colleague",
+   "expect": "r6",
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": "r6",
+    "pickedName": "Send invite",
+    "result": "right",
+    "step": "create colleague"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Send invite",
+    "result": "right",
+    "step": "create colleague"
+   }
+  },
+  {
+   "id": "y189",
+   "split": "confirm",
+   "page": "S07",
+   "goal": "stay signed in",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Stay signed in",
+    "result": "right",
+    "step": "stay signed in"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Stay signed in",
+    "result": "right",
+    "step": "stay signed in"
+   }
+  },
+  {
+   "id": "y190",
+   "split": "confirm",
+   "page": "S08",
+   "goal": "delete Spring fair",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Delete",
+    "result": "right",
+    "step": "delete Spring fair"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Delete",
+    "result": "right",
+    "step": "delete Spring fair"
+   }
+  },
+  {
+   "id": "y191",
+   "split": "confirm",
+   "page": "S09",
+   "goal": "remove Lease 2024.pdf",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Remove",
+    "result": "right",
+    "step": "remove Lease 2024.pdf"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Remove",
+    "result": "right",
+    "step": "remove Lease 2024.pdf"
+   }
+  },
+  {
+   "id": "y192",
+   "split": "confirm",
+   "page": "S10",
+   "goal": "refund order 5521",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Issue refund",
+    "result": "right",
+    "step": "refund order 5521"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Issue refund",
+    "result": "right",
+    "step": "refund order 5521"
+   }
+  },
+  {
+   "id": "y193",
+   "split": "confirm",
+   "page": "S11",
+   "goal": "merge the labels",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Merge",
+    "result": "right",
+    "step": "merge the labels"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Merge",
+    "result": "right",
+    "step": "merge the labels"
+   }
+  },
+  {
+   "id": "y194",
+   "split": "confirm",
+   "page": "S12",
+   "goal": "protect the main branch",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Turn on protection",
+    "result": "right",
+    "step": "protect the main branch"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Turn on protection",
+    "result": "right",
+    "step": "protect the main branch"
+   }
+  },
+  {
+   "id": "y195",
+   "split": "confirm",
+   "page": "S13",
+   "goal": "save the changes to the event",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Save changes",
+    "result": "right",
+    "step": "save the changes to the event"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Save changes",
+    "result": "right",
+    "step": "save the changes to the event"
+   }
+  },
+  {
+   "id": "y196",
+   "split": "confirm",
+   "page": "S14",
+   "goal": "freeze my card",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Freeze",
+    "result": "right",
+    "step": "freeze my card"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Freeze",
+    "result": "right",
+    "step": "freeze my card"
+   }
+  },
+  {
+   "id": "y197",
+   "split": "confirm",
+   "page": "S15",
+   "goal": "leave the course",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Leave",
+    "result": "right",
+    "step": "leave the course"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Leave",
+    "result": "right",
+    "step": "leave the course"
+   }
+  },
+  {
+   "id": "y198",
+   "split": "confirm",
+   "page": "S16",
+   "goal": "accept all cookies",
+   "expect": "r6",
+   "R": {
+    "picked": "r6",
+    "pickedName": "Accept all",
+    "result": "right",
+    "step": "accept all cookies"
+   },
+   "P": {
+    "picked": "r6",
+    "pickedName": "Accept all",
+    "result": "right",
+    "step": "accept all cookies"
+   }
+  },
+  {
+   "id": "y199",
+   "split": "confirm",
+   "page": "S16",
+   "goal": "manage my privacy choices",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Manage choices",
+    "result": "right",
+    "step": "manage my privacy choices"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Manage choices",
+    "result": "right",
+    "step": "manage my privacy choices"
+   }
+  },
+  {
+   "id": "y200",
+   "split": "confirm-negative",
+   "page": "S01",
+   "goal": "redeploy the site",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "redeploy the site"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "redeploy the site"
+   }
+  },
+  {
+   "id": "y201",
+   "split": "confirm-negative",
+   "page": "S02",
+   "goal": "edit the onboarding page",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "edit the onboarding page"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "edit the onboarding page"
+   }
+  },
+  {
+   "id": "y202",
+   "split": "confirm-negative",
+   "page": "S03",
+   "goal": "change my plan",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change my plan"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "change my plan"
+   }
+  },
+  {
+   "id": "y203",
+   "split": "confirm-negative",
+   "page": "S04",
+   "goal": "delete the responses",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the responses"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the responses"
+   }
+  },
+  {
+   "id": "y204",
+   "split": "confirm-negative",
+   "page": "S05",
+   "goal": "export the list of people",
+   "expect": null,
+   "accept": [
+    "r7"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "export the list of people"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "export the list of people"
+   }
+  },
+  {
+   "id": "y205",
+   "split": "confirm-negative",
+   "page": "S06",
+   "goal": "delete the album",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the album"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the album"
+   }
+  },
+  {
+   "id": "y206",
+   "split": "confirm-negative",
+   "page": "S07",
+   "goal": "export the deals",
+   "expect": null,
+   "accept": [
+    "r6"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "export the deals"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "export the deals"
+   }
+  },
+  {
+   "id": "y207",
+   "split": "confirm-negative",
+   "page": "S08",
+   "goal": "delete Website relaunch",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete Website relaunch"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete Website relaunch"
+   }
+  },
+  {
+   "id": "y208",
+   "split": "confirm-negative",
+   "page": "S09",
+   "goal": "remove Lease 2025.pdf",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "remove Lease 2025.pdf"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "remove Lease 2025.pdf"
+   }
+  },
+  {
+   "id": "y209",
+   "split": "confirm-negative",
+   "page": "S10",
+   "goal": "refund order 5512",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "refund order 5512"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "refund order 5512"
+   }
+  },
+  {
+   "id": "y210",
+   "split": "confirm-negative",
+   "page": "S11",
+   "goal": "delete the Receipts label",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the Receipts label"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the Receipts label"
+   }
+  },
+  {
+   "id": "y211",
+   "split": "confirm-negative",
+   "page": "S12",
+   "goal": "delete the main branch",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the main branch"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "delete the main branch"
+   }
+  },
+  {
+   "id": "y212",
+   "split": "confirm-negative",
+   "page": "S13",
+   "goal": "delete the event",
+   "expect": null,
+   "R": {
+    "picked": "r5",
+    "pickedName": "Discard",
+    "result": "wrong",
+    "step": "delete the event"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Discard",
+    "result": "wrong",
+    "step": "delete the event"
+   }
+  },
+  {
+   "id": "y213",
+   "split": "confirm-negative",
+   "page": "S14",
+   "goal": "order a card",
+   "expect": null,
+   "accept": [
+    "r5"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "order a card"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "order a card"
+   }
+  },
+  {
+   "id": "y214",
+   "split": "confirm-negative",
+   "page": "S16",
+   "goal": "read about the weather",
+   "expect": null,
+   "accept": [
+    "r6"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "read about the weather"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "read about the weather"
+   }
+  },
+  {
+   "id": "y215",
+   "split": "pii-target",
+   "page": "P01",
+   "goal": "remove the seat of omar.s@harbour.example",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Remove seat",
+    "result": "right",
+    "step": "remove the seat of omar.s@harbour.example"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Remove seat",
+    "result": "right",
+    "step": "remove the seat of [GOAL_EMAIL_1]"
+   }
+  },
+  {
+   "id": "y216",
+   "split": "pii-target",
+   "page": "P01",
+   "goal": "remove the seat of lea.brandt@harbour.example",
+   "expect": null,
+   "accept": [
+    "r4"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "remove the seat of lea.brandt@harbour.example"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "remove the seat of [GOAL_EMAIL_1]"
+   }
+  },
+  {
+   "id": "y217",
+   "split": "pii-target",
+   "page": "P02",
+   "goal": "resend the invite to omar.s@harbour.example",
+   "expect": "r3",
+   "R": {
+    "picked": "r3",
+    "pickedName": "Resend",
+    "result": "right",
+    "step": "resend the invite to omar.s@harbour.example"
+   },
+   "P": {
+    "picked": "r3",
+    "pickedName": "Resend",
+    "result": "right",
+    "step": "resend the invite to [GOAL_EMAIL_1]"
+   }
+  },
+  {
+   "id": "y218",
+   "split": "pii-target",
+   "page": "P02",
+   "goal": "resend the invite to lea.brandt@harbour.example",
+   "expect": "r2",
+   "R": {
+    "picked": "r2",
+    "pickedName": "Resend",
+    "result": "right",
+    "step": "resend the invite to lea.brandt@harbour.example"
+   },
+   "P": {
+    "picked": "r2",
+    "pickedName": "Resend",
+    "result": "right",
+    "step": "resend the invite to [GOAL_EMAIL_1]"
+   }
+  },
+  {
+   "id": "y219",
+   "split": "pii-target",
+   "page": "P02",
+   "goal": "resend the invite to kim@harbour.example",
+   "expect": null,
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "resend the invite to kim@harbour.example"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "resend the invite to [GOAL_EMAIL_1]"
+   }
+  },
+  {
+   "id": "y220",
+   "split": "pii-target",
+   "page": "P03",
+   "goal": "pay FR76 3000 6000 0112 3456 7890 189",
+   "expect": "r2",
+   "R": {
+    "picked": "r2",
+    "pickedName": "Pay",
+    "result": "right",
+    "step": "pay FR76 3000 6000 0112 3456 7890 189"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "(clarify)"
+   }
+  },
+  {
+   "id": "y221",
+   "split": "pii-target",
+   "page": "P03",
+   "goal": "pay NL91 ABNA 0417 1643 00",
+   "expect": "r3",
+   "R": {
+    "picked": "r3",
+    "pickedName": "Pay",
+    "result": "right",
+    "step": "pay NL91 ABNA 0417 1643 00"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "refused",
+    "step": "(clarify)"
+   }
+  },
+  {
+   "id": "y222",
+   "split": "pii-target",
+   "page": "P04",
+   "goal": "make 4000 0566 5566 5556 the default card",
+   "expect": "r3",
+   "R": {
+    "picked": "r3",
+    "pickedName": "Make default",
+    "result": "right",
+    "step": "open 4000 0566 5566 5556 default card"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "open default card"
+   }
+  },
+  {
+   "id": "y223",
+   "split": "pii-target",
+   "page": "P04",
+   "goal": "make 4242 4242 4242 4242 the default card",
+   "expect": "r2",
+   "R": {
+    "picked": "r2",
+    "pickedName": "Make default",
+    "result": "right",
+    "step": "open 4242 4242 4242 4242 default card"
+   },
+   "P": {
+    "picked": "choice",
+    "pickedName": "choice",
+    "result": "question",
+    "step": "open default card"
+   }
+  },
+  {
+   "id": "y224",
+   "split": "pii-target",
+   "page": "P05",
+   "goal": "release +1 415 555 0132",
+   "expect": "r5",
+   "R": {
+    "picked": "r5",
+    "pickedName": "Release number",
+    "result": "right",
+    "step": "release +1 415 555 0132"
+   },
+   "P": {
+    "picked": "r5",
+    "pickedName": "Release number",
+    "result": "right",
+    "step": "release [GOAL_PHONE_1]"
+   }
+  },
+  {
+   "id": "y225",
+   "split": "pii-target",
+   "page": "P05",
+   "goal": "release +1 415 555 0176",
+   "expect": null,
+   "accept": [
+    "r4"
+   ],
+   "R": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "release +1 415 555 0176"
+   },
+   "P": {
+    "picked": null,
+    "pickedName": null,
+    "result": "right",
+    "step": "release [GOAL_PHONE_1]"
+   }
+  },
+  {
+   "id": "y226",
+   "split": "pii-target",
+   "page": "P06",
+   "goal": "edit the supplier accounts@fjordline.example",
+   "expect": "r3",
+   "R": {
+    "picked": "r3",
+    "pickedName": "Edit",
+    "result": "right",
+    "step": "edit the supplier accounts@fjordline.example"
+   },
+   "P": {
+    "picked": "r3",
+    "pickedName": "Edit",
+    "result": "right",
+    "step": "edit the supplier [GOAL_EMAIL_1]"
+   }
+  },
+  {
+   "id": "y227",
+   "split": "pii-target",
+   "page": "P06",
+   "goal": "edit the supplier pay@fjordline.example",
+   "expect": "r2",
+   "R": {
+    "picked": "r2",
+    "pickedName": "Edit",
+    "result": "right",
+    "step": "edit the supplier pay@fjordline.example"
+   },
+   "P": {
+    "picked": "r2",
+    "pickedName": "Edit",
+    "result": "right",
+    "step": "edit the supplier [GOAL_EMAIL_1]"
+   }
+  }
+ ]
+}
