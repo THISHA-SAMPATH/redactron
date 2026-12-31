@@ -25,9 +25,9 @@ Setup: Chrome Stable, loading the **unzipped release package** as described in "
 | M13 | Phase 16: connection recovery in your own Chrome profile: reload, idle worker, worker stopped with the panel open, reload during a guide, unsupported page (steps A–F below). | A guide starts on a page that was open before the reload, without reloading the page; a stopped worker reconnects and says the guide ended; no panel stays on "Reconnecting" for more than about 40 s; nothing runs without approval. | not run |
 | M14 | Phase 17: page access follows Chrome's grant: a tab that moves to another site while the popup is open, a guide whose tab moves to another site, and Check this page on the websites you use (steps below). | The popup shows "No page access" as soon as Chrome withdraws access (never "Ready" with a failing button); a pending approval ends at once with "The tab moved to a different website"; each listed site gives a scan result after a click on the icon; a goal of 2–4 steps runs to "Done" with one approval per step (E); a goal with several parts is listed, approved part by part, paused and resumed (F). | not run |
 
-## Step-by-step instructions (Phase 17 release candidate)
+## Step-by-step instructions (1.1.0 release candidate)
 
-Status on 2026-12-23: **all pending. None of these has been run by anyone.** Record each result in the table above (date, Chrome version from `chrome://version`, pass or fail, and what you saw). A check that is skipped stays "not run"; it is never marked as passed by inference from automated tests.
+Status on 2026-12-31, for 1.1.0: **all pending. None of these has been run by anyone.** Record each result in the table above (date, Chrome version from `chrome://version`, pass or fail, and what you saw). A check that is skipped stays "not run"; it is never marked as passed by inference from automated tests.
 
 | Priority | Checks | About |
 |---|---|---|
@@ -37,10 +37,10 @@ Status on 2026-12-23: **all pending. None of these has been run by anyone.** Rec
 
 ### Test the exact package that would ship
 1. On the commit you are checking: `npm ci`, then `npm run build`, then `npm run package`. Note the commit hash and the SHA-256 the last command prints.
-2. Unzip `dist/redactron-chrome-mv3.zip` into a new, empty folder outside the repository (for example `Desktop\redactron-rc`). This is exactly what the store would receive: 35 files, no tests, no NER host.
+2. Unzip `dist/redactron-chrome-mv3.zip` into a new, empty folder outside the repository (for example `Desktop\redactron-rc`). This is exactly what the store would receive: 43 files, no tests, no NER host.
 3. Use a fresh Chrome profile with no other extensions: close Chrome, then run `chrome --user-data-dir=<a new empty folder>`.
 4. `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → choose the unzipped folder. Pin Redactron from the puzzle-piece menu.
-5. Confirm the card says **Redactron — Privacy-First Page Guide**, version 1.0.0, with no errors button.
+5. Confirm the card says **Redactron — Privacy-First Page Guide**, version 1.1.0, with no errors button.
 6. Use a site you control or a harmless public page. Do not enter real personal data: type synthetic values such as `demo.user@example.test`.
 
 ### M1. Toolbar click grants access and opens the approval flow (mandatory)
@@ -49,7 +49,8 @@ Status on 2026-12-23: **all pending. None of these has been run by anyone.** Rec
 3. In the popup, type a goal naming a visible control, for example `click Getting started`. Press **Start guiding**.
 4. Expected: the side panel opens with the heading "Approve this exact action?" (or "Which control matches your goal?" when several controls match). The page shows a bar "Redactron guide · Step 1 … Review and approve this step in the Redactron side panel." with a Stop guide button and no Approve button, and highlights the control. Nothing has been clicked on the page.
 5. Press **Decline**. Expected: the panel says "Declined: …" and nothing happened on the page.
-6. Pass if every expected point holds. Record any difference verbatim.
+6. On a page with two or more text fields, start `type demo.user@example.test into <name of one field>` and approve it. Expected: only that field is filled, with only the address; the panel says "Done: Guide finished." and "1 of 1 done"; no request for another field follows. Do not submit the form.
+7. Pass if every expected point holds. Record any difference verbatim.
 
 ### M2. activeTab after a same-site navigation (recommended)
 1. On the same site, start a guide whose first step is a link to **another page on the same site** (for example `click Docs`).
@@ -114,7 +115,7 @@ Phase 16 changed how Redactron reports and recovers from lost connections. The a
 
 **A. Chrome runs the current copy.**
 1. `chrome://extensions` → Redactron card. Write down the name shown, then click the **Reload** arrow.
-2. Expected: the card says **Redactron — Privacy-First Page Guide**, 1.0.0, no **Errors** button. If it said "Web Copilot" before the reload, record that: Chrome had been running a copy from before the rename.
+2. Expected: the card says **Redactron — Privacy-First Page Guide**, 1.1.0, no **Errors** button. If it said "Web Copilot" before the reload, record that: Chrome had been running a copy from before the rename.
 
 **B. Start on a page that was open before the reload (the reported failure).**
 1. Switch to a normal page tab that was **already open before A** (do not reload it). Click the Redactron icon.

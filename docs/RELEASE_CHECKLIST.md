@@ -46,13 +46,18 @@ From `docs/compatibility/MANUAL_CHECKS.md`. Record date, Chrome version, result 
 - [ ] M9 screen reader
 - [ ] M11 form submission on a real installed extension
 - [ ] M12 real browser zoom
+- [ ] M13 connection recovery in your own Chrome
+- [ ] M14 page access follows Chrome's grant
 
-As of 2026-12-23 **none of these has been run.** A release candidate built before they are run is a candidate, not a release.
+Mandatory before any release: M1, M3, M4, M6, M11, M13 and M14 (about 65 minutes). The others are recommended.
+
+As of 2026-12-31 (1.1.0) **none of these has been run.** A release candidate built before they are run is a candidate, not a release.
 
 ## 5. Documentation
 
-- [ ] `CHANGELOG.md` has an entry for this version with the test counts from section 2.
-- [ ] Screenshots are current: `node scripts/docs/capture-screenshots.mjs` (README) and `node scripts/docs/capture-states.mjs` (every state), both after `npm run build`.
+- [ ] The version is the same in `manifest.json`, `package.json`, `package-lock.json`, `README.md` and `docs/compatibility/MANUAL_CHECKS.md`.
+- [ ] `CHANGELOG.md` has an entry for this version with the test counts from section 2, and no longer says "not published" once it is.
+- [ ] Screenshots are current: `node scripts/docs/capture-screenshots.mjs` (README), `node scripts/docs/capture-states.mjs --expiry` (every state) and `node scripts/docs/capture-store.mjs` (store, 1280 x 800), all after `npm run build`. **Look at every image**: the 1.1.0 store set showed a guide that did not stop after its only step.
 - [ ] `docs/KNOWN_LIMITATIONS.md` still matches the code.
 
 ## 6. Decisions only the owner can make
@@ -60,3 +65,20 @@ As of 2026-12-23 **none of these has been run.** A release candidate built befor
 - [x] Product name decided (2026-12-23): "Redactron — Privacy-First Page Guide".
 - [x] `offscreen` and `'wasm-unsafe-eval'` removed from the rules-only release (2026-12-23).
 - [ ] Publishing: Chrome Web Store listing, privacy declarations and any tag or release are done by the owner. Nothing in this repository publishes.
+
+## Record: 1.1.0 release candidate (2026-12-31)
+
+Run on the code of the commit that adds this record, on Windows 11 with Node and the exact locked dependencies (`npm ci`).
+
+| Check | Result |
+|---|---|
+| `npm audit` | 2 moderate, dev only; 0 with `--omit=dev`; assessed in `docs/SUPPLY_CHAIN.md` |
+| lint, typecheck, format, `bench:lock` | clean |
+| `npm test` | 958/958 |
+| `npm run test:e2e` | 59/59 |
+| Mutations | 304/304 killed, in batches (little free memory), nearest suites first. The 138 on `src/agentLoop.js` and `src/background.js` ran on this code; the other 166 ran on commit `4089899`, before those two files last changed |
+| `npm run test:native -- --browser=chrome` | 16/16, Chrome 159.0.8154.113 |
+| `npm run test:lifecycle` | 12/12, same Chrome |
+| `npm run package`, twice | 43 files, SHA-256 `833e30622fb6e63722466bbe4f4728c74b7034c32f24dc70e6cf3a5a9662b867` both times. It is the hash of this working copy: a fresh clone whose Git writes other line endings gives another one, so check and upload this file |
+| Package audit (section 3) | contents, permissions and CSP as listed; not loaded by hand |
+| Manual checks (section 4) | **not run** |

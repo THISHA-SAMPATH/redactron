@@ -1,6 +1,46 @@
 # Changelog
 
-## Unreleased — Phase 28 (measurement, in progress): live pages and the cost of redaction
+## 1.1.0 — release candidate, not published
+
+Everything since 1.0.0. The mandatory manual checks (`docs/compatibility/MANUAL_CHECKS.md`) have not been run yet; until they pass, this is a candidate.
+
+**New**
+- Every action is approved in Chrome's side panel, which a web page cannot reach.
+- One instruction can hold several steps ("open settings, then security"). The side panel lists them and asks before each action.
+- "Check this page" counts the sensitive values in the controls on screen. "Check site storage" finds them in the site's storage and removes them only after a second question.
+- A redesigned popup and side panel, with keyboard use, screen-reader labels, dark theme, and reflow at 320 px and 2x zoom.
+- The extension now has a name that says what it does: Redactron — Privacy-First Page Guide.
+
+**Safer**
+- Form submissions are blocked by what a click really triggers, and one started by page script right after an approved action is cancelled.
+- Approvals are bound to the exact action, page and target, work once and expire after 10 minutes.
+- An open dialog limits the guide to that dialog. Buttons of an unrelated dialog, of another record, or with the opposite meaning are usually refused (not when an unrelated dialog has no title; see the limitations).
+- Access ends, and a waiting approval is withdrawn, when the tab goes to another website.
+- Fewer capabilities: no `offscreen` permission, no WebAssembly, no optional model download.
+
+**More reliable**
+- Lost connections recover by themselves, and a guide that was interrupted says so.
+- A goal that only fills one field ("type X into Y") ends when the field is filled. Before, the guide went on and asked to type the whole phrase into another field. When the named field is not on the page, nothing is proposed. A search goal types the words, offers the Search button if there is one, and ends.
+- Finding the right control, and refusing when nothing fits, improved on all measured sets. On the last set it had not been tuned on (181 cases on captured sites, 46 on made-up pages, many with dialogs), the guide was right in 179 of 227 cases (78.9%). That was measured before the last fixes. Read each step before you approve it.
+
+**Known limits:** `docs/KNOWN_LIMITATIONS.md`.
+
+**Release checks:** `docs/RELEASE_CHECKLIST.md`, last section.
+
+The rest of this section is the development history, newest first.
+
+### Release preparation: a one-field goal never finished
+
+**Found by the store screenshots.** "type demo.user@example.test into Invoice email" filled the field, then asked to type "… into Invoice email" into Contact email. No test or benchmark had such a goal on a page with a second text field, and four tests relied on the extra round.
+
+- **Not finished** (`src/background.js`): a confirmed fill ended its step only in a task of several steps. It now ends the step always.
+- **Wrong field, wrong text** (`src/agentLoop.js`): when the field named by "type X into Y" or "fill Y with X" was not there, the whole phrase was offered for the best other field. Nothing is proposed now, so the guide looks further down the page and then says that it found no match. "in" and "to" are left alone ("meet me in Paris" is text).
+- **Searches** (`src/background.js`, `src/agentLoop.js`): "search for shoes" is typing too. The first version of this fix ended it before Search was pressed and refused "search for flights into Oslo"; a review caught both before any commit. After the words are typed, only a control plainly named Search is offered, then the guide ends. Before, it ended as "no match", and could offer the words for another field.
+- **Still open:** "enter X in Y" without a field Y may still offer the whole phrase for another field; the approval shows the text.
+- **Tests:** `tests/singleFill.test.js` (17; the 3 one-field guides failed on the old code). Four tests that need a later step now have one ("…, then open settings"); what they check is unchanged. Mutations M298-M306; M140 re-anchored.
+- **Benchmarks:** 0 of 486 picks changed on v6, v7 and v8; no `bench:guidance` score changed.
+
+### Phase 28: live pages and the cost of redaction
 
 **Pre-registered first** (`docs/research/PHASE28_PREREGISTRATION.md`), then 18 public sites captured signed out (`scripts/bench/capture-live.mjs`, `benchmarks/guidance/live-v6/captures.json`), then 91 goals written from the control lists (`benchmarks/guidance/holdout-v6.json`), both hashed, then scored on unchanged Phase 27 code under raw and redacted text (`tests/utilityEval.test.js`). No file in `src/` changed.
 
@@ -130,7 +170,7 @@
 
 **Next.** Menus without a role.
 
-## Unreleased — Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
+### Phase 27: opposite verbs, row identity, blocked-step marks and pointer-only controls
 
 **Why.** Held-out v5 showed that the guide's worst failures on unseen pages were unsafe proposals, not misses. Before this phase it proposed "Delete forever" for "restore the deleted file", the March invoice's Delete for "delete the May invoice", "Archive" for "unarchive", "Mute" for "unmute" and "Leave group" (then "Mute group") for "join the group". The two items parked since Phase 25 (role-less clickable elements, and a highlight-only fallback for blocked steps) are also done here, both in their strict form.
 
@@ -191,7 +231,7 @@ v5 was used for diagnosis after its first run, so it is no longer fully held out
 
 **Gates.** npm test 602/602 (new: `tests/phase27.test.js`, plus the real block, cancel and session-end sequence in `tests/sessionLifecycle.test.js`). e2e 46/46 (new: `tests/e2e/pointerControls.spec.mjs`, the real extractor and grounder in Chromium). Mutations 158/158 killed (new M145–M160), run in batches because the machine ran low on memory. M133's anchor was updated for the new `join` verb. M104 (dashboard lift) survived at first: the new "must match by itself" rule now covers the case its test checked, so a test was added where only the lift decides (a link that matches only by where it leads). Native 16/16, lifecycle 12/12. Package 42 files, SHA-256 `0db9cd71423bf19c463cde8e97e0ec6f0422bba01c120807a316c534a2e80a14`, the same on two builds. Lifecycle 12/12 was run before the last content-side change to the mark, which the worker does not use. bench:lock 33 files unchanged, npm audit 0, and lint, typecheck, format:check and `git diff --check` clean. Latency is not settled. On this machine under memory pressure, three runs each gave a 250-control planning p95 of 30–204 ms for the Phase 26 code and 35–166 ms for Phase 27. The best runs, 30.3 ms and 35.1 ms, suggest a cost of up to about 5 ms. The guidance threshold passed. Re-measure on a quiet machine before relying on it. No permission, host permission, CSP or network change.
 
-## Unreleased — Phase 26: one goal parser (audit P2)
+### Phase 26: one goal parser (audit P2)
 
 **Why.** The audit found three goal readers that disagreed: the task planner (`intentOf`), the step planner (`decomposeGoal`) and the fill detector (`inferModality`). "upload my resume" was a play request, because the noun "resume" was the only verb any of them knew. "delete the second draft" had the topic "second", because "draft" was treated as filler. "search for delete account" was a deletion to one reader and a search to another. download, cancel, print and export were not verbs at all.
 
@@ -238,7 +278,7 @@ v5 was used for diagnosis after its first run, so it is no longer fully held out
 
 **Gates.** npm test 547/547 (new: `tests/goalParser.test.js`, 11 tests); e2e 42/42; mutations 142/142 killed (new M133–M144; M107 now targets `src/goalParser.js`, where its code moved); native 16/16 (the first run ended in a script error, "Service worker restarted" while the popup opened; the re-run passed); lifecycle 12/12; package 42 files (new: `src/goalParser.js`), SHA-256 `ea138c094eac69daa9f2330ccdc6fe2b3bc2cb1fdac2cf49b34ec7743a0482e3`, the same on two builds; bench:lock 33 files unchanged; npm audit 0; lint, typecheck, format:check and `git diff --check` clean. No change to permissions, CSP, network calls, approval, grounding or policy.
 
-## Unreleased — Phase 25: page model and task state (from the architecture audit)
+### Phase 25: page model and task state (from the architecture audit)
 
 **Why.** A read-only audit of the whole guidance lifecycle found that the page model was the main limit on unfamiliar sites, and that the popup could contradict the side panel. This phase fixes the audit's P0 items (task and session state) and its P1 page-model items. Matching rules and vocabulary are not changed.
 
@@ -265,7 +305,7 @@ v5 was used for diagnosis after its first run, so it is no longer fully held out
 
 **Gates.** npm test 535/535; e2e 42/42 (new: `tests/e2e/pageModel.spec.mjs`, the real extractor in Chromium; popup paused-task check); mutations 130/130 killed (new M126–M132); package 41 files, SHA-256 `22ecf59395a4e710aad242f9463e51cce35d49bea6f4a32b1a71c0bcc4b80500`, identical when built twice; native 16/16; bench:lock 33 unchanged; npm audit 0; lint, typecheck, format and diff-check clean. No permission, host permission, CSP or network change.
 
-## Unreleased — Phase 24: target matching on unseen pages
+### Phase 24: target matching on unseen pages
 
 **Method.** A new held-out set (`benchmarks/guidance/holdout-v2.json`, 30 pages, 6 hard negatives, site types not in the earlier sets) was written first and scored on the unchanged Phase 23 code: **63.3% correct, and a wrong control proposed on 20% of pages**. Each wrong pick was traced to a root cause, fixed in general form, and pinned by `tests/matching.test.js` (cases written for the tests, not copied from the set) and a mutation (M121–M125).
 
@@ -296,7 +336,7 @@ v5 was used for diagnosis after its first run, so it is no longer fully held out
 
 **Gates.** npm test 521/521 · e2e 37/37 · mutations 123/123 killed (group batches, temp folder on D:) · lint, typecheck, format and diff-check clean · package 41 files, SHA-256 `4c426f69…7f0ec6af`, identical when built twice · native 16/16 · lifecycle 12/12 · bench:lock 33 unchanged · npm audit 0. No permission, host permission, CSP or manifest change.
 
-## Unreleased — Phase 23: ten-step tasks and an explicit recovery state
+### Phase 23: ten-step tasks and an explicit recovery state
 
 **Scope, stated honestly.** The "universal guidance engine" brief largely repeats Phase 21. Its engine, frozen cross-site evaluation and metrics (goal understanding, target choice, false, unsafe and duplicate action rates, recovery, p95 latency) already exist, so they were not rebuilt. This phase implements the two gaps the brief names that the code did not have.
 - **Ten-step tasks.** Plans held at most 8 steps. They now hold 10 (`MAX_TASK_STEPS`). The panel's "only the first N steps" note uses the real limit. A session's 12 approved actions (`src/capabilityBroker.js`) are **unchanged**.
@@ -307,7 +347,7 @@ v5 was used for diagnosis after its first run, so it is no longer fully held out
 
 **Results.** npm test 514/514 · e2e 37/37 · mutations 118/118 killed (run in group batches with the temp folder on D:, because drive C: was full and the system stopped long background runs for low memory; nothing survived) · lint, typecheck, format and diff-check clean · package 41 files, SHA-256 `33428640…79aacb2`, identical when built twice · native 16/16 · lifecycle 12/12 · bench:lock 33 unchanged · npm audit 0. No permission, host permission, CSP or manifest change.
 
-## Unreleased — Phase 22: full repository scan, three faults fixed
+### Phase 22: full repository scan, three faults fixed
 
 **Method.** Mechanical checks first: no TODO, FIXME or HACK markers, no dead exports, no tracked build output. Then the worker, content scripts, brokers, policy, ledger, side panel and popup were read. Each suspected fault was reproduced with a failing test before it was fixed. Every fix is pinned by `tests/robustness.test.js` and a mutation (M115–M117).
 
@@ -326,7 +366,7 @@ v5 was used for diagnosis after its first run, so it is no longer fully held out
 
 **Results.** npm test 511/511 · e2e 37/37 · mutations 115/115 killed (the full run was stopped by the system for low memory after 57 kills and finished in group batches; nothing survived) · lint, typecheck, format and diff-check clean · package 41 files, SHA-256 `9f92d8aa…8c2df2`, identical when built twice · native 16/16 · lifecycle 12/12 · bench:lock 33 unchanged · npm audit 0. No permission, host permission, CSP or manifest change.
 
-## Unreleased — Phase 21: measured guidance reliability, and the root causes it found
+### Phase 21: measured guidance reliability, and the root causes it found
 
 **Method.** Before changing anything, a frozen evaluation was written (`benchmarks/guidance/`, `tests/guidanceEval.test.js`). It covers 47 goals for understanding, 27 pages for target choice (including hard negatives where no control fits) and 23 whole tasks. The tasks run through the real service worker over mocked multi-page sites. A held-out set of 20 goals and 12 pages was written after the fixes and scored once, untuned. Each result below is a measured root cause, not a guess.
 
@@ -384,7 +424,7 @@ The development sets were written in this phase, and the fixes were made against
 
 **Unchanged:** permissions, CSP, network access, approvals bound to session and proposal, single use, expiry, execution-time revalidation, the form-submission block.
 
-## Unreleased — Phase 20: controls that pages re-create, one task state, real recovery
+### Phase 20: controls that pages re-create, one task state, real recovery
 
 **The reported failure.** A console page plainly showed "Launch instance", and Redactron stopped with "The control changed or disappeared before the action ran (the control was replaced)". The side panel said "Connected · no guide running" next to an old task, "Stopped: not finished · 0 of 1 done". No screenshot reached this session; the cause below was found in the code and reproduced in tests and in Chromium.
 
@@ -400,7 +440,7 @@ The development sets were written in this phase, and the fixes were made against
 - **Live check** (Chromium, signed out, public docs sites, links only, auto-approved), same 11 goals as Phase 19: 9 reported done (Phase 19: 8), none worse. One of the 9 finished early: python.org's downloads page now says "Download the latest version for Windows" in its main heading, so the step "windows" counted as reached there instead of on the Windows releases page. The rule that the title or main heading shows where you are dates from Phases 17–18; it is listed in `docs/KNOWN_LIMITATIONS.md`. Correct outcomes: 8 of 11. Wikipedia "help, then introduction" finished this time.
 - **Unchanged:** permissions, CSP, network, approvals bound to the session and proposal, single use, expiry, execution-time revalidation, the form-submission block.
 
-## Unreleased — Phase 19: the same engine on differently built websites
+### Phase 19: the same engine on differently built websites
 
 **Root causes found (not guessed).** (1) The planner matched words only, so "create an instance" never found "Launch instance" and "invitation" never found "Add people". (2) While the page did not mention the goal's topic ("discovery"), the planner searched for the topic word alone ("ec2") and dropped the action and object, so a "Launch instance" button already on the page was never considered. (3) A one-line request such as "create a project named Atlas" was a single step, so the name went wherever the planner pointed and the final click was planned like any other. (4) A "how do I …" question was treated as a request to act. (5) Navigation hidden behind a "Menu" button was never opened.
 - **Meaning, not only words** (`src/semanticConcepts.js`): a short, readable vocabulary of concepts that recur across web interfaces (create ≈ launch/new/add/start, settings ≈ preferences/options, members ≈ collaborators/people/team, cart ≈ bag/basket, instance ≈ server/VM …). It names no website and holds no workflow. A control keeps the higher of its word score and its meaning score, so a meaning match rescues a control whose words differ but never outranks one that names the goal. A control that carries every concept the step needs (action and object) counts as a strong match; "Create bucket" does not match "create an instance".
@@ -415,7 +455,7 @@ The development sets were written in this phase, and the fixes were made against
 - **Live check** (Chromium, test-only copy, signed out, public docs sites, links only, auto-approved): the first run regressed 4 of the 11 Phase 18 goals. One concept group held tutorial, guide, docs and documentation, so "open tutorial" counted as reached on any "… documentation" page and steps were skipped. Groups now hold near-synonyms only, and a regression test uses those page titles. After the fix: 8 of 11 done (Phase 18: 7), no goal worse. The tutorial → errors → classes goal now finishes. One of four runs of "open help, then introduction" (Wikipedia) ended with an unexpected error that did not happen again in three reruns; the cause is not known. Still failing as before: "built-in functions" (matches functools, then a cross-site block) and "pricing, then enterprise" ("Contact Sales" leaves the site).
 - **Limits (honest):** the vocabulary is English and hand-written (about 30 concepts); words outside it still need to match. Tested on synthetic sites in the mocked worker, not on signed-in consoles. See `docs/KNOWN_LIMITATIONS.md`.
 
-## Unreleased — Phase 18: multi-step tasks from one instruction
+### Phase 18: multi-step tasks from one instruction
 
 **Why the guide still failed on goals with several parts.** The whole instruction was one bag of words. "Open my redactron repository, navigate to Settings, find Collaborators, prepare an invitation, type <email> into the search field and help me complete it" became a single topic that no control on the dashboard matched, so the guide stopped at once with "couldn't find a control on this page that safely matches your goal". There was no list of steps, no per-step check and no way to pause. Measured in Chromium on a local site (`tests/e2e/multiStepTask.spec.mjs`): the previous code ran 0 actions on that goal. Now: 5 approved actions (repository, Settings, Collaborators, invite dialog, typing the address), then it hands the send step to you.
 - **Task engine** (`src/taskEngine.js`): ordered, dependent steps, each with objective, expected outcome, risk, retry budget and status. Explicit states CREATED, PLANNING, READY, RUNNING, WAITING_FOR_APPROVAL, WAITING_FOR_USER, VERIFYING, PAUSED, COMPLETED, FAILED and CANCELLED, with only the allowed moves.
@@ -429,7 +469,7 @@ The development sets were written in this phase, and the fixes were made against
 - **Live check** (Chromium, test-only copy, signed out, links only, auto-approved): on 11 multi-part goals across six public sites, 7 finished. Also fixed from the live traces: "help" was treated as filler, so "open help, then introduction" lost a part. A goal of several parts no longer falls back to its whole text. Only the page title, main heading, address and dialog count as "where you are" (Wikipedia's "Help us improve…" heading had counted). A sidebar group that expands in place counts as an effect (MDN).
 - **Also fixed:** the step check's word matching counted "level1" as "level2" (it compared the first five letters). It now strips word endings only.
 
-## Unreleased — Phase 17: the next step's control below the fold
+### Phase 17: the next step's control below the fold
 
 **The reported failure (after the previous fix).** Still one step, then "Not done: Redactron couldn't find a control on this page that safely matches your goal." Reproduced on live public sites in Chromium with a test-only copy that saved what the planner saw: on docs.python.org, "open tutorial classes" clicked Tutorial, and on the tutorial page "9. Classes" was below the fold. Redactron reads only on-screen controls (a Phase 14 trade-off), so the next step often had nothing to match, or matched something unrelated (scored 0.30, against 0.40–0.70 for every correct pick measured).
 - **Scroll to find.** When the best match on screen scores under 0.40 (or there is none), the guide scrolls down one screen at a time, at most six, plans on each, keeps the best, then scrolls back to it, or to where the page was, and proposes it as before. Grounding, visibility checks, binding and approval are unchanged; the page is only scrolled (`SCROLL_VIEW`, current session only). Typing into the page's search box now counts as a last resort, after looking.
@@ -437,7 +477,7 @@ The development sets were written in this phase, and the fixes were made against
 - **Live check, 11 goals on python.org, docs.python.org, MDN, nodejs.org, Wikipedia and GitHub (signed out, links only):** 9 reached Done in 1–3 steps (before: the tutorial goal failed and two goals re-clicked the same tab); 1 was correctly blocked (the link leads to another website); 1 wandered (target far down a very long index). Listed in `docs/KNOWN_LIMITATIONS.md`.
 - **Tests:** `tests/guideSequence.test.js` (+3: below the fold, nothing below and the page returned, same-page link), `tests/sessionLifecycle.test.js` (+2: scrolling for the current session only, bounds), `tests/e2e/guideSequence.spec.mjs` (+1, real Chromium, 2,200 px below the fold; fails with the scan disabled). Mutations M69–M72. `PRIVACY.md` says what is read during a guide.
 
-## Unreleased — Phase 17: guides run every step, not one
+### Phase 17: guides run every step, not one
 
 **The reported failure.** "Redactron only guides one step." Reproduced by running the worker's own step logic over synthetic multi-page sites, then in real Chromium. Two causes, both in how the guide decided it was finished:
 - **An "open" goal ended at the first page that shared one word with it.** "open billing invoices" stopped on the Billing page; "subscribe to the newsletter" stopped on the Newsletter page. "Open" is what any goal without a create/edit/delete/fill/play verb becomes, so most goals were affected. Now the goal is reached only when every word of its topic is covered by the page title, headings or address, or by the steps taken (`openGoalReached`, `src/agentLoop.js`). Links on the page do not count.
@@ -451,7 +491,7 @@ The development sets were written in this phase, and the fixes were made against
 
 **Not changed:** every step still needs its own approval in the side panel; the website check, binding, expiry, single use and the step limit (12) are unchanged. Planner limits that remain are in `docs/KNOWN_LIMITATIONS.md` ("Guiding"). Manual check M14 gains part E: a goal of 2–4 steps on your own site.
 
-## Unreleased — Phase 17 (continued): maintainability, CI, detection report, diagnostics
+### Phase 17 (continued): maintainability, CI, detection report, diagnostics
 
 - **Service worker split.** `src/background.js` (1,419 lines after formatting) keeps everything that shares session state; code with no session state moved to `src/background/`: `migration.js` (start-up clean-up), `pageScripts.js` (inject once, top-frame messages, one re-inject), `offscreenHost.js` (the NER host a rules-only build never opens), `format.js` (pure count and display helpers). Code moved unchanged. Mutations M25, M35, M36, M50 and M52 moved with it and are still caught. Source-level tests read the worker and its modules together (`tests/workerSource.js`), so a move cannot hide code from a check.
 - **Packaging follows the worker's imports.** `scripts/package-extension.mjs` walks the service worker's static imports and fails if a module, or a page script any of them injects, is missing from the zip. The package now has 39 files.
@@ -463,7 +503,7 @@ The development sets were written in this phase, and the fixes were made against
 - **Docs.** `docs/STORE_LISTING.md` (draft listing text, single purpose, permission justifications, privacy answers, what images are still missing), `CONTRIBUTING.md`, an architecture diagram for the worker modules. Node 20.19 or later is now required (ESLint 10).
 - **Not changed:** permissions, CSP, host permissions (none), approval, binding, expiry, single use, origin checks, the vault.
 
-## Unreleased — Phase 17: page access that matches Chrome's grant
+### Phase 17: page access that matches Chrome's grant
 
 **The reported failure.** Side panel "Not connected", popup "Ready", and "Check this page" answered "Chrome hasn't given Redactron access to this tab." Reproduced in branded Chrome 159 with the unmodified store package and a real OS mouse click on the pinned toolbar icon: open the popup on one site, then let the tab go to a different website (a redirect, or a link) while the popup stays open. Chrome withdraws `activeTab` at that navigation, as it is documented to. The popup had read the tab once, when it opened, so it kept saying "Ready", and the next click failed. With a fresh click, access worked on all ten live sites tried (Google, YouTube, GitHub, Gmail's public page, LinkedIn, Wikipedia, BBC News, Amazon, Chase, Hacker News), on two tabs, after an extension reload with the tab left open, and with the side panel open. The "Not connected" half: a side panel that had used up its six reconnection attempts never tried again, even once the worker answered the popup. What changed:
 - **No false "Ready".** The popup reads the tab when it opens, again on every `tabs.onUpdated` for that tab, and after any refusal. A tab whose URL Chrome does not share (no grant, or the grant was withdrawn) is "no access": chip "No page access", the note "Redactron can't see this tab right now." with what to do, and the page buttons disabled. An unsupported page's chip says "Not available here" instead of "Ready".
@@ -476,7 +516,7 @@ The development sets were written in this phase, and the fixes were made against
 - **Test harness fix:** `tests/sidePanelConfirmation.test.js` gave the page scripts `addEventListener` but not `removeEventListener`. The Phase 15 submit guard removes its listener 1.5 s after a click, so on a slow machine that timer threw an unhandled error during a later test and failed the run although all tests passed. Browsers always have it; the harness now does too.
 - **Not changed:** permissions (still `activeTab`, `scripting`, `storage`, `sidePanel`; no host permissions), CSP, approval, binding, expiry, single use, origin checks. Nothing new can start or extend a guide.
 
-## Unreleased — Phase 16: connection recovery, faster steps, clearer states
+### Phase 16: connection recovery, faster steps, clearer states
 
 **The reported failure.** The popup said "Redactron couldn't reach this tab" and the side panel stayed on "Reconnecting to Redactron…" with the old title "Privacy-First Web Copilot". That title came from the manifest before the rename: Chrome was still running an older copy of the unpacked extension, because it reads an unpacked extension's files only on Reload or a browser restart. In a clean profile, in branded Chrome with the production permissions and a real key-press gesture, and after an extension reload with the page left open, starting a guide worked on the code before and after this phase; the failure was not reproduced. The symptoms match a service worker that is not answering, which the old code reported as a page problem and retried forever. What was wrong and is fixed:
 - **Errors were blamed on the tab.** A popup request that the worker never answered or rejected was reported as "couldn't reach this tab". It is now "Redactron isn't responding" with how to fix it (`WORKER_UNAVAILABLE`). Chrome does not reject such a request when the worker failed at start-up, it never settles; every popup request now has a deadline (5 s; `START_AGENT` 20 s, never retried).
@@ -495,7 +535,7 @@ The development sets were written in this phase, and the fixes were made against
 
 **Not changed:** permissions, CSP, the approval path, single-use tokens, binding, expiry, origin checks and the vault. No recovery path executes anything. Rules-only; no new dependencies. Manual check M13 (connection recovery in your own profile) added; all manual checks remain **not run**.
 
-## Unreleased — Phase 15: form-submission fix, interface rebuild, release candidate
+### Phase 15: form-submission fix, interface rebuild, release candidate
 
 **Security (high severity, fixed).** A guided click could submit a form without the form-submission block applying. Confirmed in Chromium before the fix:
 - a submit button outside its `<form>` but linked with `form="id"`;
@@ -540,7 +580,7 @@ Fix (`src/actionGrounder.js`): consequence inspection now follows HTML's activat
 - **Renamed** to "Redactron — Privacy-First Page Guide" (manifest `name`). "Copilot" is another company's product name. Internal identifiers, the repository and research records are unchanged.
 - **Removed the `offscreen` permission and `'wasm-unsafe-eval'`** from the rules-only release, and `src/nerHost.*` from its package. Nothing shipped used them: the offscreen document is opened only when a NER model is bundled (`NER_MODEL_BUNDLED=false`), and no shipped file uses WebAssembly. The CSP is now `script-src 'self'; object-src 'self'; connect-src 'self';`. In a rules-only build the service worker no longer even looks for an offscreen document (the idle-close check is skipped). `tests/architecture.test.js` and `npm run package` refuse a manifest whose capabilities do not match the build; mutations M44 and M45 (44 in total). The popup's settings no longer explain the removed permission. The NER code and all ML research evidence are kept for a future model build, which must add both capabilities back.
 
-## Unreleased — Apache-2.0 licence
+### Apache-2.0 licence
 
 - **Redactron is now licensed under the Apache License 2.0** (owner decision).
   - `LICENSE` is the unmodified official text (sha256 `cfc7749b…3d30`), checked by `tests/supplyChain.test.js`.
@@ -550,7 +590,7 @@ Fix (`src/actionGrounder.js`): consequence inspection now follows HTML's activat
 - **Third-party components are not relicensed.** The generated `THIRD_PARTY_NOTICES.txt` now opens with that statement, and `NOTICE` and the README's new Licence section say the same. The bundled packages' MIT/ISC texts and the OFL-1.1 font licence are unchanged.
 - **Nemotron-PII attribution completed** (`benchmarks/README.md`). It now has the title, authors, NVIDIA as owner, the pinned source URL, the CC BY 4.0 licence link, the changes made (label mapping, aggregates only) and a no-endorsement line.
 
-## Unreleased — vitest 4.1.12 (separate dev-dependency change)
+### vitest 4.1.12 (separate dev-dependency change)
 
 - **vitest `^3.2.4` (3.2.7 installed) → `4.1.12`, pinned exactly.** This is the only edit to `package.json`. It clears every `npm audit` finding:
   - critical tinypool GHSA-5gmw-xhrv-c9v3 and GHSA-85c8-ppgw-ccpr (vitest 4 no longer depends on tinypool);
@@ -562,9 +602,9 @@ Fix (`src/actionGrounder.js`): consequence inspection now follows HTML's activat
 - **Licence note.** lightningcss is MPL-2.0. It is a dev dependency only and is never bundled (`docs/SUPPLY_CHAIN.md`).
 - **No test, config or script change was needed.** The mutation harness still calls `node_modules/vitest/vitest.mjs` with `--reporter=dot`.
 
-## Unreleased — Phase 13 close-out (owner decisions)
+### Phase 13 close-out (owner decisions)
 
-### Removed
+#### Removed
 - **The optional MiniLM planner model**, and everything only it used:
   - the model download (`PREPARE_LOCAL_MODEL_DOWNLOAD` / `CANCEL_LOCAL_MODEL_DOWNLOAD`), its progress UI and its messages;
   - `src/workers/llmWorker.js` and `src/localNetworkGuard.js`;
@@ -576,7 +616,7 @@ Fix (`src/actionGrounder.js`): consequence inspection now follows HTML's activat
   - No evidence was deleted: Phase 13/14 results, the Phase 10 model run and the research reports are unchanged.
 - **The nightly ONNX Runtime** (`onnxruntime-web 1.22.0-dev.20250409-89f8206ba4`) came only through transformers.js and is gone with it. The one remaining copy is the stable **1.31.1**, pinned exactly. It is used only by the NER worker, which the rules-only package does not ship.
 
-### Changed
+#### Changed
 - **Planning is deterministic, in the service worker.** The built-in keyword and spelling ranker is unchanged, and so are rules-only detection, policy, approval and execution checks.
 - **Start-up cleanup.** An install that had the model loses its browser cache (IndexedDB `redactron-semantic-model-v1`) and its `semanticModelInstalled` flag on the next worker start. Other storage, including the audit ledger, is kept.
 - **The offscreen host accepts only `NER_HOST_JOB`** from this extension. The `offscreen` permission stays for a NER-bundled build; the rules-only release never opens it.
@@ -586,7 +626,7 @@ Fix (`src/actionGrounder.js`): consequence inspection now follows HTML's activat
 - **Fixed a Phase 13 gap:** the NER worker bundle had no metafile, so a NER-bundled build would have shipped ONNX Runtime without it being listed in the notices.
 - Perf harnesses no longer measure the model. They write `*-rules-only.json` evidence files and fail if an offscreen document is created.
 
-### Tests
+#### Tests
 - `npm test`: 342. Mutation suite: **36/36 killed** (baseline 238/238). M27 was retired with the semantic worker; its id is not reused. Added:
   - M34: the host accepts other job types;
   - M35: the retired cache is left on the device;
@@ -597,16 +637,16 @@ Fix (`src/actionGrounder.js`): consequence inspection now follows HTML's activat
   - a scratch check with the unmodified manifest seeded the old cache and flag, restarted the worker, and saw both removed and unrelated storage kept. The CSP blocked a fetch to the former model host.
 - Manual checks M5/M6 (the model permission prompt) were retired. M6 now checks that no site access is listed.
 
-### Open owner decisions (at the time of this entry)
+#### Open owner decisions (at the time of this entry)
 - **Licence for Redactron itself:** no LICENSE file exists. Nothing is added without the owner's choice.
 - **vitest 3.2.7 → 4.1.12** (since done, see the entry above). Advisories: critical tinypool GHSA-5gmw-xhrv-c9v3 and GHSA-85c8-ppgw-ccpr; moderate mocker GHSA-82fw-gwwq-j7x9 and GHSA-qxg6-89mg-rqv8. All dev-only and unreachable as used here. A throwaway trial passed 341/342; the one failure was the trial copy having no `.git`. `npm audit` then reported 0.
 - **The `offscreen` permission** is unused by the rules-only release. Owner decision: deferred.
 
-## Unreleased — Phase 14 performance and resource engineering
+### Phase 14 performance and resource engineering
 
 Measured on Chrome 159 (Windows, i5-1235U, 8 GB), with p50/p95 and sample counts. Results are in `docs/performance/README.md`; raw evidence is in `docs/performance/evidence/`.
 
-### Fixed
+#### Fixed
 - **The offscreen document leaked in every install.** Each popup open created the offscreen document and a worker, through `GET_DETECTION_STATUS` and `GET_GOVERNANCE_STATUS`, even in the rules-only build with no model, and nothing ever closed it.
   - A rules-only build now answers detection status without the host.
   - Model status comes from a remembered `semanticModelInstalled` boolean, set only from the worker's own answers.
@@ -615,15 +655,15 @@ Measured on Chrome 159 (Windows, i5-1235U, 8 GB), with p50/p95 and sample counts
   - Tests: 6 in `tests/architecture.test.js`, mutation-checked.
 - **The scan scope was described incompletely.** Extraction reads only controls currently on screen. The popup's clean-scan message, README, PRIVACY, THREAT_MODEL, DEVELOPMENT and the compatibility report now say so.
 
-### Added
+#### Added
 - `scripts/perf/measure-browser.mjs` (`npm run perf:browser`) and `scripts/perf/measure-node.mjs` (`npm run perf:node`), with `scripts/perf/stats.mjs` (nearest-rank percentiles).
 - `tests/performance.test.js`: percentile helper, and every committed p50/p95 carries *n*.
 - Mutation M33: detection status must not start the offscreen host in a rules-only build. M28's anchor was made specific to its call site, because the new guard used the same text. 33/33 killed.
 
-### Test hygiene
+#### Test hygiene
 - The 8 test files that boot the service worker now wait one macrotask turn in `afterEach` before removing the `chrome` mock. A guide that a test leaves running could otherwise log after teardown. The extra planning step in this phase widened that race until it surfaced as unhandled errors, and a mutation baseline was marked failed with 237/237 passing. No assertion changed.
 
-### Findings
+#### Findings
 - Rules-only:
   - warm scan of a 250-control page: p50 59 ms (n=20);
   - guide start to first proposal: p50 232 ms (n=5);
@@ -635,10 +675,10 @@ Measured on Chrome 159 (Windows, i5-1235U, 8 GB), with p50/p95 and sample counts
 
   It is not in the default path. Removal or experimental-only status is an open owner decision (see also `docs/SUPPLY_CHAIN.md`).
 
-### Cost of the fix
+#### Cost of the fix
 With the model installed, each guide initialises the model from the cache again (included in the 5.2 s).
 
-## Unreleased — Phase 13 dependency, licence and supply-chain review
+### Phase 13 dependency, licence and supply-chain review
 
 **New `docs/SUPPLY_CHAIN.md`**
 - An inventory of:
@@ -679,7 +719,7 @@ With the model installed, each guide initialises the model from the cache again 
 - the optional model is pinned by revision and hash;
 - no secrets, env files or weights tracked.
 
-## Unreleased — Phase 12 research and differentiation
+### Phase 12 research and differentiation
 
 - **New `docs/research/RELATED_WORK.md`.** Prior work grouped by area, with citations checked on primary pages (arXiv abstract pages; FIDES and Casper full text; proceedings pages for the classic papers). It covers:
   - prompt injection and web-agent attacks;
@@ -696,7 +736,7 @@ With the model installed, each guide initialises the model from the cache again 
 - **Correction recorded.** `PRISM.md` overstates FIDES as stopping all attacks: the paper's Table 1 shows 1 successful injection, and 0 only after excluding two tasks. `PRISM.md` itself was not edited.
 - Linked from the README, the research index and the documentation test.
 
-## Unreleased — Phase 11 documentation
+### Phase 11 documentation
 
 **README rewritten**
 - It answers: what Redactron is, the problem, the architecture, what is implemented, install, run, tests, benchmarks, what is unsupported, security limitations.
@@ -736,7 +776,7 @@ With the model installed, each guide initialises the model from the cache again 
   - screenshots exist;
   - every relative link resolves.
 
-## Phase 10 browser compatibility and real validation
+### Phase 10 browser compatibility and real validation
 
 Full matrix, numbers and the list of unverified cases: `docs/compatibility/README.md`.
 
@@ -771,7 +811,7 @@ Full matrix, numbers and the list of unverified cases: `docs/compatibility/READM
 - Web Store install.
 - Manual checklist: `docs/compatibility/MANUAL_CHECKS.md` (M1–M10, not run).
 
-## Phase 9 user experience and product completeness
+### Phase 9 user experience and product completeness
 
 No security control was relaxed. Approvals still happen only in the side panel; the page overlay has no authorization controls.
 
@@ -816,7 +856,7 @@ No security control was relaxed. Approvals still happen only in the side panel; 
 - Mutations M29–M32 (32 in total).
 - Three tests that pinned the old popup copy were updated to the new copy. The native reopen check ignores the ticking countdown when comparing requests.
 
-## Phase 8 architecture and code quality
+### Phase 8 architecture and code quality
 
 Measured changes only; no stylistic rewrite.
 
@@ -845,7 +885,7 @@ Measured changes only; no stylistic rewrite.
 **Docs**
 - `docs/ARCHITECTURE.md` now lists module boundaries and a message catalogue.
 
-## Unreleased — Phase 7 detection quality and benchmarking (measurement only)
+### Phase 7 detection quality and benchmarking (measurement only)
 
 - **Historical record locked.** `benchmarks/BASELINE_LOCK.json` and `npm run bench:lock` cover 33 historical benchmark files:
   - corpus manifest, frozen rules, scorer and label map;
@@ -869,7 +909,7 @@ Measured changes only; no stylistic rewrite.
   - Only 11.9% of the dataset's card numbers pass Luhn; the rules redact 100% of those that do.
 - **No detection rule was changed.**
 
-## Unreleased — Phase 6 security review and adversarial testing
+### Phase 6 security review and adversarial testing
 
 - `docs/SECURITY_REVIEW.md` holds:
   - a structured threat matrix covering every directive threat class (controls, tests, residual risk);
@@ -886,7 +926,7 @@ Measured changes only; no stylistic rewrite.
 - Fixed a cross-test race in the lifecycle test harnesses: a stale worker loop could end another test's session.
 - Results: 274 unit tests, E2E 1/1, native 16/16, mutation 24/24.
 
-## Unreleased — Phase 5 token vault and secret lifecycle
+### Phase 5 token vault and secret lifecycle
 
 - Page placeholders are now one-way:
   - The content script no longer keeps any page-value mapping (`src/tokenVault.js` holds only protected literals).
@@ -908,7 +948,7 @@ Measured changes only; no stylistic rewrite.
 - Tests: `tests/secretLifecycle.test.js` (19 tests). Four hydration-feature tests were rewritten to assert its removal.
 - Results: 248 unit tests, E2E 1/1 and native 16/16 pass.
 
-## Unreleased — Phase 4 policy and action governance
+### Phase 4 policy and action governance
 
 - New deterministic action policy (`src/actionPolicy.js`, `docs/POLICY.md`):
   - It runs in the service worker on every proposal, with 18 stable rules (12 block, 6 acknowledge).
@@ -926,13 +966,13 @@ Measured changes only; no stylistic rewrite.
 - Tests: `tests/actionPolicy.test.js` (63 tests). Harnesses were updated to the binding protocol, with no assertion relaxed. The E2E and native checks were updated for receipt provenance and decline receipts.
 - Results: 227 unit tests, E2E 1/1 and native 16/16 pass.
 
-## Unreleased — Phase 1.5 security fixes
+### Phase 1.5 security fixes
 
 - Security: action approval and candidate choice moved from the in-page overlay to the extension side panel; page overlay is display-only in a closed shadow root. Fixes page scripts being able to approve actions.
 - Security: goal redaction now uses the shared `src/redaction.js` rules (adds JWT, Google API key, PEM private key, IBAN, checksum-validated cards/Aadhaar) and the goal is no longer sent to the page. Adds a `NUMERIC_ID` rule for bare 16–19 digit runs.
 - Adds `sidePanel` permission.
 
-## Unreleased — Phase 2 honest detection benchmark
+### Phase 2 honest detection benchmark
 
 - Benchmark v2 (`benchmarks/js`, `benchmarks/presidio`, `benchmarks/README.md`):
   - evaluates the shipped `src/redaction.js` byte-for-byte
@@ -981,7 +1021,7 @@ Measured changes only; no stylistic rewrite.
 - Research: `docs/research/PRISM.md` (prior art, candidate models, licences, go/no-go; no implementation).
 - Adds `npm run bench:corpus|bench:redactron|bench:report`, and `tests/benchmarkHarness.test.js`.
 
-## Unreleased — Phase 1.5b security foundation closure
+### Phase 1.5b security foundation closure
 
 - Fix: the popup now waits for the service worker to confirm the session exists before opening the side panel. On Chromium the popup closes about 0.4 s after the panel opens, which could previously drop the start. Duplicate starts are refused. A failed start no longer reports success. A panel that fails to open is reported, with a reopen button.
 - Security: a lost or restarted service worker now ends the session fail-closed:

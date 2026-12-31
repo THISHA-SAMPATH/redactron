@@ -76,7 +76,7 @@
     },
     {
       "file": "docs/images/states/sidepanel-blocked.png",
-      "shows": "Form submission: \"Blocked: Submitting forms is not allowed. Nothing was done on the page. (click · Send message)\"",
+      "shows": "Form submission: \"Blocked: Submitting forms is not allowed. Nothing was done on the page. (click · Send message) The control is marked on the page with a dashed ring, so you can use it yourself if you choose.\"",
       "how": "Goal names the form's submit button."
     },
     {

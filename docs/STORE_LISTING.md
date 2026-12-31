@@ -74,7 +74,7 @@ Use `PRIVACY.md` ("Chrome Web Store data-use disclosure") as the source. In shor
 | Asset | Store requirement | Source in this repository |
 |---|---|---|
 | Store icon | 128 × 128 PNG | `icons/icon128.png` |
-| Screenshots | 1280 × 800 or 640 × 400, 1 to 5 | Not ready. `docs/images/states/*.png` are popup and side-panel sized, not store sized. Take them on a 1280 × 800 browser window, with synthetic data only, showing: the popup on a page, the side panel approval, "Check this page" with counts, Settings (permissions and diagnostics). |
+| Screenshots | 1280 × 800 or 640 × 400, 1 to 5 | `docs/images/store/1-goal.png`, `2-approve.png`, `3-done.png`, `4-check-page.png`, `5-settings.png` (1280 × 800, no alpha; `node scripts/docs/capture-store.mjs`). Each puts real captures of the page and of the popup or side panel together where Chrome shows them; the browser's own frame is not in them. The shop and all values are made up. |
 | Small promo tile | 440 × 280 (optional) | Not made. |
 
 Never use a real account, real personal data or a real site's private page in a screenshot.

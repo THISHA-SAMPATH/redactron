@@ -14,6 +14,13 @@ alarms were 6.7% (5 of 75), over the 5% set beforehand.
   "Delete Apollo?" for "delete my project" with a plain Delete button. If the guide opened it, it goes on.
 - **A dialog about another phone number is noticed only when the goal's number is on the page**, written the same way but
   for spaces, dashes, dots and brackets.
+- **"Enter X in Y" can offer another field when Y is not on the page**, with the whole phrase as its text, because "in" is
+  also ordinary text ("meet me in Paris"). "Type X into Y" and "fill Y with X" propose nothing then. The approval shows
+  the field and the text (a protected value by its kind only). For the same reason free text with "into" in it ("write turn
+  this into a list") is taken to name a field, and nothing is proposed.
+- **A search often stops at the Search button.** On most sites it submits a form, which Redactron never does: the words are
+  typed, the button is marked on the page, and you press it. A button named otherwise ("Go") is not offered. In a task of
+  several steps, a search step only types.
 - **"Delete the event" can propose "Discard"** in a dialog about unsaved changes.
 - **Some popovers are taken for blocking dialogs**, and the guide pauses until they are closed. Seen on heroui.com, which
   makes the whole page inert while a popover is open, though it looks usable. Navigation menus that dim the page (miro.com, trello.com)

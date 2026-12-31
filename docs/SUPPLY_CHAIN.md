@@ -15,7 +15,7 @@ It is regenerated or rechecked with:
 
 ## 1. What ships in the extension package
 
-`npm run package` produces `dist/redactron-chrome-mv3.zip`: **35 files, 0.45 MB uncompressed, 0.17 MB zipped** (Phase 16 adds `src/pageAccess.js`, measured 2026-12-23; Phase 15: 34 files, 0.43 MB, 0.16 MB zipped after removing `src/nerHost.*` from the rules-only package, measured 2026-12-23; Phase 13 close-out: 33 files, 0.54 MB; Phase 13: 38 files, 24.6 MB). The three extra files are `LICENSE` and `NOTICE` (Apache-2.0 adoption) and `ui/tokens.css` (Phase 15 shared design system). Third-party code reaches the package only through the popup's esbuild bundle and one font. **No ONNX Runtime, WASM, worker bundle or model file ships** in the rules-only release.
+`npm run package` produces `dist/redactron-chrome-mv3.zip`: **43 files, 0.66 MB uncompressed, 0.24 MB zipped** (1.1.0, measured 2026-12-31; before: 35 files, 0.45 MB, 0.17 MB; Phase 16 adds `src/pageAccess.js`, measured 2026-12-23; Phase 15: 34 files, 0.43 MB, 0.16 MB zipped after removing `src/nerHost.*` from the rules-only package, measured 2026-12-23; Phase 13 close-out: 33 files, 0.54 MB; Phase 13: 38 files, 24.6 MB). The three extra files are `LICENSE` and `NOTICE` (Apache-2.0 adoption) and `ui/tokens.css` (Phase 15 shared design system). Third-party code reaches the package only through the popup's esbuild bundle and one font. **No ONNX Runtime, WASM, worker bundle or model file ships** in the rules-only release.
 
 | Component | Version | Licence | Where | Notes |
 |---|---|---|---|---|
@@ -127,9 +127,13 @@ nerWorker:  onnxruntime-web 1.31.1 (built only by npm run build:ner; packaged an
 - `test:model`, which downloaded the public model, was removed with the model.
 - No script deletes files outside `dist/` or touches git.
 
-## 5. Security advisories (`npm audit`, 2026-12-22)
+## 5. Security advisories (`npm audit`)
 
-**Current state, after the vitest 4.1.12 upgrade: `npm audit` reports 0 vulnerabilities, with or without dev dependencies.** The table below is the record of what the upgrade resolved.
+**2026-12-31 (1.1.0): 2 moderate, both dev only; 0 with `--omit=dev`; the CI gate (`--audit-level=high`) passes.** ESLint 10.16.0 uses minimatch 11.0.22, which has two new advisories (GHSA-p9q2-3w37-w9wr, slow pattern compilation; GHSA-69rp-mmxg-f33g, memory kept by its cache, also in `@isaacs/nonrecursive-glob-match`). Both need hostile or unbounded glob patterns; here ESLint reads only the patterns in this repository's own configuration. Nothing of it is in the package. A fix is available through `npm audit fix` and is not applied yet: the fixed versions are days old, and dependency changes are the owner's decision.
+
+The rest of this section is the record of 2026-12-22.
+
+**State on 2026-12-22, after the vitest 4.1.12 upgrade: `npm audit` reports 0 vulnerabilities, with or without dev dependencies.** The table below is the record of what the upgrade resolved.
 
 `npm audit --omit=dev`: **0 vulnerabilities.** (Before the close-out there were high-severity findings via transformers.js → `sharp` and `tar`.)
 

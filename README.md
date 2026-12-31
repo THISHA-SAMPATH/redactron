@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Chrome extension (Manifest V3)</b> · version 1.0.0 · Apache-2.0 · research prototype, <b>not production-ready</b>
+  <b>Chrome extension (Manifest V3)</b> · version 1.1.0 · Apache-2.0 · research prototype, <b>not production-ready</b>
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ You tell Redactron what you want to do on a web page, for example *"fill Email w
 
 Everything runs inside your browser. There is no server, no account, no cloud model and no telemetry.
 
-> **Status:** research prototype. Version 1.0.0 in `manifest.json`. It is **not production-ready** and is not on the Chrome Web Store.
+> **Status:** research prototype. Version 1.1.0 in `manifest.json`. It is **not production-ready** and is not on the Chrome Web Store.
 
 ## The problem
 
@@ -146,12 +146,12 @@ These come from the real extension in Google Chrome 159, on a synthetic local te
 | **Shadows Into Light** font (SIL OFL 1.1) | The handwritten wordmark only. | Yes |
 | **Node.js 20.19+ and npm** | Runs the build, tests and benchmarks. | No |
 | **esbuild** | Bundles and minifies the popup. | No |
-| **Vitest** | About 450 unit and integration tests with mocked `chrome` APIs. | No |
+| **Vitest** | About 950 unit and integration tests with mocked `chrome` APIs. | No |
 | **ESLint 10 and TypeScript 6** | Lint for all shipped code and scripts; a type check (`--checkJs`) of the core decision modules. Both dev-only, pinned exactly. | No |
 | **Prettier 3.3.3** (via `npx`) | Formats the service worker. | No |
 | **GitHub Actions** | CI on every push: audit, lint, type check, tests, locked benchmarks, a reproducible package (built twice and compared), browser tests. The mutation suite runs nightly. Actions are pinned to commit SHAs. | No |
 | **Playwright** | Loads the real extension in Chromium and Chrome for end-to-end, native side-panel, worker-lifecycle and screenshot runs. | No |
-| **Mutation runner** (`scripts/security/mutation-test.mjs`) | Injects 280 known security bugs, one at a time; the tests must catch every one. | No |
+| **Mutation runner** (`scripts/security/mutation-test.mjs`) | Injects 304 known security bugs, one at a time; the tests must catch every one. | No |
 | **Python, PyTorch, Hugging Face Transformers, ONNX, ONNX Runtime, seqeval** | The offline research pipeline that trained and evaluated the NER models that were rejected ([ai/README.md](ai/README.md)). | No |
 | **onnxruntime-web** (pinned 1.31.1, development dependency) | Used only by the unshipped NER worker kept for research, built only by `npm run build:ner`. `npm run build` bundles no ONNX Runtime and copies no WebAssembly. | No |
 
@@ -178,11 +178,11 @@ Step-by-step install, update and removal, with what each permission does: [docs/
 ## Run the tests
 
 ```bash
-npm test                 # unit and integration tests, about 650, mocked chrome APIs
+npm test                 # unit and integration tests, about 950, mocked chrome APIs
 npm run test:e2e         # Playwright Chromium: real extension, form-submission bypasses, secret fields, accessibility
 npm run test:native      # headed: real toolbar popup + native side panel (add -- --browser=chrome for Chrome Stable)
 npm run test:lifecycle   # headed, about 4 min: real idle service-worker termination, wake, resource use
-npm run test:mutation    # 280 injected defects; every one must be caught
+npm run test:mutation    # 304 injected defects; every one must be caught
 ```
 
 Development setup, every test, troubleshooting: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
