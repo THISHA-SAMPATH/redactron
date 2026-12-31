@@ -224,7 +224,7 @@ describe("service worker: reaching the tab", () => {
     let snapshots = 0;
     const env = await boot({ onTab: (message, fallback) => message.type === "GET_SNAPSHOT" && ++snapshots > 1 ? { ok: false, code: "SCAN_FAILED" } : fallback(message) });
     const panel = env.connectPanel();
-    const { sessionId } = await env.message({ type: "START_AGENT", goal: "type hello", tabId: 7 }, POPUP);
+    const { sessionId } = await env.message({ type: "START_AGENT", goal: "type hello, then open settings", tabId: 7 }, POPUP);
     const pending = await waitFor(() => latestPending(panel), "pending approval");
     panel.send({ type: "DECIDE", sessionId, proposalId: pending.proposalId, approve: true, acknowledged: true });
     const ended = await waitFor(() => [...panel.posted].reverse().find(s => !s.running && s.last), "ended state");

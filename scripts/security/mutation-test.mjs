@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const SUITES = ["tests/guidanceEngine.test.js", "tests/falseFinish.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/dialogRecord.test.js", "tests/behindModal.test.js", "tests/undeclaredDialog.test.js", "tests/rolelessDialog.test.js", "tests/unrelatedDialog.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
+const SUITES = ["tests/guidanceEngine.test.js", "tests/falseFinish.test.js", "tests/securityInvariants.test.js", "tests/actionPolicy.test.js", "tests/secretLifecycle.test.js", "tests/sidePanelConfirmation.test.js", "tests/sessionLifecycle.test.js", "tests/privacyBoundary.test.js", "tests/agentGovernance.test.js", "tests/architecture.test.js", "tests/userExperience.test.js", "tests/connectionRecovery.test.js", "tests/detectionRules.test.js", "tests/diagnostics.test.js", "tests/guideSequence.test.js", "tests/taskEngine.test.js", "tests/multiStepTask.test.js", "tests/crossSiteTasks.test.js", "tests/domReplacement.test.js", "tests/robustness.test.js", "tests/longTasks.test.js", "tests/matching.test.js", "tests/pageModel.test.js", "tests/openLayer.test.js", "tests/sameNameConfirm.test.js", "tests/dialogRecord.test.js", "tests/behindModal.test.js", "tests/undeclaredDialog.test.js", "tests/rolelessDialog.test.js", "tests/unrelatedDialog.test.js", "tests/singleFill.test.js", "tests/goalParser.test.js", "tests/phase27.test.js", "tests/phase28.test.js", "tests/valueMatch.test.js"];
 
 const MUTATIONS = [
   { id: "M01", inv: "INV-1", what: "approval accepted without the required acknowledgement", file: "src/confirmationBroker.js",
@@ -331,7 +331,7 @@ const MUTATIONS = [
   { id: "M139", inv: "P26", what: "an optional reach-the-area step searches", file: "src/agentLoop.js",
     find: `if(sequence.phase!=="discovery"||sequence.optional||`, replace: `if(sequence.phase!=="discovery"||` },
   { id: "M140", inv: "P26", what: "search as a click may press a control not named for searching", file: "src/agentLoop.js",
-    find: "&&(!sequence.searchAsClick||SEARCH_CONTROL.test(", replace: "&&(true||SEARCH_CONTROL.test(" },
+    find: "&&(!sequence.searchAsClick||(sequence.searchTyped?SEARCH_RUN:SEARCH_CONTROL).test(", replace: "&&(true||SEARCH_CONTROL.test(" },
   { id: "M141", inv: "P26", what: "a search with no field to type in is not tried as a click", file: "src/agentLoop.js",
     find: `if(action==="fill"&&modality.intent==="search"&&!controls.length)return deterministicPlan(`, replace: `if(false)return deterministicPlan(` },
   { id: "M142", inv: "P26", what: "a row the goal does not name moves a control's score", file: "src/agentLoop.js",
@@ -656,6 +656,25 @@ const MUTATIONS = [
     find: `changing=!goalClasses.size&&CHANGES.test(leadingVerb(goalText)?.word||"")`, replace: `changing=!goalClasses.size` },
   { id: "M297", inv: "P28", what: "an ending verb anywhere in the name counts", file: "src/agentLoop.js",
     find: `ENDS=/^\\s*(?:cancel`, replace: `ENDS=/(?:cancel` },
+  // A goal that only fills one field (tests/singleFill.test.js).
+  { id: "M298", inv: "P28", what: "a fill that is the whole goal is never finished", file: "src/background.js",
+    find: '} else if (step.intent === "fill" && executedAction.action === "fill") {', replace: '} else if (multi && step.intent === "fill" && executedAction.action === "fill") {' },
+  { id: "M299", inv: "P28", what: "the whole phrase is typed into another field when the named one is not there", file: "src/agentLoop.js",
+    find: 'if(action==="fill"&&modality.intent!=="search"&&namesField(safeGoal,modality.value))', replace: 'if(false)' },
+  { id: "M300", inv: "P28", what: "\"fill Y with X\" does not name its field", file: "src/agentLoop.js",
+    find: '/^\\s*(?:please\\s+)?fill\\b/i.test(goal)&&', replace: 'false&&' },
+  { id: "M301", inv: "P28", what: "any text with \"with\" in it names a field", file: "src/agentLoop.js",
+    find: '/^\\s*(?:please\\s+)?fill\\b/i.test(goal)&&', replace: '' },
+  { id: "M302", inv: "P28", what: "a search that holds the word into is refused", file: "src/agentLoop.js",
+    find: '&&modality.intent!=="search"&&namesField', replace: '&&namesField' },
+  { id: "M303", inv: "P28", what: "a search ends before its Search control is offered", file: "src/background.js",
+    find: 'if (!multi && executedAction.action === "fill" && isSearchGoal(stepGoal)) {', replace: 'if (false) {' },
+  { id: "M304", inv: "P28", what: "after a search was typed, its words are offered for another field", file: "src/background.js",
+    find: '...(searchTyped ? { searchAsClick: true, searchTyped: true } : {})', replace: '' },
+  { id: "M305", inv: "P28", what: "any control with search in its name runs the search", file: "src/agentLoop.js",
+    find: '(sequence.searchTyped?SEARCH_RUN:SEARCH_CONTROL)', replace: 'SEARCH_CONTROL' },
+  { id: "M306", inv: "P28", what: "a search that was run is not finished", file: "src/background.js",
+    find: '} else if (searchTyped) {', replace: '} else if (false) {' },
 ];
 
 const filters = process.argv.slice(2);

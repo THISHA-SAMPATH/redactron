@@ -213,7 +213,7 @@ describe("service worker outcomes", () => {
     env.chrome.tabs.sendMessage = async (id, message) => { if (lost && message.type === "BEGIN_SESSION") throw new Error("Cannot access contents of the page"); return original(id, message); };
     const originalScript = env.chrome.scripting.executeScript;
     env.chrome.scripting.executeScript = async details => { if (lost) throw new Error("Cannot access contents of the page"); return originalScript(details); };
-    const { panel, pending } = await startAndWait(env);
+    const { panel, pending } = await startAndWait(env, `type ${EMAIL}, then open settings`);
     panel.send({ type: "DECIDE", sessionId: pending.sessionId, proposalId: pending.proposalId, approve: true, acknowledged: true });
     await waitFor(() => lastEvents(panel).some(e => e.code === "PAGE_ACCESS_LOST"), "access lost event");
     expect(lastEvents(panel).find(e => e.code === "PAGE_ACCESS_LOST")).toMatchObject({ kind: "error", reason: MESSAGES.PAGE_ACCESS_LOST });

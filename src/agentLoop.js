@@ -157,6 +157,9 @@ function verbFit(goalClasses,name,meaningCounted=false,acting=false){if(!goalCla
 // goal's words is the one meant. Same-named look-alikes are still the user's choice.
 const placeWords=element=>new Set((placeOf(element).toLocaleLowerCase().match(/\p{L}{4,}/gu)||[]).map(w=>w.slice(0,5)));
 const SEARCH_CONTROL=/\b(?:search|find)\b/i;
+// Once the words are in the search field, only a control that plainly runs that search is next (not "Search history").
+const SEARCH_RUN=/^\s*(?:(?:start|run|submit)\s+)?search(?:\s+(?:button|now|icon))?\s*$/i;
+export function isSearchGoal(goal){return inferModality(redactText(String(goal||""))).intent==="search";}
 // Phase 27: words that say nothing about what a control is ("the", "my"), left out when its own name is matched.
 // Phase 27: a pointer-only control (src/pageStateExtractor.js) ranks below a real control that matches as well.
 const POINTER_PENALTY=0.05;
@@ -203,13 +206,16 @@ const CONSENT_TOPIC=/^(?:cookies?|consent|tracking|privacy)$/;
 const CHANGES=/^(?:change|edit|update|modify|rename)$/i,ENDS=/^\s*(?:cancel|delete|remove|erase|destroy|terminate|deactivate|revoke|uninstall|unsubscribe|leave)\b/i;
 function deterministicPlan(goal,snapshot,sequence={}) {
   const safeGoal=redactText(String(goal||"")),modality=sequence.searchAsClick?{action:"click",value:undefined}:inferModality(safeGoal),action=modality.action;
-  const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)&&(!sequence.searchAsClick||SEARCH_CONTROL.test(String(el.accessibleName||el.label||""))));
+  const controls=(snapshot?.elements||[]).filter(el=>!el.disabled&&/^r\d{1,8}$/.test(el.rid||"")&&isCandidateType(el,action)&&(!sequence.searchAsClick||(sequence.searchTyped?SEARCH_RUN:SEARCH_CONTROL).test(String(el.accessibleName||el.label||""))));
   // Phase 26: "search flights to Oslo" on a page with no field to type in is a click on one of its Search controls
   // ("Search flights"), ranked like any click; only a control named for searching qualifies. With a search field it is
   // still typed there.
   if(action==="fill"&&modality.intent==="search"&&!controls.length)return deterministicPlan(goal,snapshot,{...sequence,searchAsClick:true});
   const candidates=getAgentCandidates(goal,{elements:controls},action);
   if(action==="fill"){const named=namedFillTarget(modality.value,controls);if(named)return named;}
+  // 1.1.0: "type X into Y" or "fill Y with X" names its field. When no such field is here (another page, already
+  // filled, set aside), nothing is typed: before, the whole phrase ("X into Y") was offered for another field.
+  if(action==="fill"&&modality.intent!=="search"&&namesField(safeGoal,modality.value))return{action:"unclear",reason:"The field that the goal names is not on this page."};
   // Phase 15: a goal placeholder's type ("email") is useful signal for ranking; its index digit is not, and used to
   // match unrelated labels that contain the same number ("Unrelated control 1").
   const scoringGoal=safeGoal.replace(GOAL_TOKEN,token=>` ${token.slice(6,-1).replace(/_\d+$/,"").replace(/_/g," ").toLowerCase()} `);
@@ -309,6 +315,7 @@ function deterministicPick(ranked,action,modality){const winner=ranked[0];return
 // fields on this page, so "type meet me in Paris" still types all of it. Same-named fields: the active layer
 // (an open dialog) first, then main content. Returns null when no field is named.
 function normalizeName(value){return String(value||"").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();}
+function namesField(goal,value){return/\S\sinto\s+\S/i.test(String(value||""))||/^\s*(?:please\s+)?fill\b/i.test(goal)&&/\S\swith\s+\S/i.test(String(value||""));}
 function namedFillTarget(value,controls){
   const text=String(value||"");if(!text)return null;
   const byName=new Map();for(const el of controls)for(const name of new Set([el.accessibleName,el.label,el.placeholder].map(normalizeName).filter(Boolean))){if(!byName.has(name))byName.set(name,[]);byName.get(name).push(el);}

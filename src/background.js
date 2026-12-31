@@ -3,6 +3,7 @@ import {
   collectSensitiveTokens,
   planStep,
   isStrongFor,
+  isSearchGoal,
   redactText,
   decomposeGoal,
   getGuidePhase,
@@ -945,6 +946,8 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
   };
   let idleTurns = 0,
     lookAgain = 0,
+    // 1.1.0: a goal that is only a search has its words in the field; running the search is all that is left.
+    searchTyped = false,
     // Layers that were open before the last click on the page behind them.
     standing = null,
     // Phase 20: proposals refused because the target was re-rendered or is ambiguous, for this step (bounded).
@@ -1134,7 +1137,11 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
             phase: goalPhase,
             objective: forStep.objective,
             optional: !!forStep.optional,
-            sequence: { ...sequenceContext, targetTopic: agentState.guidingSession.targetTopic }
+            sequence: {
+              ...sequenceContext,
+              targetTopic: agentState.guidingSession.targetTopic,
+              ...(searchTyped ? { searchAsClick: true, searchTyped: true } : {})
+            }
           }
         );
       const strongFor = (candidate, forStep) => isStrongFor(candidate, forStep.objective);
@@ -1156,6 +1163,11 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         }
       }
       let action = plan(response.snapshot);
+      // No plain Search control (or the page already moved on): the typing was the whole step.
+      if (searchTyped && !["click", "disambiguate"].includes(action.action)) {
+        await stepDone("Typed. The page reported the text in the field.");
+        break;
+      }
       // Phase 19: a step that types a value the user gave goes into the field that is for it ("name" → "Instance
       // name"), not into whatever the planner would type the whole phrase into.
       if (step.value !== undefined) {
@@ -1837,7 +1849,15 @@ async function startAgent(goal, tabId, onStarted = () => {}, resume = null) {
         break;
       }
       // Phase 18: a step that is only typing is done once the page has confirmed the text (verifyExecutionReport above).
-      if (multi && step.intent === "fill" && executedAction.action === "fill") {
+      // 1.1.0: also when it is the whole goal; before, the guide went on and asked to type into another field. A goal
+      // that is only a search may still press Search, and nothing else.
+      if (!multi && executedAction.action === "fill" && isSearchGoal(stepGoal)) {
+        searchTyped = true;
+      } else if (searchTyped) {
+        setTask(transition(settleEffect(currentTask, response.snapshot).task, "RUNNING", "searched"));
+        await stepDone("Typed the words, then pressed the search control.");
+        break;
+      } else if (step.intent === "fill" && executedAction.action === "fill") {
         setTask(transition(settleEffect(currentTask, response.snapshot).task, "RUNNING", "typed"));
         if (await stepDone("Typed. The page reported the text in the field.")) break;
       } else if (agentState.guidingSession.status === "completed") {
